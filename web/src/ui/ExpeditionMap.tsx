@@ -1680,10 +1680,13 @@ export function ExpeditionMap({ api, onTeleportSelect, teleportTarget, qaSession
           {(filter === 'all' || filter === 'intel') && intel.map(n => {
             const site = w.places.find(p => p.id === n.place);
             const canJump = site && discoveredCell(r, site.tx, site.ty);
-            return <div className="map-intel" key={n.place}>
+            // Veyra: the island's places are the atlas entries, not the streamed window's short list.
+            const atlas = isVeyra ? places.find(p => p.id === n.place) : undefined;
+            return <div className="map-intel" key={n.place} data-testid={`map-intel-${n.place}`}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <b>{n.name} · observed</b>
+                <b>{`${atlas?.name ?? n.name} · observed`}</b>
                 {canJump && <button className="btn sm ghost" onClick={() => inspectTile(site!.tx, site!.ty, true)}>Locate</button>}
+                {!canJump && atlas && <button className="btn sm ghost" onClick={() => { setSelectedPlaceId(atlas.id); setCursor(null); setSelectedMarkId(null); }}>Locate</button>}
               </div>
               {n.gates.map((g, i) => <div className="map-gate" key={i}><Icon k={g.item} size={12} /><span>{g.requirement === 'power' ? 'Power access' : `${ITEMS[g.item]?.name ?? 'Card'} access`}<small>{g.have}/{g.need} carried · {g.carried ? 'in pack' : g.craft ? 'recipe known' : 'find it'}</small></span>
                 {g.craft && !g.carried && <button className="btn sm" onClick={() => api.open({ kind: 'craft', recipe: g.craft!.recipe })}>Recipe</button>}</div>)}

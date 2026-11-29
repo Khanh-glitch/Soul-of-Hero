@@ -100,7 +100,7 @@ Sổ không lấy danh sách đồ rơi từ bảng thiết kế. Bristleback Bo
 
 Xác chết nằm sẵn không tính là đã gặp. Một con chết ngoài tầm nhìn không dạy được gì. Lửa, dung nham và bẫy không ghi vào sinh vật nào.
 
-Code cũng nhớ được yêu cầu của cổng (cần điện hay cần thẻ), lấy từ ghi chú Intel của ván. Trên Veyra phần này hiện **không bao giờ có dữ liệu**, vì lý do nêu ở mục 7. Đừng tính nó là tính năng đang chạy.
+Code cũng nhớ được yêu cầu của cổng (cần điện hay cần thẻ), lấy từ ghi chú Intel của ván. Trên Veyra phần này hiện **không bao giờ có dữ liệu**, vì lý do nêu ở mục 7. Đừng tính nó là tính năng đang chạy. *(Cập nhật 21/11/2026: đã sửa, xem mục 7.)*
 
 ### 5.3. Vì sao không trái luật xóa sạch
 
@@ -169,6 +169,8 @@ Ghi chú Intel của bản đồ (thẻ "Tin tức") không ghi được gì tr�
 - Thế giới Veyra không có bảng `poiAccess` mà lệnh xem cổng dựa vào, nên yêu cầu của cổng cũng không được ghi.
 
 Hệ quả: thẻ "Tin tức" trống trên Veyra, và phần "nhớ yêu cầu của cổng" của Ký ức đảo cũng trống theo. Lỗi này có từ trước lượt này. Tôi mới thử ở một ô, chưa thử các địa điểm khác. Tôi không sửa vì nó đổi cách hoạt động của một hệ thống khác ngoài yêu cầu. Sửa phần thùng đồ là đổi một mẫu khóa. Phần cổng cần nối với hệ cổng mà Veyra đang dùng.
+
+**Cập nhật 21/11/2026: đã sửa.** Cửa niêm phong, máy phát và rương đã mở trên Veyra nay để lại ghi chép, và Ký ức đảo nhớ được cổng sau khi ván kết thúc. Chi tiết và phần chưa làm (cửa cần mặt nạ lọc) nằm ở mục 7 của `docs/core/KIEM_TRA_CORE.md`.
 
 ## 8. Nguồn
 

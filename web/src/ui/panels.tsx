@@ -31,19 +31,23 @@ import { DGrid, DSlot, DragGhost } from './dragSlots';
 const have = (api: Api) => (k: string) => countItem(api.gs.run!, 'inv', k);
 /** Core V2 service card: the same physical Core is upgraded (Lv1→2→3) and repaired at the player's own Workbench. */
 export function CoreService({ api, s }: { api: Api; s: Stack }) {
-  const r = api.gs.run!; const v = coreReadout(s, Date.now()); const sp = CORE_SPECS[s.key]; if (!sp) return null;
-  const bill = (b: [string, number][]) => b.map(([k, q]) => { const n = countItem(r, 'inv', k); return <span key={k} className="chip" style={{ color: n >= q ? 'var(--good)' : 'var(--bad)' }}>{ITEMS[k]?.name ?? k} {Math.min(n, q)}/{q}</span>; });
+  const r = api.gs.run!; const v = coreReadout(s, Date.now()); const sp = CORE_SPECS[s.key];
+  // The card sits at the foot of a scrolling column and its Repair row used to open under the fold: bring the whole card into view when a Core is picked.
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => { const id = requestAnimationFrame(() => card.current?.scrollIntoView?.({ block: 'nearest' })); return () => cancelAnimationFrame(id); }, [s.uid]); // one frame later: the Vietnamese overlay may have re-wrapped the lines above
+  if (!sp) return null;
+  const bill = (b: [string, number][]) => b.map(([k, q]) => { const n = countItem(r, 'inv', k); return <span key={k} className="chip" style={{ color: n >= q ? 'var(--good)' : 'var(--bad)' }}>{`${ITEMS[k]?.name ?? k} ${Math.min(n, q)}/${q}`}</span>; });
   const next = v.lvl < 3 ? (v.lvl + 1) as 2 | 3 : null;
-  return <div className="plate" data-testid="core-service" style={{ padding: 4, marginTop: 3, fontSize: 9 }}>
-    <div className="lbl" style={{ fontSize: 8, color: 'var(--brassLit)' }}>CORE SERVICE · Lv{v.lvl}/3 · durability {v.dur}/{v.maxDur}</div>
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, margin: '2px 0' }}>{v.modes.map(m => <span key={m.key} className="chip" style={{ color: m.unlocked ? 'var(--paper)' : 'var(--muted)' }}>{m.key} {m.unlocked ? `· cd ${(sp.cooldownMs[m.mode] / 1000)}s · wear ${m.wear}` : `· Lv${m.needLvl}`}</span>)}</div>
-    {v.upgradingTo ? <div className="lbl" style={{ fontSize: 8, color: 'var(--info)' }}>Upgrading to Lv{v.upgradingTo} · {Math.ceil(v.upgradeLeftMs / 1000)}s</div>
+  return <div className="plate" data-testid="core-service" ref={card} style={{ padding: 4, marginTop: 3, fontSize: 9 }}>
+    <div className="lbl" style={{ fontSize: 8, color: 'var(--brassLit)' }}>{`CORE SERVICE · Lv${v.lvl}/3 · durability ${v.dur}/${v.maxDur}`}</div>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, margin: '2px 0' }}>{v.modes.map(m => <span key={m.key} className="chip" style={{ color: m.unlocked ? 'var(--paper)' : 'var(--muted)' }}>{m.unlocked ? `${m.key} · cd ${(sp.cooldownMs[m.mode] / 1000)}s · wear ${m.wear}` : `${m.key} · Lv${m.needLvl}`}</span>)}</div>
+    {v.upgradingTo ? <div className="lbl" style={{ fontSize: 8, color: 'var(--info)' }}>{`Upgrading to Lv${v.upgradingTo} · ${Math.ceil(v.upgradeLeftMs / 1000)}s`}</div>
       : next ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
-        <button className="btn sm" data-testid="core-upgrade" onClick={() => api.act('coreUpgrade', { uid: s.uid })}>Upgrade → Lv{next}</button>
-        <span className="lbl" style={{ fontSize: 7, color: 'var(--muted)' }}>Workbench Lv{CORE_V2.upgrade[next].benchLevel} · {CORE_V2.upgrade[next].ms / 1000}s</span>{bill(sp.bills[next])}</div>
+        <button className="btn sm" data-testid="core-upgrade" onClick={() => api.act('coreUpgrade', { uid: s.uid })}>{`Upgrade → Lv${next}`}</button>
+        <span className="lbl" style={{ fontSize: 7, color: 'var(--muted)' }}>{`Workbench Lv${CORE_V2.upgrade[next].benchLevel} · ${CORE_V2.upgrade[next].ms / 1000}s`}</span>{bill(sp.bills[next])}</div>
         : <div className="lbl" style={{ fontSize: 8, color: 'var(--good)' }}>Fully upgraded</div>}
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center', marginTop: 2 }}>
-      <button className="btn sm" data-testid="core-repair" disabled={v.dur >= v.maxDur || !!v.upgradingTo} onClick={() => api.act('coreRepair', { uid: s.uid })}>Repair +{CORE_V2.repairPoints}</button>
+      <button className="btn sm" data-testid="core-repair" disabled={v.dur >= v.maxDur || !!v.upgradingTo} onClick={() => api.act('coreRepair', { uid: s.uid })}>{`Repair +${CORE_V2.repairPoints}`}</button>
       <span className="lbl" style={{ fontSize: 7, color: 'var(--muted)' }}>any Workbench</span>{bill(CORE_REPAIR_BILL[sp.tier])}</div>
   </div>;
 }

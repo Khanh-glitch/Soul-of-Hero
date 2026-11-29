@@ -724,6 +724,7 @@ input::placeholder { color: #566872; }
 .urgent-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; font: 8px var(--f-lbl); background: linear-gradient(180deg, rgba(36,14,12,.92), rgba(14,8,8,.92)); }
 .urgent-chip span { color: var(--paper); opacity: .9; }
 .core-aim-chip { padding: 2px 7px; font: 9px var(--f-lbl); color: var(--brassLit); pointer-events: none; white-space: nowrap; }
+.core-aim-chip--blocked { color: var(--bad); border-color: var(--bad); }
 .log-fallback { width: 240px; pointer-events: none; display: flex; flex-direction: column; gap: 1px; }
 
 .field-note-card { position: relative; width: 176px; padding: 5px 6px; display: flex; flex-direction: column; gap: 3px; border-color: var(--brass); }

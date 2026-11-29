@@ -330,7 +330,7 @@ Your last death bag is charted on Field Chart [M]. Prepare food and tools before
 Weight above carry limit slows movement. Drop excess, store in a Chest [B], or haul it with a Cart [F]. => Mang quá giới hạn sẽ đi chậm. Bỏ bớt đồ, cất vào Chest [B], hoặc kéo bằng Cart [F].
 Sealed POI vaults are open and Elders stir. Secure Ragnarok coins in an Escrow Chest or reach the Evacuation Beacon. => Các hầm niêm phong đã mở và các Elder thức dậy. Cất xu Ragnarok vào Escrow Chest hoặc tới Evacuation Beacon.
 Interact [E] with stations to fuel or queue work. Keep your Territory Cabinet stocked so walls do not decay; V repairs. => Bấm [E] vào trạm để nạp nhiên liệu hoặc xếp việc. Giữ Territory Cabinet luôn có vật liệu để tường không mục; V để sửa.
-LMB fires Basic (1 Energy Cell). Lv2 unlocks hold Q (1 Refined Cell); Lv3 unlocks hold E (1 Refined Cell + 1 Essence). Cells are spent from your pack per cast; there is no reload. Upgrade and repair at your Workbench. => Chuột trái bắn đòn Cơ bản (1 Energy Cell). Cấp 2 mở giữ Q (1 Refined Cell); cấp 3 mở giữ E (1 Refined Cell + 1 Essence). Cell bị trừ trong túi mỗi lần dùng, không có nạp lại. Nâng cấp và sửa tại Workbench.
+LMB fires Basic (1 Basic Energy). Lv2 unlocks hold Q (1 Refined Energy); Lv3 unlocks hold E (1 Refined Energy + 1 Essence). Energy is spent from your pack per cast; there is no reload. Upgrade and repair at your Workbench. => Chuột trái bắn đòn Cơ bản (1 Basic Energy). Cấp 2 mở giữ Q (1 Refined Energy); cấp 3 mở giữ E (1 Refined Energy + 1 Essence). Năng lượng bị trừ trong túi mỗi lần dùng, không có nạp lại. Nâng cấp và sửa tại Workbench.
 First Landfall => Lần đầu đặt chân
 Specimens & Cores => Mẫu vật và Core
 

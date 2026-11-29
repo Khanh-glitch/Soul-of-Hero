@@ -1389,7 +1389,7 @@ Your last death bag is charted on Field Chart [M]. Prepare food and tools before
 Weight above carry limit slows movement. Drop excess, store in a Chest [B], or haul it with a Cart [F]. => Mang quá giới hạn sẽ đi chậm. Bỏ bớt đồ, cất vào Chest [B], hoặc kéo bằng Cart [F].
 Sealed POI vaults are open and Elders stir. Secure Ragnarok coins in an Escrow Chest or reach the Evacuation Beacon. => Các hầm niêm phong đã mở và các Elder thức dậy. Cất xu Ragnarok vào Escrow Chest hoặc tới Evacuation Beacon.
 Interact [E] with stations to fuel or queue work. Keep your Territory Cabinet stocked so walls do not decay; V repairs. => Bấm [E] vào trạm để nạp nhiên liệu hoặc xếp việc. Giữ Territory Cabinet luôn có vật liệu để tường không mục; V để sửa.
-LMB fires Basic (1 Energy Cell). Lv2 unlocks hold Q (1 Refined Cell); Lv3 unlocks hold E (1 Refined Cell + 1 Essence). Cells are spent from your pack per cast; there is no reload. Upgrade and repair at your Workbench. => Chuột trái bắn đòn Cơ bản (1 Energy Cell). Cấp 2 mở giữ Q (1 Refined Cell); cấp 3 mở giữ E (1 Refined Cell + 1 Essence). Cell bị trừ trong túi mỗi lần dùng, không có nạp lại. Nâng cấp và sửa tại Workbench.
+LMB fires Basic (1 Basic Energy). Lv2 unlocks hold Q (1 Refined Energy); Lv3 unlocks hold E (1 Refined Energy + 1 Essence). Energy is spent from your pack per cast; there is no reload. Upgrade and repair at your Workbench. => Chuột trái bắn đòn Cơ bản (1 Basic Energy). Cấp 2 mở giữ Q (1 Refined Energy); cấp 3 mở giữ E (1 Refined Energy + 1 Essence). Năng lượng bị trừ trong túi mỗi lần dùng, không có nạp lại. Nâng cấp và sửa tại Workbench.
 First Landfall => Lần đầu đặt chân
 Specimens & Cores => Mẫu vật và Core
 # --- handbook chapter names, same wording as the Journey ledger
@@ -2248,4 +2248,110 @@ Reached in 1 earlier run. => Từng tới ở 1 lượt trước.
 Reached in {n} earlier runs. => Từng tới ở {1} lượt trước.
 Remembered: a gate here needs power. => Nhớ lại: một cổng ở đây cần điện.
 Remembered: a gate here needs a {} keycard. => Nhớ lại: một cổng ở đây cần thẻ {1}.
+# ---- Creator Core life cycle: first Core, casting, energy, upgrade, repair ----
+# Item names (Big Bang, Basic Energy, Workbench, Parts …) stay in English, as everywhere else.
+CREATOR CORE IN HAND => ĐÃ CÓ CREATOR CORE
+RARE FIND => MÓN HIẾM
+{N} · Lv{n} · LMB spends 1 Basic Energy => {1} · cấp {2} · chuột trái tốn 1 Basic Energy
+spends energy from the pack => tốn năng lượng
+LMB / Q / E => chuột trái / Q / E
+# No bare "Lv{n}" line: the quickbar readout keeps its short codes (Lv2, Q Lv2) so they fit.
+Q · Lv{n} => Q · cấp {1}
+E · Lv{n} => E · cấp {1}
+Lv{n}/3 => Cấp {1}/3
+Lv1–3 => Cấp 1–3
+Creator Core: Lv1 LMB, Lv2 adds hold Q, Lv3 adds hold E. Each cast spends Basic or Refined Energy from your pack and wears the Core (300 durability); upgrade and repair it at your Workbench. => Creator Core: cấp 1 dùng chuột trái, cấp 2 thêm giữ Q, cấp 3 thêm giữ E. Mỗi lần dùng tốn Basic Energy hoặc Refined Energy trong túi và làm mòn Core (độ bền 300); nâng cấp và sửa tại Workbench của bạn.
+# service card in the pack screen
+CORE SERVICE => BẢO DƯỠNG CORE
+durability {n}/{n} => độ bền {1}/{2}
+cd {n}s => hồi {1} giây
+wear {n} => mòn {1}
+Upgrading to Lv{n} => Đang nâng lên cấp {1}
+Upgrade → Lv{n} => Nâng cấp → Cấp {1}
+Workbench Lv{n} => Workbench cấp {1}
+Repair +{n} => Sửa +{1}
+any Workbench => Workbench nào cũng được
+# why a cast was refused (nothing is spent by a refusal)
+{N} is being upgraded: {n}s left. => {1} đang được nâng cấp: còn {2} giây.
+Q needs {N} Lv{n}. Upgrade it at a Workbench. => Q cần {1} cấp {2}. Hãy nâng cấp tại Workbench.
+E needs {N} Lv{n}. Upgrade it at a Workbench. => E cần {1} cấp {2}. Hãy nâng cấp tại Workbench.
+{N} is worn out. Repair it at a Workbench. => {1} đã mòn hết. Hãy sửa tại Workbench.
+{N} is too worn for {}: needs {n} durability, {n} left. Repair it at a Workbench. => {1} quá mòn để dùng {2}: cần {3} độ bền, chỉ còn {4}. Hãy sửa tại Workbench.
+{} recharging: {n}s. => {1} đang hồi: còn {2} giây.
+No {} in your pack. => Trong túi không có {1}.
+Not a Creator Core. => Đây không phải Creator Core.
+Core is not available in this pack. => Core không có trong túi này.
+A dragon is already in flight. => Một con rồng đang bay rồi.
+Need open ground for all ten trees. => Cần đất trống đủ cho cả mười cây.
+That Core is no longer in hand. => Core đó không còn trên tay.
+This Core is spent. Study it at a Research Table. => Core này đã cạn. Hãy nghiên cứu nó ở Research Table.
+Hold a Creator Core. => Hãy cầm một Creator Core.
+# upgrade and repair results
+{N} → Lv{n} in {n}s. => {1} → cấp {2} sau {3} giây.
+{N} repaired to {n}/{n}. => Đã sửa {1} lên {2}/{3}.
+{} unlocks at Lv{n} => {1} mở ở cấp {2}
+ready in {n}s => sẵn sàng sau {1} giây
+FIELD CORE => CORE DÃ CHIẾN
+LMB cast => chuột trái để dùng
+# skill names on the aim strip
+Igniting bolt => Tia lửa mồi
+Timed blast bomb => Bom hẹn giờ
+Heavy explosion => Vụ nổ lớn
+Fireball => Cầu lửa
+Targeted meteor => Thiên thạch nhắm đích
+Ten-meteor storm => Mưa mười thiên thạch
+Dragon flame => Lửa rồng
+Vortex fire tornado => Lốc lửa
+Sky dragon dive => Rồng lao xuống
+Glacial lance => Giáo băng
+1s self-ice ward => Tự đóng băng 1 giây
+Freeze all in view => Đóng băng cả màn hình
+Shatter rock => Ném đá vỡ
+Raise living grove => Dựng lùm cây
+Binding root snare => Rễ trói
+Chain thunder => Sấm chuyền
+Five sky bolts => Năm tia sét
+Magnetic storm pull => Lực hút điện
+Void ray => Tia hư không
+Stationary spirit beam => Chùm tia đứng yên
+Map-anchored blink => Dịch chuyển tới điểm trên bản đồ
+# aim hints while Q or E is held
+Q: timed bomb => Q: bom hẹn giờ
+release to throw => thả phím để ném
+E: burning projectile => E: đạn lửa
+release to cast => thả phím để dùng
+RMB/Esc cancel => chuột phải/Esc để hủy
+Q: targeted meteor => Q: thiên thạch nhắm đích
+E: ten meteors in view => E: mười thiên thạch trong màn hình
+Q: fire tornado => Q: lốc lửa
+E: collect visible eligible foes => E: gom mọi kẻ địch hợp lệ đang thấy
+Q: stationary beam => Q: chùm tia đứng yên
+E: selected map destination => E: tới điểm đã chọn trên bản đồ
+E: select destination on M map => E: hãy chọn điểm đến trên bản đồ (M)
+Q: five lightning strikes => Q: năm tia sét
+E: electrical attraction => E: lực hút điện
+Q: ten trees on open ground => Q: mười cây trên đất trống
+E: binding roots and grass => E: rễ trói và cỏ
+Q: one-second ice ward => Q: tự đóng băng một giây
+E: freeze visible terrain => E: đóng băng địa hình đang thấy
+# the bench steps around a Core
+{n} {} queued at {N}. => Đã xếp {1} {2} vào hàng chờ ở {3}.
+Workbench improved to level {n}. Knowledge is unchanged. => Workbench đã lên cấp {1}. Kiến thức giữ nguyên.
+Specimen dissected. Notes forming… => Đã mổ xẻ mẫu vật. Đang ghi chép…
+Crafted {} => Đã chế {1}
+CRAFTED => ĐÃ CHẾ
+FIRST WORKBENCH => WORKBENCH ĐẦU TIÊN
+station online => trạm đã hoạt động
+# ---- Map · Intel rows (what the survivor saw at sealed doors, generators and opened chests) ----
+Noted in Map · Intel. => Đã ghi vào Bản đồ · Tin tức.
+observed => đã quan sát
+Power access => Cần điện để vào
+{N} access => Cần {1} để vào
+recipe known => đã biết công thức
+find it => phải đi tìm
+seen earlier => đã thấy trước đó
+may be gone => có thể không còn
+not learned => chưa học
+in pack => có trong túi
+learned => đã học
 `;

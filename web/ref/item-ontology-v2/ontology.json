@@ -248,7 +248,7 @@
   {
    "id": "CREATOR_CORE",
    "label": "CREATOR CORE",
-   "meaning": "Creator Core: Lv1 LMB, Lv2 adds hold Q, Lv3 adds hold E. Each cast spends Energy Cells from your pack and wears the Core (300 durability); upgrade and repair it at your Workbench."
+   "meaning": "Creator Core: Lv1 LMB, Lv2 adds hold Q, Lv3 adds hold E. Each cast spends Basic or Refined Energy from your pack and wears the Core (300 durability); upgrade and repair it at your Workbench."
   },
   {
    "id": "FIELD_CORE",

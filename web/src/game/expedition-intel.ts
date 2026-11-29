@@ -6,8 +6,13 @@ import { getWorld } from './world';
 
 export const MAX_INTEL = 160;
 export const MAX_INTEL_KEY = 64;
-/** gate:<place>:power | gate:<place>:keycard_<class> | gen:<place> | opened:<place> | loot:<place>:<item|bp_recipe> */
-const KEY = /^(gate:[a-z0-9]{1,24}:(power|keycard_[a-z]{1,16})|gen:[a-z0-9]{1,24}|opened:[a-z0-9]{1,24}|loot:[a-z0-9]{1,24}:(bp_[a-z0-9_]{1,36}|[a-z0-9_]{1,24}))$/;
+/**
+ * gate:<place>:power | gate:<place>:keycard_<class> | gen:<place> | opened:<place> | loot:<place>:<item|bp_recipe>
+ * A place id may contain "_": every place on Veyra is named po_<name>, rd_<n>, dk_<name> …, and the first form of this
+ * pattern (letters and digits only) silently refused all of them, so Map · Intel never filled on the island the game ships.
+ * ":" stays the only separator, so an underscore inside a place id cannot be read as part of the next field.
+ */
+const KEY = /^(gate:[a-z0-9_]{1,24}:(power|keycard_[a-z]{1,16})|gen:[a-z0-9_]{1,24}|opened:[a-z0-9_]{1,24}|loot:[a-z0-9_]{1,24}:(bp_[a-z0-9_]{1,36}|[a-z0-9_]{1,24}))$/;
 
 export function validIntelKey(k: unknown): k is string {
   return typeof k === 'string' && k.length <= MAX_INTEL_KEY && KEY.test(k);

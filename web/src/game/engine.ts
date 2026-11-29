@@ -3411,19 +3411,31 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
     // Separate, committed observations. They never change the outcome of the gate, generator or container intent.
     case 'observeGate': {
       const e = r.entities[it.eid];
-      if (!e || (e.kind !== 'door' && e.kind !== 'gen')) return fail('Not a gate or generator.');
-      if (!near(r, e, e.kind === 'door' ? 2 : 2.2) || !clearInteraction(r, e)) return fail('Out of reach.');
-      const place = placeOfPoi(r, e.poi); if (!place) return { ok: true, receipt: 'intel.none' };
-      let key: string | undefined;
-      if (e.kind === 'door') { const d = poiDoorContract(r, e); if (d && e.locked && d.requirement === e.locked) key = gateKey(place, d.requirement, d.cardClass); }
-      else if (poiGeneratorContract(r, e)) key = `gen:${place}`;
-      if (!key || !recordIntel(r, [key])) return { ok: true, receipt: 'intel.none' };
+      const veyraGen = !!e && e.kind === 'loot' && e.g1b?.kind === 'gen';
+      if (!e || (e.kind !== 'door' && e.kind !== 'gen' && !veyraGen)) return fail('Not a gate or generator.');
+      if (!near(r, e, e.kind === 'door' ? 2 : veyraGen ? 2.8 : 2.2) || !clearInteraction(r, e)) return fail('Out of reach.');
+      // Veyra: the sealed doors and their generators belong to the chest system, which names its own place. A sealed door
+      // can ask for a card and for a live circuit at once, so it may leave two notes.
+      const sealed = e.kind === 'door' ? g1bGateOf(r, e) : undefined;
+      const keys: string[] = [];
+      if (sealed) { if (sealed.card) keys.push(gateKey(sealed.site, 'keycard', sealed.card)); if (sealed.power) keys.push(gateKey(sealed.site, 'power')); }
+      else if (veyraGen) { const site = G1B_FIXTURE_BY_ID[e.g1b!.sid]?.site; if (site) keys.push(`gen:${site}`); }
+      else {
+        const place = placeOfPoi(r, e.poi); if (!place) return { ok: true, receipt: 'intel.none' };
+        if (e.kind === 'door') { const d = poiDoorContract(r, e); if (d && e.locked && d.requirement === e.locked) keys.push(gateKey(place, d.requirement, d.cardClass)); }
+        else if (poiGeneratorContract(r, e)) keys.push(`gen:${place}`);
+      }
+      const fresh = keys.filter(k => !(r.intel ?? []).includes(k));
+      if (!fresh.length || !recordIntel(r, fresh)) return { ok: true, receipt: 'intel.none' };
       markDirty();
-      return ok('intel.gate', `${e.id}:${key}`, 'Noted in Map · Intel.');
+      return ok('intel.gate', `${e.id}:${fresh.join(',')}`, 'Noted in Map · Intel.');
     }
     case 'observeLoot': { // Same reach rule as normal container interaction (near + clear line).
-      const e = r.entities[it.eid]; if (!e || e.kind !== 'loot' || !e.c || !near(r, e, 2.2) || !clearInteraction(r, e)) return fail('Container out of reach.');
-      const place = placeOfPoi(r, e.poi); if (!place) return { ok: true, receipt: 'intel.none' };
+      const e = r.entities[it.eid]; if (!e || e.kind !== 'loot' || !e.c || !near(r, e, e.g1b ? 2.8 : 2.2) || !clearInteraction(r, e)) return fail('Container out of reach.');
+      // Veyra: a chest of the chest system is read once it has been opened (a closed one has nothing rolled yet), under
+      // the place its source belongs to; its reach is the reach of opening it.
+      if (e.g1b && (e.g1b.kind === 'gen' || e.g1b.state === 'closed')) return { ok: true, receipt: 'intel.none' };
+      const place = e.g1b ? (G1B_SITES[e.g1b.sid]?.site ?? G1B_FIXTURE_BY_ID[e.g1b.sid]?.site) : placeOfPoi(r, e.poi); if (!place) return { ok: true, receipt: 'intel.none' };
       const keys = [`opened:${place}`];
       for (const s of C(r, e.c)?.slots ?? []) if (s) keys.push(`loot:${place}:${s.key === 'blueprint' ? `bp_${s.meta}` : s.key}`);
       if (!recordIntel(r, keys)) return { ok: true, receipt: 'intel.none' };

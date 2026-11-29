@@ -158,7 +158,7 @@ export function CoreDiscoveryCard({ coreKey, onClose }: { coreKey: string; onClo
         <div style={{ lineHeight: 1.1 }}>
           <div className="lbl" style={{ fontSize: 8, color: m.col, letterSpacing: 0.7 }}>{m.tier} · {m.essence} ESSENCE</div>
           <div className="title-font" style={{ fontSize: 13, color: 'var(--brassLit)' }}>{d.name}</div>
-          <div className="lbl" style={{ fontSize: 8, color: 'var(--muted)' }}>Lv1 · LMB spends 1 Energy Cell · upgrade at your Workbench</div>
+          <div className="lbl" style={{ fontSize: 8, color: 'var(--muted)' }}>Lv1 · LMB spends 1 Basic Energy · upgrade at your Workbench</div>
         </div>
       </div>
       <div className="rule" style={{ margin: '4px 0' }} />
@@ -171,7 +171,7 @@ export function CoreDiscoveryCard({ coreKey, onClose }: { coreKey: string; onClo
   );
 }
 
-/** Compact Core V2 bar (level, casts left in the pack, cooldowns, durability) shown right above the hotbar whenever a Creator Core is held. */
+/** Compact Core V2 bar (level, skill names, casts left in the pack, cooldowns, durability) shown right above the hotbar while Q or E is held to aim. The quickbar readout (hud.tsx HeldInfo) carries the same numbers the rest of the time. */
 export function CoreReserveStrip({ r }: { r: RunState }) {
   const s = activeStack(r);
   if (!s || !ITEMS[s.key]?.creatorCore) return null;

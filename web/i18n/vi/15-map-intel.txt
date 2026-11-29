@@ -1,0 +1,12 @@
+# ---- Map · Intel rows (what the survivor saw at sealed doors, generators and opened chests) ----
+Noted in Map · Intel. => Đã ghi vào Bản đồ · Tin tức.
+observed => đã quan sát
+Power access => Cần điện để vào
+{N} access => Cần {1} để vào
+recipe known => đã biết công thức
+find it => phải đi tìm
+seen earlier => đã thấy trước đó
+may be gone => có thể không còn
+not learned => chưa học
+in pack => có trong túi
+learned => đã học

@@ -42,7 +42,7 @@ import { getPrefs, setPrefs, applyCssTheme, computeStageView, isTouchDevice, res
 import { TouchControls, TouchScreens, type TouchApi } from './TouchControls';
 import { HomeStatusCard } from './HomeStatus';
 import { thermalStatusView } from '../game/thermal';
-import { nearestHomeStructure, homeStatus } from '../game/engine';
+import { nearestHomeStructure, homeStatus, coreCastBlock } from '../game/engine';
 import { ThermalStatusCard, thermalEnvNow } from './ThermalStatus';
 import { classifyOfflineReturn, readReturnHistory, recordReturnHistory, settleWithReturn, type OfflineReturnV1, type StoredReturnEntry } from '../game/return-report';
 import { evaluateFieldNotes, readFieldNoteStore, writeFieldNoteStore, type FieldNoteStore } from '../game/field-notes';
@@ -398,8 +398,8 @@ export default function Game({
       case 'vendor': setPanel({ kind: 'vendor', eid: t.eid }); return;
       case 'door': act('door', { eid: t.eid }); act('observeGate', { eid: t.eid }); return;
       case 'drop': act('pickup', { eid: t.eid }); return;
-      case 'g1b:chest': case 'g1b:card': { const res = act('g1bOpen', { eid: t.eid }); if (res.ok) { setPanel({ kind: 'container', eid: t.eid }); } return; }
-      case 'g1b:gen': act('g1bGenerator', { eid: t.eid }); return;
+      case 'g1b:chest': case 'g1b:card': { const res = act('g1bOpen', { eid: t.eid }); if (res.ok) { act('observeLoot', { eid: t.eid }); setPanel({ kind: 'container', eid: t.eid }); } return; }
+      case 'g1b:gen': { const res = act('g1bGenerator', { eid: t.eid }); if (res.ok || !/out of reach/i.test((res as any).reason ?? '')) act('observeGate', { eid: t.eid }); return; }
       case 'gen': act('generator', { eid: t.eid }); act('observeGate', { eid: t.eid }); return;
       case 'evac': setPanel({ kind: 'evac', eid: t.eid }); return;
       case 'human': if (t.eid) setPanel({ kind: 'human', actorId: t.eid }); return;
@@ -595,7 +595,7 @@ export default function Game({
       for (const sl of C(gs.run, 'inv').slots) {
         if (sl && ITEMS[sl.key]?.creatorCore && !seenCores.current.has(sl.uid)) {
           seenCores.current.add(sl.uid);
-          present({ id: `core:${sl.uid}`, kind: 'relic', priority: 96, title: 'CREATOR CORE RECOVERED', detail: `${ITEMS[sl.key].name} · Lv${sl.lvl ?? 3} · casts spend Energy Cells from your pack. Upgrade and repair it at your Workbench.`, icon: sl.key, accent: ITEMS[sl.key].essence === 'fire' ? '#ff8a3a' : ITEMS[sl.key].essence === 'water' ? '#7fd8ff' : ITEMS[sl.key].essence === 'spirit' ? '#d99bff' : '#91d66d', duration: 5200, source: 'engine', tier: 'stage' });
+          present({ id: `core:${sl.uid}`, kind: 'relic', priority: 96, title: 'CREATOR CORE IN HAND', detail: `${ITEMS[sl.key].name} · Lv${sl.lvl ?? 3} · LMB spends 1 Basic Energy`, icon: sl.key, accent: ITEMS[sl.key].essence === 'fire' ? '#ff8a3a' : ITEMS[sl.key].essence === 'water' ? '#7fd8ff' : ITEMS[sl.key].essence === 'spirit' ? '#d99bff' : '#91d66d', duration: 5200, source: 'engine', tier: 'stage' });
           sfx({ type: 'jrelic' });
         }
       }
@@ -884,6 +884,9 @@ export default function Game({
 
 
   const voyage = playerVoyage(r);
+  // Why the skill being aimed cannot be cast (level, upgrade in progress, wear, cooldown, missing energy), or null. Same text the refusal toast gives on release.
+  const coreAimStack = coreAim ? activeStack(r) : undefined;
+  const coreAimWhy = coreAim && coreAimStack && coreAimStack.uid === coreAim.uid && ITEMS[coreAimStack.key]?.creatorCore ? coreCastBlock(r, coreAimStack, coreAim.mode, Date.now()) : null;
   return <div style={{ position: 'fixed', inset: 0, cursor: buildType || reclaim || repairMode || upgradeMode ? 'cell' : 'crosshair' }} onMouseMove={onMouseMove} onMouseDown={onMouseDown} onMouseUp={onMouseUp} onContextMenu={e => e.preventDefault()}>
     <div ref={stageRef} className={`stage ${touchOn ? 'stage--touch' : ''}`} data-view={`${view.w}x${view.h}`} style={{ width: view.w, height: view.h, transform: `translate(${off.x}px, ${off.y}px) scale(${scale})`, '--hud-zoom': resolveHudScale(scale, vp, touchOn) } as React.CSSProperties}>
       <canvas ref={cvRef} className="px" width={view.w} height={view.h} style={{ width: view.w, height: view.h, imageRendering: 'pixelated' }} />
@@ -942,7 +945,8 @@ export default function Game({
       <div className="hud hud-col hud-col--center" style={{ left: '50%', transform: 'translateX(-50%)', top: 4, pointerEvents: 'none' }}>
         {engaged && <ElderBossHUD m={engaged} />}
         {!engaged && !fullScreen && Object.values(r.entities).filter(e => e.kind === 'airdrop' && e.airdrop).map(e => <AirdropCard key={e.id} e={e} now={now} stacks={e.c ? C(r, e.c).slots.filter(Boolean).length : 0} />)}
-        {coreAim && <div className="plate core-aim-chip">
+        {coreAim && coreAimWhy && <div className="plate core-aim-chip core-aim-chip--blocked" data-testid="core-aim-blocked">{`${coreAimWhy} · RMB/Esc cancel`}</div>}
+        {coreAim && !coreAimWhy && <div className="plate core-aim-chip" data-testid="core-aim-chip">
           {activeStack(r)?.key==='core_meteor' ? (coreAim.mode==='refined'?'Q: targeted meteor':'E: ten meteors in view') : activeStack(r)?.key==='core_dragon' ? (coreAim.mode==='refined'?'Q: fire tornado':'E: collect visible eligible foes') : activeStack(r)?.key==='core_demon' ? (coreAim.mode==='refined'?'Q: stationary beam':spiritTarget.current?.uid===activeStack(r)?.uid?'E: selected map destination':'E: select destination on M map') : activeStack(r)?.key==='core_mjolnir' ? (coreAim.mode==='refined'?'Q: five lightning strikes':'E: electrical attraction') : activeStack(r)?.key==='core_earthmother' ? (coreAim.mode==='refined'?'Q: ten trees on open ground':'E: binding roots and grass') : activeStack(r)?.key==='core_elsa' ? (coreAim.mode==='refined'?'Q: one-second ice ward':'E: freeze visible terrain') : (coreAim.mode==='refined'?'Q: timed bomb · release to throw':'E: burning projectile · release to cast')} · RMB/Esc cancel
         </div>}
         {cine0 && combatFocus && gateRef.current.cine && <CinematicLayer c={cine0} compact reduceMotion={vp.reduceFlash} onDone={() => setCines(c => c.slice(1))} />}
