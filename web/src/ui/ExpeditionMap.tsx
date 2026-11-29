@@ -9,6 +9,7 @@ import { deathBagView } from '../game/death-view';
 import { expeditionNotes, type PlaceNote } from '../game/expedition-intel';
 import { displayZone } from './hud';
 import { addFieldMark, discoveredCell, readFieldMarks, storeFieldMarks, type FieldMark, type MarkKind } from '../game/map-notes';
+import { placeMemory, type PlaceMemory } from '../game/island-memory';
 import { Panel, Icon, type Api } from './common';
 import { isVeyra05Layout } from '../veyra05/scenes';
 import { windowOrigin, playerGlobalAu } from '../veyra05/continuity';
@@ -804,8 +805,10 @@ const DirArrow = ({ rad }: { rad: number }) => <svg className="dir-arrow" aria-h
   <path d="M1 5h8M5.5 1.5 9 5 5.5 8.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" />
 </svg>;
 
-export function PlaceCard({ place, dist, bearing, isDestination, onSet, onClear, onShowWorld, onOpenSector }: {
+export function PlaceCard({ place, dist, bearing, isDestination, onSet, onClear, onShowWorld, onOpenSector, memory }: {
   place: AtlasPlace; dist: number; bearing: number; isDestination: boolean;
+  /** Island Memory: what earlier runs recorded about this place (read-only). */
+  memory?: PlaceMemory | null;
   onSet: () => void; onClear: () => void; onShowWorld?: () => void; onOpenSector?: () => void;
 }) {
   return <div className="map-place" data-testid="map-place-card">
@@ -817,6 +820,10 @@ export function PlaceCard({ place, dist, bearing, isDestination, onSet, onClear,
     </div>
     <div className="map-place__blurb">{place.kind.blurb}</div>
     {!place.visited && !place.custom && <div className="map-place__blurb map-place__blurb--dim">What is inside is not on the chart. Go there to find out.</div>}
+    {memory && <div className="map-place__blurb" data-testid="map-place-memory" style={{ color: '#c9b8ff' }}>
+      {memory.visits > 0 && <div>{memory.visits === 1 ? 'Reached in 1 earlier run.' : `Reached in ${memory.visits} earlier runs.`}</div>}
+      {memory.gates.map((g, i) => <div key={i}>{g.requirement === 'power' ? 'Remembered: a gate here needs power.' : `Remembered: a gate here needs a ${g.cardClass} keycard.`}</div>)}
+    </div>}
     <div className="map-place__actions">
       {isDestination
         ? <button className="btn sm" data-testid="map-dest-clear" onClick={onClear}>Clear destination</button>
@@ -1539,7 +1546,7 @@ export function ExpeditionMap({ api, onTeleportSelect, teleportTarget, qaSession
 
         {/* Active Inspection Card */}
         <div className="map-inspector" role="status">
-          {selectedPlace && selectedRange && <PlaceCard place={selectedPlace} dist={selectedRange.dist} bearing={selectedRange.bearing} isDestination={selectedPlace.id === liveDestId}
+          {selectedPlace && selectedRange && <PlaceCard place={selectedPlace} dist={selectedRange.dist} bearing={selectedRange.bearing} isDestination={selectedPlace.id === liveDestId} memory={placeMemory(api.gs.profile, selectedPlace.id)}
             onSet={() => chooseDestination(selectedPlace.id)} onClear={() => chooseDestination(null)}
             onShowWorld={zoomBand !== 'fit' && !onTeleportSelect ? () => flyTo(fitCam()) : undefined}
             onOpenSector={zoomBand !== 'near' ? () => flyTo({ gx: selectedPlace.gtx + 0.5, gy: selectedPlace.gty + 0.5, s: Math.max(camRef.current.s, SECTOR_S) }, 320) : undefined} />}

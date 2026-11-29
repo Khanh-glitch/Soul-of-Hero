@@ -1,7 +1,7 @@
 {
   "meta": {
     "schema": "soh-runtime-item-formula-atlas-v1",
-    "sourceSHA": "3f80bf4f6e570dc5a8588880cf14cd87c4ba1531",
+    "sourceSHA": "40744cded7eb47ce8c8ff2a6989259b7a6e1c57b",
     "sourceSHAProvenance": "git rev-parse HEAD (working tree at export time)",
     "recipeCensusNote": "Counts the LIVE RECIPES table only. Retired formulas are excluded, and frozen revision definitions are never added back as active routes.",
     "retiredRecipes": [
@@ -27,10 +27,14 @@
       "mechanical_parts",
       "scrap_ingot",
       "brick",
-      "reinforced_spear_blade"
+      "reinforced_spear_blade",
+      "stone_pick",
+      "iron_pick",
+      "industrial_pick",
+      "industrial_pick_geared"
     ],
-    "recipeRevision": 6,
-    "exportedAt": "2026-11-15T10:55:05.006Z",
+    "recipeRevision": 7,
+    "exportedAt": "2026-11-29T06:46:21.116Z",
     "project": "Soul of Heroes — WEB Veyra runtime",
     "authority": [
       "web/src/game/catalog.ts",
@@ -52,7 +56,7 @@
       "id": "energy_basic",
       "name": "Basic Energy",
       "cat": "res",
-      "desc": "Load into a Creator Core for its primary attack.",
+      "desc": "A Creator Core spends one from your pack for each primary attack (LMB).",
       "w": 0.04,
       "max": 100
     },
@@ -60,7 +64,7 @@
       "id": "energy_refined",
       "name": "Refined Energy",
       "cat": "res",
-      "desc": "Load for techniques or combine with matching essence for Signature.",
+      "desc": "A Creator Core spends one per Q technique, or one plus a matching Essence per E signature.",
       "w": 0.06,
       "max": 100
     },
@@ -100,7 +104,7 @@
       "id": "core_blast",
       "name": "Big Bang",
       "cat": "core",
-      "desc": "Common Fire Core. Reload each reserve with Basic, Refined or Refined plus Fire Essence.",
+      "desc": "Common Fire Core: fire bolt, blast and big bang. Each cast spends Energy from the pack.",
       "w": 0.3,
       "max": 1,
       "creatorCore": "blast",
@@ -273,9 +277,10 @@
       "id": "plank",
       "name": "Plank",
       "cat": "res",
-      "desc": "Sawn board. Stronger walls per wood than log walls.",
+      "desc": "Sawn board. Burns as long as the 2 Wood it was sawn from, at half the weight.",
       "w": 1,
-      "max": 60
+      "max": 60,
+      "fuel": 40
     },
     "stone": {
       "id": "stone",
@@ -677,11 +682,12 @@
       "id": "wood_club",
       "name": "Wood Club",
       "cat": "weapon",
-      "desc": "A heavy branch. Crude, hand-made, wears out fast.",
+      "desc": "A heavy branch. A weapon first; it also breaks open roadside salvage. Trees, rock and ore need an axe.",
       "w": 1.2,
       "max": 1,
       "power": {
-        "plant": 1
+        "plant": 1,
+        "scrap": 2
       },
       "dmg": 12,
       "dur": 120,
@@ -829,7 +835,7 @@
       "id": "green_card",
       "name": "Green Card",
       "cat": "misc",
-      "desc": "Last Island access card. No door on this map asks for a card colour yet, so nothing issues it.",
+      "desc": "Access card with a fixed number of scans. One is kept in a card case at Kestrel; it opens the Academy records room on Veyra.",
       "w": 0.05,
       "max": 5
     },
@@ -837,7 +843,7 @@
       "id": "blue_card",
       "name": "Blue Card",
       "cat": "misc",
-      "desc": "Last Island access card. No door on this map asks for a card colour yet, so nothing issues it.",
+      "desc": "Access card with a fixed number of scans. One is kept in a card case at the Freightyard; it opens the Meridian dispensary on Veyra.",
       "w": 0.05,
       "max": 5
     },
@@ -845,7 +851,7 @@
       "id": "purple_card",
       "name": "Purple Card",
       "cat": "misc",
-      "desc": "Last Island access card. No door on this map asks for a card colour yet, so nothing issues it.",
+      "desc": "Access card with a fixed number of scans. One is kept in a card case at the Slag works; it opens the Archive annex and reading court on Veyra.",
       "w": 0.05,
       "max": 5
     },
@@ -1045,13 +1051,15 @@
       "id": "stone_axe",
       "name": "Stone Axe",
       "cat": "tool",
-      "desc": "Fells trees. Clumsy weapon.",
+      "desc": "The tool every survivor wakes with. Fells trees, breaks stone and ore, pries scrap. Clumsy weapon.",
       "w": 1.4,
       "max": 1,
       "power": {
         "wood": 3,
+        "stone": 3,
+        "ore": 2,
         "plant": 1,
-        "scrap": 1
+        "scrap": 2
       },
       "dmg": 11,
       "dur": 180,
@@ -1073,7 +1081,7 @@
       "id": "stone_pick",
       "name": "Stone Pickaxe",
       "cat": "tool",
-      "desc": "Breaks stone and ore. Pries scrap.",
+      "desc": "Retired by Creator ruling (the axe took over the pickaxe's work): every Stone Pickaxe is now a Stone Axe. Row kept only so old saves and frozen recipes still parse.",
       "w": 1.5,
       "max": 1,
       "power": {
@@ -1101,13 +1109,15 @@
       "id": "iron_axe",
       "name": "Iron Axe",
       "cat": "tool",
-      "desc": "Bites deep into timber.",
+      "desc": "Bites deep into timber; shatters rock and veins.",
       "w": 1.6,
       "max": 1,
       "power": {
         "wood": 6,
+        "stone": 6,
+        "ore": 5,
         "plant": 2,
-        "scrap": 2
+        "scrap": 4
       },
       "dmg": 17,
       "dur": 400,
@@ -1129,7 +1139,7 @@
       "id": "iron_pick",
       "name": "Iron Pickaxe",
       "cat": "tool",
-      "desc": "Shatters rock and veins.",
+      "desc": "Retired by Creator ruling (the axe took over the pickaxe's work): every Iron Pickaxe is now an Iron Axe. Row kept only so old saves and frozen recipes still parse.",
       "w": 1.7,
       "max": 1,
       "power": {
@@ -1157,7 +1167,7 @@
       "id": "industrial_pick",
       "name": "Salvager Pick",
       "cat": "tool",
-      "desc": "An improved pick: faster work on rock, ore and wrecks. Requires an improved bench.",
+      "desc": "Retired by Creator ruling (the axe took over the pickaxe's work): every Salvager Pick is now a Salvager Axe. Row kept only so old saves and frozen recipes still parse.",
       "w": 1.9,
       "max": 1,
       "power": {
@@ -1185,13 +1195,15 @@
       "id": "industrial_axe",
       "name": "Salvager Axe",
       "cat": "tool",
-      "desc": "An improved axe: more work per strike on timber. Requires an improved bench.",
+      "desc": "An improved axe: faster work on timber, rock, ore and wrecks. Requires an improved bench.",
       "w": 1.8,
       "max": 1,
       "power": {
         "wood": 9,
+        "stone": 9,
+        "ore": 8,
         "plant": 3,
-        "scrap": 3
+        "scrap": 7
       },
       "dmg": 19,
       "dur": 500,
@@ -2850,30 +2862,6 @@
       "tier": 2,
       "rev": 5
     },
-    "industrial_pick": {
-      "id": "industrial_pick",
-      "out": "industrial_pick",
-      "qty": 1,
-      "ins": [
-        [
-          "iron_pick",
-          1
-        ],
-        [
-          "refined_iron_ingot",
-          2
-        ],
-        [
-          "metal_pipe",
-          1
-        ]
-      ],
-      "station": "workbench",
-      "stationLevel": 2,
-      "secs": 25,
-      "tier": 2,
-      "rev": 5
-    },
     "industrial_axe": {
       "id": "industrial_axe",
       "out": "industrial_axe",
@@ -2901,6 +2889,40 @@
       "secs": 25,
       "tier": 2,
       "rev": 5
+    },
+    "industrial_axe_geared": {
+      "id": "industrial_axe_geared",
+      "out": "industrial_axe",
+      "qty": 1,
+      "alias": "Salvager Axe (geared)",
+      "ins": [
+        [
+          "iron_axe",
+          1
+        ],
+        [
+          "metal_blade",
+          1
+        ],
+        [
+          "refined_iron_ingot",
+          1
+        ],
+        [
+          "mechanical_gear",
+          1
+        ],
+        [
+          "spares",
+          2
+        ]
+      ],
+      "station": "workbench",
+      "stationLevel": 2,
+      "secs": 25,
+      "base": true,
+      "tier": 2,
+      "rev": 7
     },
     "reinforced_spear": {
       "id": "reinforced_spear",
@@ -3010,31 +3032,6 @@
       "base": true,
       "tier": 2,
       "rev": 5
-    },
-    "industrial_pick_geared": {
-      "id": "industrial_pick_geared",
-      "out": "industrial_pick",
-      "qty": 1,
-      "alias": "Salvager Pick (geared)",
-      "ins": [
-        [
-          "iron_pick",
-          1
-        ],
-        [
-          "mechanical_gear",
-          1
-        ],
-        [
-          "spares",
-          2
-        ]
-      ],
-      "station": "workbench",
-      "stationLevel": 2,
-      "secs": 25,
-      "base": true,
-      "tier": 2
     },
     "wood_club": {
       "id": "wood_club",
@@ -3669,29 +3666,6 @@
       "base": true,
       "tier": 0
     },
-    "stone_pick": {
-      "id": "stone_pick",
-      "out": "stone_pick",
-      "qty": 1,
-      "ins": [
-        [
-          "wood",
-          3
-        ],
-        [
-          "stone",
-          4
-        ],
-        [
-          "rope",
-          1
-        ]
-      ],
-      "station": null,
-      "secs": 2,
-      "base": true,
-      "tier": 0
-    },
     "wood_spear": {
       "id": "wood_spear",
       "out": "wood_spear",
@@ -3978,29 +3952,6 @@
     "iron_axe": {
       "id": "iron_axe",
       "out": "iron_axe",
-      "qty": 1,
-      "ins": [
-        [
-          "iron_ingot",
-          3
-        ],
-        [
-          "wood",
-          2
-        ],
-        [
-          "leather",
-          1
-        ]
-      ],
-      "station": "workbench",
-      "secs": 15,
-      "base": true,
-      "tier": 1
-    },
-    "iron_pick": {
-      "id": "iron_pick",
-      "out": "iron_pick",
       "qty": 1,
       "ins": [
         [
@@ -4955,21 +4906,6 @@
       "visionTransparent": true,
       "desc": "Open fence: blocks walkers, lets sight through, never seals shelter."
     },
-    "wall_plank": {
-      "id": "wall_plank",
-      "name": "Plank Wall",
-      "cost": [
-        [
-          "plank",
-          3
-        ]
-      ],
-      "hp": 240,
-      "need": "any",
-      "block": true,
-      "layer": "wall",
-      "desc": "Sawn boards: 240 HP for 6 wood, against 160 HP for 5 wood in a log wall."
-    },
     "wall_stone": {
       "id": "wall_stone",
       "name": "Stone Wall",
@@ -4988,25 +4924,6 @@
       "block": true,
       "layer": "wall",
       "desc": "Heavy wall."
-    },
-    "wall_brick": {
-      "id": "wall_brick",
-      "name": "Iron-braced Wall",
-      "cost": [
-        [
-          "stone",
-          9
-        ],
-        [
-          "iron_ingot",
-          1
-        ]
-      ],
-      "hp": 600,
-      "need": "any",
-      "block": true,
-      "layer": "wall",
-      "desc": "Dressed stone braced with iron. Strongest wall."
     },
     "door_wood": {
       "id": "door_wood",
@@ -6221,7 +6138,7 @@
       "yields": [
         [
           "spares",
-          1
+          2
         ]
       ],
       "bonus": [
@@ -6246,12 +6163,10 @@
       "art": "salvage_bale",
       "harvestBy": {
         "stone_axe": 1,
-        "stone_pick": 1,
         "knife": 2,
+        "wood_club": 2,
         "cleaver": 3,
-        "machete": 4,
-        "iron_pick": 1,
-        "industrial_pick": 1
+        "machete": 4
       }
     },
     "road_relay_wreck": {
@@ -6263,33 +6178,31 @@
       "yields": [
         [
           "spares",
-          1
+          2
         ]
       ],
       "bonus": [
         [
           "electronic_parts",
-          0.15
+          0.25
         ],
         [
           "electric_resistor",
-          0.12
+          0.2
         ],
         [
           "mechanical_gear",
-          0.06
+          0.14
         ]
       ],
       "block": true,
       "art": "relay_wreck",
       "harvestBy": {
         "stone_axe": 1,
-        "stone_pick": 1,
         "knife": 2,
+        "wood_club": 2,
         "cleaver": 3,
-        "machete": 4,
-        "iron_pick": 1,
-        "industrial_pick": 1
+        "machete": 4
       }
     },
     "road_fuel_rack": {
@@ -6302,28 +6215,26 @@
         [
           "tin_can",
           1
+        ],
+        [
+          "spares",
+          1
         ]
       ],
       "bonus": [
         [
-          "spares",
-          0.4
-        ],
-        [
           "fuel_can",
-          0.06
+          0.2
         ]
       ],
       "block": true,
       "art": "fuel_rack",
       "harvestBy": {
         "stone_axe": 1,
-        "stone_pick": 1,
         "knife": 2,
+        "wood_club": 2,
         "cleaver": 3,
-        "machete": 4,
-        "iron_pick": 1,
-        "industrial_pick": 1
+        "machete": 4
       }
     }
   },
@@ -7982,10 +7893,6 @@
       }
     },
     "secured": {
-      "iron_pick": {
-        "price": 12,
-        "stock": 1
-      },
       "iron_axe": {
         "price": 12,
         "stock": 1
@@ -8021,11 +7928,11 @@
   },
   "counts": {
     "items": 181,
-    "recipes": 114,
-    "structures": 50,
+    "recipes": 111,
+    "structures": 48,
     "sourceTypes": 22,
     "creatures": 23,
-    "recipeInputs": 280,
+    "recipeInputs": 273,
     "recipeOutputVariants": 0
   }
 }

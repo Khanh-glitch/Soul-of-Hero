@@ -5,6 +5,7 @@ import { getMapCanvas, resetRenderCaches } from '../game/render';
 import { setActiveLayout } from '../game/world';
 import { U05_WORLD_LAYOUT_ID } from '../veyra05/scenes';
 import { ACHIEVEMENTS } from '../game/catalog';
+import { memoryBook } from '../game/island-memory';
 import { initAudio, sfx, play, setBeds, onBankChange } from '../game/audio';
 import { QA_BUILD } from '../game/build-flags';
 import { QA_PRESETS, type QaPresetId } from '../game/qa-sandbox';
@@ -129,6 +130,8 @@ export default function Title({
   useEffect(() => { const timer = setInterval(() => setMinute(m => m + 1), 30000); return () => clearInterval(timer); }, []);
   const pf = gs.profile; const run = gs.run;
   const census = (id: string) => pf.humanRunHistory?.find(row => row.runId === id)?.outcomes;
+  // Island Memory: what the profile remembers of the island (knowledge only).
+  const memory = memoryBook(pf, null);
   const shown = summary ?? viewed;
   const outcomes = shown && census(shown.runId);
   // SOUND: the title has its own background layer (slot bed.title). It starts with the first click, because a
@@ -199,6 +202,7 @@ export default function Title({
             <div className="console-h" style={{ color: 'var(--info)', fontSize: 9 }}>Preserved on Profile</div>
             <div className="lbl" style={{ fontSize: 10, color: 'var(--info)' }}>Secured Cash: <b>{pf.securedCash}</b> <span style={{ color: 'var(--muted)' }}>{`(+${shown.deposited} this run)`}</span></div>
             <div className="lbl" style={{ fontSize: 10, color: 'var(--brassLit)', marginTop: 2 }}>Elder Stones: <b>{shown.stones}/6</b>{shown.stones >= 6 ? ' ★ Crown of Six' : ''}</div>
+            {memory.known + memory.places > 0 && <div className="lbl" data-island-memory style={{ fontSize: 10, color: '#c9b8ff', marginTop: 2 }}>{`Island Memory: ${memory.known} creatures · ${memory.places} places`}</div>}
             <div className="lbl" style={{ fontSize: 10, color: 'var(--paper)', marginTop: 2 }}>Run Score: <b>{shown.score}</b> {shown.qa && <span className="chip" style={{ color: 'var(--warn)' }}>QA</span>} <span className="chip" style={{ color: 'var(--muted)' }} title="LOCAL/UNVERIFIED — browser-stored, not a global leaderboard">local score</span></div>
           </div>
           <div className="console-col">

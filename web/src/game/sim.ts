@@ -23,6 +23,8 @@ import { g1bChestName, G1B_SITES } from './g1b';
 import { getWorld } from './world';
 import { maybeSlideVeyraWindow, windowOrigin } from '../veyra05/continuity';
 import { activeFloor, onActiveFloor } from '../veyra05/floors';
+import { noteMet, noteStruck, subjectOfCause, subjectOfCreature, SIGHT_PX } from './island-memory';
+import { loreAnnounce } from './engine';
 import { isVeyra05Layout } from '../veyra05/scenes';
 import { computeCreatureEnvFactors } from '../veyra05/ecosystem';
 import { stepHusbandry, inspectPenAt } from './husbandry';
@@ -105,6 +107,8 @@ export function hurtPlayer(gs: GameState, dmg: number, fx0: number, fy0: number,
   if (p.action?.kind === 'cast') { fx('fizzle', { x: p.x, y: p.y }); dispatch(gs, { id: 'cc' + now + Math.random(), type: 'castCancel' }, now); }
   p.action = { kind: 'hurt', t: 0, dur: Math.round(220 * (1 - worn.steady)), angle: a };
   fx('phit', { x: p.x, y: p.y, n: d, a }); fx('shake', { m: Math.min(4, 1 + d / 8) });
+  // Island Memory: being struck is how the Adventurer learns an attack.
+  { const subject = subjectOfCause(cause); if (subject) loreAnnounce(r, now, subject, noteStruck(r, subject)); }
   if (p.hp <= 0) { killPlayer(gs, now, cause); fx('pdeath', { x: p.x, y: p.y }); }
   return true;
 }
@@ -1849,6 +1853,17 @@ function discover(gs: GameState, now: number) {
   const regionName=(w.zoneNames || ZN)[zi]; if (regionName !== p.regionName) { p.regionName = regionName; fx('region', { name: regionName }); }
   const poiRad = isVeyra05Layout(r.layoutId || '') ? 26 * TILE : 13 * TILE;
   for (const pl of w.places) if (!r.poiSeen.includes(pl.id) && Math.hypot(pl.tx * TILE - p.x, pl.ty * TILE - p.y) < poiRad) { r.poiSeen.push(pl.id); receipt(r, now, 'poi.discover', pl.id); pushLog(r, now, `Discovered: ${pl.name}`, 'gold'); fx('discover', { name: pl.name }); }
+  // Island Memory: a living creature in clear sight on this floor is met. Known ones cost one lookup.
+  if (!p.dead && !playerAtSea(r)) {
+    const fl = activeFloor(r);
+    for (const m of r.creatures) {
+      if (m.state === 'dead' || m.elder?.submerged || m.atk?.burrow) continue;
+      const subject = subjectOfCreature(m);
+      if (r.lore?.subjects[subject] || ((m as any).floor ?? 0) !== fl) continue;
+      if (Math.hypot(m.x - p.x, m.y - p.y) > SIGHT_PX || !los(r, p.x, p.y, m.x, m.y)) continue;
+      if (noteMet(r, subject)) loreAnnounce(r, now, subject, ['met']);
+    }
+  }
   // stones
   r.elderStones = []; for (const s of C(r, 'inv').slots) if (s && ITEMS[s.key]?.cat === 'stone' && !r.elderStones.includes(s.key)) r.elderStones.push(s.key);
   void countStones;

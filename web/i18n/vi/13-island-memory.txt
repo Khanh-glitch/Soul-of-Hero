@@ -1,0 +1,8 @@
+# ---- Island Memory: what the Adventurer learned about the island, kept across runs ----
+Island Memory: {n} creatures · {n} places => Ký ức đảo: {1} sinh vật · {2} địa điểm
+Island Memory: {N} recorded. => Ký ức đảo: đã ghi {1}.
+Island Memory: learned more about {N}. => Ký ức đảo: biết thêm về {1}.
+Reached in 1 earlier run. => Từng tới ở 1 lượt trước.
+Reached in {n} earlier runs. => Từng tới ở {1} lượt trước.
+Remembered: a gate here needs power. => Nhớ lại: một cổng ở đây cần điện.
+Remembered: a gate here needs a {} keycard. => Nhớ lại: một cổng ở đây cần thẻ {1}.

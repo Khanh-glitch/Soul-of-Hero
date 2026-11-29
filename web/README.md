@@ -54,6 +54,7 @@ python3 scripts/package-playable.py releases/Soul-of-Hero-Web.zip
 | `src/game/persist.ts` | Versioned IndexedDB save written as one atomic record, plus localStorage fallback, migration and corruption quarantine |
 | `src/game/balance.v1.json` | Editable numbers, each marked `LOCKED_CANON`, `TUNABLE_BALANCE` or `PROPOSED_MECHANISM` |
 | `src/game/catalog.ts` | 68 item types, 18 source types, 33 recipes, 23 structures, 6 creatures, 6 Elders, vendor stock, achievements |
+| `src/game/island-memory.ts` | Island Memory: what the Adventurer learned about creatures and places by meeting them (met, struck, seen to fall, tamed), kept on the profile across runs. Knowledge only: no item, recipe, score or coin, and no game rule reads it. Shown in the Journey ledger (`J`, fifth tab) |
 | `src/ui/*` | Title, character select, history, HUD, panels |
 
 See `IMPLEMENTATION_EVIDENCE.md` for how each contract (K1–K8, C01–C24) maps to code and tests, and `THIRD_PARTY.md` for provenance.

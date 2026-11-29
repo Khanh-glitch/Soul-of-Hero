@@ -6,6 +6,7 @@ import { G1B_VERSION, G1B_LOOT_REVISION, G1B_CHEST_SLOTS, G1B_SOURCE_SITES, G1B_
 import { supportsAirdrops, airdropArea, airdropTimes, airdropRewards, chooseAirdropSite, airdropStaticEligible } from './airdrop';
 import { recoveryPlan, recoveryPlanFor, recoveryFits, COMPONENT_RECIPES } from './recycler';
 import { recordIntel, gateKey, placeOfPoi } from './expedition-intel';
+import { noteKill, noteTamed, rememberRun, subjectOfCreature, SIGHT_PX, type LoreFact } from './island-memory';
 import { poiPowerMissingReason, poiDoorContract, poiGeneratorContract, poiGenerator, poiPowered, interiorRelease, doorwayOccupied, advancePoiAccess, poiContractDigest } from './poi-access';
 import { vehicleClear, vehicleExitPoint } from './motorbike';
 import { LOOT_ECOLOGY_VERSION, LOOT_GRAMMAR_CURRENT, lootSlots, LOOT_CLASSES, lootClass, lootRoll, lootSiteIndex, lootSourceId } from './loot-ecology';
@@ -1540,6 +1541,7 @@ export function cartWeight(r: RunState, cid: string) { return C(r, cid).slots.re
 export function hasAll(r: RunState, cid: string, ins: [string, number][]) { return ins.every(([k, q]) => countItem(r, cid, k) >= q); }
 export function spawnDrop(r: RunState, key: string, qty: number, x: number, y: number, now: number, tmpl?: Partial<Stack>, burst = true): Entity {
   qty = Math.ceil(qty * liveItemPer(key)); key = liveItemId(key);
+  if (loreFell && !loreFell.includes(key)) loreFell.push(key);
   const max = isAccessCard(key)&&r.poiAccessVersion==='poi-access-v1' ? 1 : ITEMS[key].max;
   if (qty > max) { const first = spawnDrop(r, key, max, x, y, now, tmpl, burst); spawnDrop(r, key, qty - max, x, y, now, tmpl, burst); return first; }
   const c = mkContainer(r, 'drop', 1); const s = mkStack(r, key, qty, tmpl?.meta); if (tmpl?.production) s.production = { ...tmpl.production }; if (tmpl?.charge !== undefined) s.charge = tmpl.charge; if (tmpl?.dur !== undefined) s.dur = tmpl.dur; c.slots[0] = s;
@@ -2043,10 +2045,34 @@ export function harvestHit(gs: GameState, tx: number, ty: number, power: Partial
   return { result: 'yield', key: s.key, got, mat: s.def.mat, depleted, quality: richGot };
 }
 
+/** Items that fell from the creature now dying in front of the player (Island Memory); null outside such a kill. */
+let loreFell: string[] | null = null;
+/** Tells the player that the Island Memory gained a fact, and books it. */
+export function loreAnnounce(r: RunState, now: number, id: string, facts: LoreFact[]) {
+  if (!facts.length) return;
+  receipt(r, now, 'lore.note', `${id}:${facts.join('+')}`);
+  const name = id.startsWith('e:') ? lookupElderDef(id.slice(2))?.name : CREATURES[id.slice(2)]?.name;
+  if (!name) return;
+  pushLog(r, now, facts.includes('met') ? `Island Memory: ${name} recorded.` : `Island Memory: learned more about ${name}.`, facts.includes('met') ? 'gold' : undefined);
+}
 export function killCreature(gs: GameState, m: Creature, now: number, hunterId?:string) {
   if(m.state==='dead')return;
+  // Island Memory: a death teaches only when the player was there to see it. A resident's kill elsewhere, or a
+  // creature dying out of sight, records nothing.
+  const r0 = gs.run!, p0 = r0.player;
+  const watched = loreFell === null && !p0.dead && ((m as any).floor ?? 0) === activeFloor(r0) && Math.hypot(m.x - p0.x, m.y - p0.y) <= SIGHT_PX;
+  if (!watched) { killCreatureNow(gs, m, now, hunterId); return; }
+  loreFell = [];
+  try { killCreatureNow(gs, m, now, hunterId); }
+  finally {
+    const fell = loreFell; loreFell = null;
+    if ((m.state as string) === 'dead') loreAnnounce(r0, now, subjectOfCreature(m), noteKill(r0, subjectOfCreature(m), fell));
+  }
+}
+function killCreatureNow(gs: GameState, m: Creature, now: number, hunterId?:string) {
+  if(m.state==='dead')return;
   // A resident's kill writes the same audit receipts but is never the player's handbook / waypoint progress.
-  if (hunterId && !isNpcReceipt()) { beginNpcReceipt(); try { killCreature(gs, m, now, hunterId); } finally { endNpcReceipt(); } return; }
+  if (hunterId && !isNpcReceipt()) { beginNpcReceipt(); try { killCreatureNow(gs, m, now, hunterId); } finally { endNpcReceipt(); } return; }
   const r = gs.run!; m.state = 'dead'; m.t = 0; m.deadAt = r.clock.simMs / 1000;
   if (m.elder) {
     const d = lookupElderDef(m.elder.key);
@@ -2325,6 +2351,8 @@ export function endRun(gs: GameState, ending: 'evacuated' | 'abandoned' | 'expir
     gs.profile.humanRunHistory = [...(Array.isArray(gs.profile.humanRunHistory) ? gs.profile.humanRunHistory : []), { runId: r.id, ending, outcomes: summary, schema: agg.schema }].slice(-20);
   }
   r.ended = ending;
+  // Island Memory (U6/J20): what this run learned about the island outlives the wipe. Knowledge only.
+  rememberRun(gs.profile, r);
   gs.profile.history.unshift({ runId: r.id, character: r.character, startedAt: r.startedAt, endedAt: now, ending, score: r.score, stones: countStones(r), deposited: r.deposited, achievements: [...r.achievements], qa: r.qaUsed, verified: 'LOCAL/UNVERIFIED' });
   gs.profile.profileReceipts.push(`end:${r.id}:${ending}`);
   gs.run = null; // total run-local wipe: inventory, cores, recipes, buildings, cargo, physical cash, sources, bags, POIs, stones
@@ -2725,6 +2753,7 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
           m.husbandry = createTamedState(sex, m.id, r.seed);
           const sexSym = sex === 'f' ? '♀' : '♂';
           pushLog(r, now, `Tamed ${CREATURES[m.type]?.name || m.type} ${sexSym}! Use a Taming Lead to bring a ♀+♂ pair to an enclosed pen.`, 'gold');
+          loreAnnounce(r, now, subjectOfCreature(m), noteTamed(r, subjectOfCreature(m)));
           return ok('husbandry.tame', `${m.id}:tamed:${sex}:${feedKey}`, `Tamed ${CREATURES[m.type]?.name || m.type} ${sexSym}!`);
         }
         m.atk = { ...(m.atk || {}), tameProg: nextProg };

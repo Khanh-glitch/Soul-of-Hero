@@ -239,6 +239,8 @@ export interface RunRecord {
 export interface Profile {
   humanRunHistory?: {runId:string; ending:RunRecord['ending']; schema:string; outcomes:import('./humanworld').HumanOutcomeSummary}[];
   securedCash: number; achievements: Record<string, { at: number; score: number; runId: string }>;
+  /** Additive: what earlier runs learned about the island (U6/J20). No item, recipe, score or coin. See island-memory.ts. */
+  memory?: import('./island-memory').IslandMemory;
   history: RunRecord[]; settings: { volume: number; muted: boolean }; profileReceipts: string[];
 }
 /** Physically supplied bed rest (SOH_PROVISIONAL). Reserve stacks are real custody, not copies. */
@@ -329,6 +331,8 @@ export interface RunState {
   poiSeen: string[];
   /** Additive: physically observed expedition facts; absent in old saves. See expedition-intel.ts. */
   intel?: string[];
+  /** Additive: creatures this run has met, been struck by, seen die or tamed; absent in old saves. See island-memory.ts. */
+  lore?: import('./island-memory').RunLore;
   elderStones: string[];
   achievements: string[]; score: number; deposited: number;
   clock: { lastSimAt: number; simMs: number; respawnAcc: number; weatherSlot: number; defenseFrames?: number };

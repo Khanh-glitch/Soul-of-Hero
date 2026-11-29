@@ -2240,4 +2240,12 @@ Ragnarok chest => Rương Ragnarok
 Open relevant action for {} => Mở thao tác liên quan đến: {1}
 The run reached its 336-hour end while you were away. => Ván đã đi hết 336 giờ trong lúc bạn vắng mặt.
 After days away this takes much longer than a few minutes: up to most of an hour after the full 14 days. Keep this page open: going back to the title starts it over. Your saved game stays as it was until this finishes. => Vắng nhiều ngày thì việc này lâu hơn vài phút nhiều: có thể gần một giờ nếu vắng trọn 14 ngày. Hãy để trang này mở: quay về màn hình chính là phải tính lại từ đầu. Bản lưu của bạn giữ nguyên cho tới khi tính xong.
+# ---- Island Memory: what the Adventurer learned about the island, kept across runs ----
+Island Memory: {n} creatures · {n} places => Ký ức đảo: {1} sinh vật · {2} địa điểm
+Island Memory: {N} recorded. => Ký ức đảo: đã ghi {1}.
+Island Memory: learned more about {N}. => Ký ức đảo: biết thêm về {1}.
+Reached in 1 earlier run. => Từng tới ở 1 lượt trước.
+Reached in {n} earlier runs. => Từng tới ở {1} lượt trước.
+Remembered: a gate here needs power. => Nhớ lại: một cổng ở đây cần điện.
+Remembered: a gate here needs a {} keycard. => Nhớ lại: một cổng ở đây cần thẻ {1}.
 `;

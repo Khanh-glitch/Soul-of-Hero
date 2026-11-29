@@ -1,8 +1,8 @@
 {
   "schema": "soh-runtime-item-formula-atlas-v1",
-  "sourceSHA": "3f80bf4f6e570dc5a8588880cf14cd87c4ba1531",
+  "sourceSHA": "40744cded7eb47ce8c8ff2a6989259b7a6e1c57b",
   "sourceSHAProvenance": "git rev-parse HEAD (working tree at export time)",
-  "recipeRevision": 6,
+  "recipeRevision": 7,
   "retiredRecipes": [
     "fuel_can",
     "vehicle_frame_piped",
@@ -26,15 +26,19 @@
     "mechanical_parts",
     "scrap_ingot",
     "brick",
-    "reinforced_spear_blade"
+    "reinforced_spear_blade",
+    "stone_pick",
+    "iron_pick",
+    "industrial_pick",
+    "industrial_pick_geared"
   ],
   "counts": {
     "items": 181,
-    "recipes": 114,
-    "structures": 50,
+    "recipes": 111,
+    "structures": 48,
     "sourceTypes": 22,
     "creatures": 23,
-    "recipeInputs": 280,
+    "recipeInputs": 273,
     "recipeOutputVariants": 0
   },
   "countsNote": "Counts the LIVE RECIPES table only. Retired formulas are excluded, and frozen revision definitions are never added back as active routes.",
