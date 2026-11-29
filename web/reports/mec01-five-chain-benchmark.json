@@ -73,7 +73,7 @@
       "deploy_bear_trap",
       "deploy_farm_controller",
       "deploy_oil_pump",
-      "industrial_axe_geared",
+      "industrial_pick_geared",
       "motorbike_kit",
       "steel_folding_ladder"
     ]
@@ -178,7 +178,6 @@
       "consumers": [
         "cleaver",
         "industrial_axe",
-        "industrial_axe_geared (Salvager Axe (geared))",
         "machete",
         "reinforced_spear"
       ],
@@ -552,6 +551,7 @@
         "deploy_oil_pump",
         "deploy_refinery",
         "industrial_axe",
+        "industrial_pick",
         "vehicle_frame"
       ],
       "recycler": {
@@ -664,18 +664,18 @@
                   1
                 ],
                 [
-                  "iron_plate",
+                  "metal_pipe",
                   1
                 ],
                 [
-                  "mechanical_parts",
+                  "iron_ingot",
                   1
                 ]
               ],
-              "ingotEqRecovered": 2.5,
+              "ingotEqRecovered": 3.5,
               "ingotEqCraft": 3,
               "minted": [
-                "spares:+4",
+                "spares:+2",
                 "charcoal:+1"
               ],
               "verdict": "OVER_RETURN"
@@ -728,14 +728,14 @@
                   1
                 ],
                 [
-                  "mechanical_parts",
+                  "iron_ingot",
                   1
                 ]
               ],
-              "ingotEqRecovered": 1,
+              "ingotEqRecovered": 2,
               "ingotEqCraft": 3,
               "minted": [
-                "spares:+3"
+                "spares:+1"
               ],
               "verdict": "OVER_RETURN"
             }
@@ -918,11 +918,11 @@
         {
           "kind": "source-bonus-chance",
           "where": "road_relay_wreck",
-          "qty": 0.14,
+          "qty": 0.06,
           "stockClass": "world-node",
           "eligibleForRepeatableLoop": "ORIGINAL_UNKNOWN (node respawn clock not modelled in Web)",
           "stockClock": "ORIGINAL_UNKNOWN (node respawn clock not modelled in Web)",
-          "probabilityPerRoll": 0.14
+          "probabilityPerRoll": 0.06
         }
       ],
       "lootCacheStock": {
@@ -940,7 +940,7 @@
         "deploy_bear_trap",
         "deploy_farm_controller",
         "deploy_oil_pump",
-        "industrial_axe_geared (Salvager Axe (geared))",
+        "industrial_pick_geared (Salvager Pick (geared))",
         "motorbike_kit",
         "steel_folding_ladder"
       ],
@@ -958,7 +958,7 @@
                 ]
               ],
               "ingotEqRecovered": 0,
-              "ingotEqCraft": 9.5,
+              "ingotEqCraft": 10.5,
               "minted": [],
               "verdict": "OK"
             },
@@ -975,7 +975,7 @@
                 ]
               ],
               "ingotEqRecovered": 1,
-              "ingotEqCraft": 9.5,
+              "ingotEqCraft": 10.5,
               "minted": [],
               "verdict": "OK"
             },
@@ -996,9 +996,11 @@
                 ]
               ],
               "ingotEqRecovered": 1,
-              "ingotEqCraft": 9.5,
-              "minted": [],
-              "verdict": "OK"
+              "ingotEqCraft": 10.5,
+              "minted": [
+                "spares:+1"
+              ],
+              "verdict": "OVER_RETURN"
             }
           ],
           "v2": [
@@ -1011,7 +1013,7 @@
                 ]
               ],
               "ingotEqRecovered": 0,
-              "ingotEqCraft": 9.5,
+              "ingotEqCraft": 10.5,
               "minted": [],
               "verdict": "OK"
             },
@@ -1032,9 +1034,11 @@
                 ]
               ],
               "ingotEqRecovered": 1,
-              "ingotEqCraft": 9.5,
-              "minted": [],
-              "verdict": "OK"
+              "ingotEqCraft": 10.5,
+              "minted": [
+                "spares:+1"
+              ],
+              "verdict": "OVER_RETURN"
             },
             {
               "tier": "high",
@@ -1061,9 +1065,9 @@
                 ]
               ],
               "ingotEqRecovered": 3,
-              "ingotEqCraft": 9.5,
+              "ingotEqCraft": 10.5,
               "minted": [
-                "spares:+2"
+                "spares:+6"
               ],
               "verdict": "OVER_RETURN"
             }
@@ -1078,7 +1082,7 @@
                 ]
               ],
               "ingotEqRecovered": 0,
-              "ingotEqCraft": 9.5,
+              "ingotEqCraft": 10.5,
               "minted": [],
               "verdict": "OK"
             },
@@ -1099,9 +1103,11 @@
                 ]
               ],
               "ingotEqRecovered": 1,
-              "ingotEqCraft": 9.5,
-              "minted": [],
-              "verdict": "OK"
+              "ingotEqCraft": 10.5,
+              "minted": [
+                "spares:+1"
+              ],
+              "verdict": "OVER_RETURN"
             },
             {
               "tier": "high",
@@ -1124,9 +1130,11 @@
                 ]
               ],
               "ingotEqRecovered": 1,
-              "ingotEqCraft": 9.5,
-              "minted": [],
-              "verdict": "OK"
+              "ingotEqCraft": 10.5,
+              "minted": [
+                "spares:+3"
+              ],
+              "verdict": "OVER_RETURN"
             }
           ],
           "v4": [
@@ -1139,7 +1147,7 @@
                 ]
               ],
               "ingotEqRecovered": 1,
-              "ingotEqCraft": 9.5,
+              "ingotEqCraft": 10.5,
               "minted": [],
               "verdict": "OK"
             },
@@ -1156,7 +1164,7 @@
                 ]
               ],
               "ingotEqRecovered": 2,
-              "ingotEqCraft": 9.5,
+              "ingotEqCraft": 10.5,
               "minted": [],
               "verdict": "OK"
             },
@@ -1177,7 +1185,7 @@
                 ]
               ],
               "ingotEqRecovered": 3.5,
-              "ingotEqCraft": 9.5,
+              "ingotEqCraft": 10.5,
               "minted": [],
               "verdict": "OK"
             }
@@ -1791,14 +1799,14 @@
       "tool": "iron_pick",
       "v2_pinned": {
         "resourceOverReturn": true,
-        "netIngotEqPerLoop": 2.5,
+        "netIngotEqPerLoop": 0.5,
         "mintedNonNumeraire": [
-          "spares:+4",
+          "spares:+2",
           "charcoal:+1"
         ]
       },
       "repeatableLoop": {
-        "netIngotEqPerLoop": 2.5,
+        "netIngotEqPerLoop": 0.5,
         "consumesRepeatableInputsOnly": "ORIGINAL_UNKNOWN (wood/leather source stock unverified — no renewable proof in this benchmark)",
         "realizable": "ORIGINAL_UNKNOWN (no renewable-input proof for wood/leather)",
         "note": "craft is at full durability, so high-tier recovery is always reachable for a fresh tool"
@@ -1828,15 +1836,15 @@
       "tool": "industrial_axe",
       "v2_pinned": {
         "resourceOverReturn": true,
-        "netIngotEqPerLoop": -6.5,
+        "netIngotEqPerLoop": -7.5,
         "mintedNonNumeraire": [
-          "spares:+2"
+          "spares:+6"
         ]
       },
       "repeatableLoop": "none",
       "salvageWindfall": "none in table (damaged_drive is a wreck-only input, not consumed by these tools)",
       "v3_new": {
-        "resourceOverReturn": false
+        "resourceOverReturn": true
       }
     },
     {

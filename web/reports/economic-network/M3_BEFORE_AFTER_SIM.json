@@ -182,24 +182,24 @@
       }
     },
     {
-      "preset": "Standard_4x4_Wood",
+      "preset": "Standard_4x4_Plank",
       "structureCount": 56,
       "before": {
         "upkeepFractionPerDay": 0.25,
         "cabinetSlots": 24,
-        "upkeepMaterialTypes": 6,
-        "autonomyHours24Slot": 93.28,
-        "total14dItems": 1331,
+        "upkeepMaterialTypes": 7,
+        "autonomyHours24Slot": 97.63,
+        "total14dItems": 1233,
         "roundingOverchargeItems": 1
       },
       "after": {
         "upkeepFractionPerDay": 0.1,
         "cabinetSlots": 32,
-        "upkeepMaterialTypes": 5,
-        "autonomyHours32SlotWeighted": 1224.29,
-        "total14dItems": 524,
-        "deltaPercentConsumption": -60.63,
-        "autonomyMultiplier": 13.12
+        "upkeepMaterialTypes": 6,
+        "autonomyHours32SlotWeighted": 1301.69,
+        "total14dItems": 485,
+        "deltaPercentConsumption": -60.67,
+        "autonomyMultiplier": 13.33
       }
     },
     {
@@ -224,23 +224,23 @@
       }
     },
     {
-      "preset": "Stone_Citadel_6x6_Armed",
+      "preset": "Brick_Citadel_6x6_Armed",
       "structureCount": 127,
       "before": {
         "upkeepFractionPerDay": 0.25,
         "cabinetSlots": 24,
         "upkeepMaterialTypes": 7,
-        "autonomyHours24Slot": 28.01,
-        "total14dItems": 3106,
+        "autonomyHours24Slot": 27.04,
+        "total14dItems": 3183,
         "roundingOverchargeItems": 1.5
       },
       "after": {
         "upkeepFractionPerDay": 0.1,
         "cabinetSlots": 32,
         "upkeepMaterialTypes": 5,
-        "autonomyHours32SlotWeighted": 490.11,
-        "total14dItems": 1208,
-        "deltaPercentConsumption": -61.11,
+        "autonomyHours32SlotWeighted": 473.24,
+        "total14dItems": 1239,
+        "deltaPercentConsumption": -61.07,
         "autonomyMultiplier": 17.5
       }
     },
@@ -296,7 +296,7 @@
       "before": {
         "dailyRequisitionSecured": 0,
         "max14DayRequisitionSecured": 0,
-        "vendorSecuredCap": 64,
+        "vendorSecuredCap": 76,
         "requisitionOverVendorCapRatio": 0
       },
       "after": {
@@ -311,21 +311,21 @@
       "before": {
         "sparesToFirstCoreDist": {
           "n": 400,
-          "min": 128,
-          "p10": 128,
-          "p50": 128,
-          "p90": 128,
-          "max": 128,
-          "mean": 128
+          "min": 132,
+          "p10": 132,
+          "p50": 132,
+          "p90": 132,
+          "max": 132,
+          "mean": 132
         },
         "totalSparesAllRecipesDist": {
           "n": 400,
-          "min": 160,
-          "p10": 160,
-          "p50": 160,
-          "p90": 160,
-          "max": 160,
-          "mean": 160
+          "min": 164,
+          "p10": 164,
+          "p50": 164,
+          "p90": 164,
+          "max": 164,
+          "mean": 164
         }
       },
       "after": {
@@ -334,18 +334,18 @@
           "min": 20,
           "p10": 20,
           "p50": 36,
-          "p90": 60,
+          "p90": 64,
           "max": 112,
-          "mean": 38.55
+          "mean": 39.02
         },
         "totalSparesAllRecipesDist": {
           "n": 400,
-          "min": 160,
-          "p10": 160,
-          "p50": 160,
-          "p90": 160,
-          "max": 160,
-          "mean": 160
+          "min": 164,
+          "p10": 164,
+          "p50": 164,
+          "p90": 164,
+          "max": 164,
+          "mean": 164
         }
       }
     }
@@ -454,7 +454,7 @@
       "afterMissingDefenseKeys": []
     },
     "repairParity": {
-      "beforeQty1OverchargePairs": 3,
+      "beforeQty1OverchargePairs": 4,
       "afterQty1OverchargePairs": 0
     },
     "recyclerAntiArbitrage": {
@@ -551,7 +551,7 @@
     {
       "findingId": "M2-F13",
       "severity": "LOW",
-      "beforeMetric": "3 structure-material pairs bill 100% on 25% HP repair",
+      "beforeMetric": "4 structure-material pairs bill 100% on 25% HP repair",
       "afterMetric": "A3 REJECTED: free qty=1 <50% repair creates infinite repair exploit",
       "status": "CANON_REJECTED"
     },

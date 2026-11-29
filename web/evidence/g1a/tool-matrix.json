@@ -5,8 +5,10 @@
   "knife": 300,
   "cleaver": 330,
   "machete": 330,
-  "iron_axe": 400,
-  "industrial_axe": 390
+  "iron_pick": 430,
+  "stone_pick": 450,
+  "industrial_pick": 410,
+  "iron_axe": 400
  },
  "table": {
   "road_salvage_bale": {
@@ -54,9 +56,9 @@
      1
     ]
    },
-   "iron_axe": {
+   "iron_pick": {
     "hits": 9,
-    "ms": 3200,
+    "ms": 3600,
     "units": [
      0,
      0,
@@ -69,7 +71,37 @@
      1
     ]
    },
-   "industrial_axe": {
+   "stone_pick": {
+    "hits": 9,
+    "ms": 3600,
+    "units": [
+     0,
+     0,
+     1,
+     0,
+     0,
+     1,
+     0,
+     0,
+     1
+    ]
+   },
+   "industrial_pick": {
+    "hits": 9,
+    "ms": 3600,
+    "units": [
+     0,
+     0,
+     1,
+     0,
+     0,
+     1,
+     0,
+     0,
+     1
+    ]
+   },
+   "iron_axe": {
     "hits": 9,
     "ms": 3200,
     "units": [
@@ -135,9 +167,9 @@
      1
     ]
    },
-   "iron_axe": {
+   "iron_pick": {
     "hits": 12,
-    "ms": 4700,
+    "ms": 5200,
     "units": [
      0,
      0,
@@ -153,7 +185,43 @@
      1
     ]
    },
-   "industrial_axe": {
+   "stone_pick": {
+    "hits": 12,
+    "ms": 4950,
+    "units": [
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     1
+    ]
+   },
+   "industrial_pick": {
+    "hits": 12,
+    "ms": 4950,
+    "units": [
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     1
+    ]
+   },
+   "iron_axe": {
     "hits": 12,
     "ms": 4400,
     "units": [
@@ -222,9 +290,9 @@
      1
     ]
    },
-   "iron_axe": {
+   "iron_pick": {
     "hits": 12,
-    "ms": 4400,
+    "ms": 4950,
     "units": [
      0,
      0,
@@ -240,7 +308,43 @@
      1
     ]
    },
-   "industrial_axe": {
+   "stone_pick": {
+    "hits": 12,
+    "ms": 4950,
+    "units": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1
+    ]
+   },
+   "industrial_pick": {
+    "hits": 12,
+    "ms": 4950,
+    "units": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1
+    ]
+   },
+   "iron_axe": {
     "hits": 12,
     "ms": 4400,
     "units": [
