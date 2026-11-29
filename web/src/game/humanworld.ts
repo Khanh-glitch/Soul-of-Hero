@@ -40,7 +40,7 @@ import {type CoreEffectCast} from './core-ray';
 import {materialPayment} from './material-payment';
 import {owned, coreCastBlock,coreCastCommit, carryLimit, invWeight, addItem, addStack, removeItem, mkStack, mkContainer, receipt, pushLog, spawnDrop, C, sourceAt, effTile, entsAt, blockGrid, clearPhysicalLine, isSheltered, roofRoom, findRunEntity, markDirty, spaceFor, globalFreshWater, globalSourceAt, destroyStructure } from './engine';
 import { rngNext, mulberry, hash2 } from './core';
-import { phaseOf, isRagnarok, runHours } from './engine';
+import { phaseOf, isRagnarok, runHours, globalOpenGround } from './engine';
 import {communityBarrel,drinkCommunityRain,NO_LOCAL_BANK} from './human-rainwater';
 import { isGuardPost, humanCanUseEntity, humanEntityTile, executeHumanWork, answerWaterAppeal, dispatchMedicalResponse, needsFollowup, planHumanOccupation, downedByThirst, WATER_REVIVE_HP, type HumanWorkTask } from './human-jobs';
 import { withHumanNavigationRead, humanNavigation } from './human-navigation';
@@ -2511,10 +2511,14 @@ function elderAwakenHour(): number { return (BAL.run.eldersAwakenDay - 1) * 24; 
 /** Bounds are the GLOBAL canonical frame, never the loaded window: settlements and lairs are
  *  addressed in global tiles, and a window-sized bound silently excluded the whole island. */
 function elderTargetInBounds(toGx: number, toGy: number): boolean { return inFrame(toGx, toGy); }
-/** An Elder may only strike a settlement it can actually cross to. The corridor is sampled on the
- *  canonical compiled terrain query (the same geometry the world is built from); unknown geometry
+/** Open ground for an Elder's route and for a guard's line to it, read the way the player's collision reads it. The walkable
+ *  mask of a place still carries the wall ring of a kit building that was never drawn (see collision-phantom-walls);
+ *  where the compiled tile on the ground floor shows open ground, the ground is open, whatever that mask says. */
+const elderGround = (c: { tile: number; walkable: boolean }): boolean => c.walkable || globalOpenGround(c, 0);
+/** A straight line of open ground between two global tiles (a guard's volley at the Elder's body). The corridor is
+ *  sampled on the canonical compiled terrain query (the same geometry the world is built from); unknown geometry
  *  is treated as NOT crossable, so nothing is fabricated. */
-function elderCrossingOpen(r: RunState, fromGx: number, fromGy: number, toGx: number, toGy: number): boolean {
+export function elderCrossingOpen(r: RunState, fromGx: number, fromGy: number, toGx: number, toGy: number): boolean {
   if (!r.sourceMap || !isVeyra05Layout(r.layoutId || '')) return true;   // legacy island: no global geometry
   const rules = r.sourceMap.rules === 4 ? 4 : 3;
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(toGx - fromGx), Math.abs(toGy - fromGy))));
@@ -2523,25 +2527,32 @@ function elderCrossingOpen(r: RunState, fromGx: number, fromGy: number, toGx: nu
     const gx = Math.round(fromGx + (toGx - fromGx) * t), gy = Math.round(fromGy + (toGy - fromGy) * t);
     if (!elderTargetInBounds(gx, gy)) return false;
     const cell = globalBaseGeometry(gx, gy, 0, rules);
-    if (!cell || !cell.walkable) return false;
+    if (!cell || !elderGround(cell)) return false;
   }
   return true;
 }
 
+/** Most tiles one route search may open before it gives up. It was 3000; with the phantom wall rings gone there is more
+ *  open ground to look through, and 3000 then refused routes that exist (4 of 545 sampled approaches to settlements,
+ *  the longest needing 4352). The search itself costs about 20 ms at this bound once the terrain is compiled. */
+export const ELDER_ROUTE_BUDGET = 6000;
 /** A bounded 4-neighbour search over the compiled canonical terrain. The Elder walks ground, so a
  *  dog-leg around a wall is a lawful crossing — but an unwalkable or unknown corridor never is. The
  *  search is capped, and exhaustion is a refusal, not an optimistic yes. */
-function elderRouteExists(r: RunState, fromGx: number, fromGy: number, toGx: number, toGy: number, budget = 3000, maxSteps = 160): boolean {
+export function elderRouteExists(r: RunState, fromGx: number, fromGy: number, toGx: number, toGy: number, budget = ELDER_ROUTE_BUDGET, maxSteps = 160): boolean {
   if (!r.sourceMap || !isVeyra05Layout(r.layoutId || '')) return true;   // legacy island: no global geometry
   const rules = r.sourceMap.rules === 4 ? 4 : 3;
   // Water does not stop an Elder (Creator decision 2026-11-21): it wades rivers and shallows and
   // swims deep water, exactly as on its march. Cliffs, walls, solid props and unknown geometry
   // still stop it.
-  const walkable = (x: number, y: number): boolean => {
+  const ground = (x: number, y: number): boolean => {
     if (!elderTargetInBounds(x, y)) return false;
     const c = globalBaseGeometry(x, y, 0, rules);
-    return !!c && (c.walkable || ((c.tile === T.SHALLOW || c.tile === T.RIVER || c.tile === T.DEEP) && !c.solidProp));
+    return !!c && (elderGround(c) || ((c.tile === T.SHALLOW || c.tile === T.RIVER || c.tile === T.DEEP) && !c.solidProp));
   };
+  // Each tile is asked about once per search (it has four neighbours that would each ask again).
+  const asked = new Map<number, boolean>();
+  const walkable = (x: number, y: number): boolean => { const k = key(x, y); let v = asked.get(k); if (v === undefined) asked.set(k, v = ground(x, y)); return v; };
   const reached = (x: number, y: number) => Math.abs(x - toGx) <= 1 && Math.abs(y - toGy) <= 1;
   const h = (x: number, y: number) => Math.max(Math.abs(x - toGx), Math.abs(y - toGy));
   const key = (x: number, y: number) => (y + 4096) * 100000 + (x + 4096);

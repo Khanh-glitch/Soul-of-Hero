@@ -30,6 +30,7 @@ import { localSpawnScreen } from '../veyra05/global-spawn-eligibility';
 import { FRAME_W, FRAME_H, globalIndex } from '../veyra05/frame';
 import { globalBaseGeometry, globalBaseWaterCell, globalBaseFreshMask, getWindowWorld, resetWindowToGround, setVeyraPlacementRules, syncVeyraPlacement } from '../veyra05/window';
 import { activeFloor, applyFloor, authoredGlobalStatic, authoredPlan, onActiveFloor, syncDepletedLootToGlobal } from '../veyra05/floors';
+import { propBoxes, type CellBox } from '../veyra05/prop-collision';
 import { windowOrigin } from '../veyra05/continuity';
 import {
   commitDailyLedgerReroll, computeAuthoritativeDailyPoints, dailySaltFor, dateKey,
@@ -602,7 +603,7 @@ export function globalSourceAt(r:RunState,gx:number,gy:number,floor:number,now:n
 });}
 // collision cache — rebuilt when structures/sources/terrain change
 // B04-P4: keyed by the RunState object itself (not run.id), like entsAt: a copied run with the same id must never reuse another copy's collision grid.
-let blockCache: { run: RunState; layout: string; sourceVersion: number; floor: number; arr: Uint8Array } | null = null; let blockDirty = true;
+let blockCache: { run: RunState; layout: string; sourceVersion: number; floor: number; arr: Uint8Array; art: Map<number, CellBox> } | null = null; let blockDirty = true;
 export function markDirty() { blockDirty = true; tileIndex = null; roomCache = null; }
 /** 0 free, 1 terrain wall, 2 source, 3 structure, 4 shallow/river (wade), 5 lava, 6 ladder over a cliff (foot only) */
 let baseGrid: Uint8Array | null = null; let baseGridLayout = '';
@@ -620,14 +621,14 @@ export function veyraOpenGround(r: RunState | null, i: number): boolean {
 }
 /** veyraOpenGround for a cell of the global frame (any window): ground storey, and the compiled tile shows open ground. */
 export function globalOpenGround(cell: { tile: number }, floor: number): boolean { return floor === 0 && tileClass(cell.tile) === 0; }
-function cellClass(r: RunState | null, tx: number, ty: number) {
+function cellClass(r: RunState | null, tx: number, ty: number, props = true) {
   const w = getWorld(); const i = ty * WW + tx; const t = r ? effTile(r, tx, ty) : w.tiles[i]; let c = tileClass(t);
   if (c === 0 && !(t === T.ICE && [T.DEEP,T.SHALLOW,T.RIVER].includes(w.tiles[i])) && (w.packageContract || w.enforceMasks) && !w.economyMap.walkable[i] && !veyraOpenGround(r, i) && !w.statics.some(s => s.kind === 'door' && s.tx === tx && s.ty === ty)) c = 1;
   // Off the floor of an upper or lower storey nothing is standable, and the ground far below still shows: where that ground
   // is a river, the wade class used to win over the mask and a walk off the deck carried on along the river, one storey up.
   if (c === 4 && r?.layoutId && isVeyra05Layout(r.layoutId) && activeFloor(r) !== 0 && !w.economyMap.walkable[i]) c = 1;
   if (c === 0) { if (r) { const s = sourceAt(r, tx, ty); if (s && s.def.block && (s.stock > 0 || s.key === 'wreck')) c = 2; } else if (w.src[i] >= 0 && SOURCES[SRC_KEYS[w.src[i]]].block) c = 2; }
-  if ((c === 0 || c === 4) && r?.layoutId && isVeyra05Layout(r.layoutId)) {
+  if (props && (c === 0 || c === 4) && r?.layoutId && isVeyra05Layout(r.layoutId)) {
     const ww = getWindowWorld(r.layoutId);
     const layer = ww.floors.layers.get(activeFloor(r)) ?? ww.floors.ground;
     if (layer.solidProps[i]) c = 2;
@@ -652,8 +653,22 @@ export function blockGrid(r: RunState) {
     else if (e.kind === 'airdrop' && (e.airdrop?.phase==='locked'||e.airdrop?.phase==='open'||e.airdrop?.phase==='partial')) arr[i] = 3;
     else if (e.kind === 'loot' || e.kind === 'cash' || e.kind === 'vendor' || e.kind === 'gen' || e.kind === 'evac' || e.kind === 'recycler') arr[i] = 3;
   }
-  blockCache = { run: r, layout, sourceVersion: r.sourceLayoutVersion ?? 1, floor: fl, arr }; blockDirty = false; return arr;
+  // Tiles that block for one reason only, a solid prop standing there: the walker is stopped by the prop's art, not by the
+  // whole tile (prop-collision.ts). A tile that would block anyway (wall, water, rock, tree, built thing) is left out.
+  const art = new Map<number, CellBox>();
+  if (r.layoutId && isVeyra05Layout(r.layoutId)) {
+    const ww = getWindowWorld(r.layoutId); const layer = ww.floors.layers.get(fl) ?? ww.floors.ground;
+    for (const [i, box] of propBoxes(layer, ww.landmarks)) {
+      if (arr[i] !== 2) continue; const c = cellClass(r, i % WW, (i / WW) | 0, false);
+      if (c === 0 || c === 4) art.set(i, box);
+    }
+    if (art.size) for (const tree of r.natureTrees || []) art.delete(tree.ty * WW + tree.tx);
+  }
+  blockCache = { run: r, layout, sourceVersion: r.sourceLayoutVersion ?? 1, floor: fl, arr, art }; blockDirty = false; return arr;
 }
+/** Tile index -> the drawn part of a solid prop in that tile, for tiles nothing else blocks. Movement of the player on foot
+ *  reads this; everything else keeps the whole tile (`blockGrid`). */
+export function propArtGrid(r: RunState): Map<number, CellBox> { blockGrid(r); return blockCache!.art; }
 export function blockedAt(r: RunState, tx: number, ty: number) { if (tx < 0 || ty < 0 || tx >= WW || ty >= WH) return true; const b = blockGrid(r)[ty * WW + tx]; return b === 1 || b === 2 || b === 3 || b === 5 || b === 6; }
 /** Window-local tile indices a placed ladder covers. Derived from the entity each time, so a Veyra window shift cannot leave them stale. */
 export function ladderTiles(e: Entity): number[] {
@@ -2532,7 +2547,8 @@ const fail = (reason: string): Result => ({ ok: false, reason });
 function near(r: RunState, e: { x: number; y: number }, tiles = 2.2) { return onActiveFloor(r, e as Entity) && dist(r.player.x, r.player.y, e.x, e.y) <= tiles * TILE && clearWallLine(r, r.player, e); }
 /** Grid traversal visits every crossed cell, including both sides of a corner.
  * Interaction targets may themselves occupy a blocking cell; intervening cells never may. */
-export function clearPhysicalLine(r: RunState, p: { x: number; y: number }, e: { x: number; y: number }, blockTrees = true, excludeEnd = false, wallsOnly = false): boolean {
+/** `artOpen`: prop tiles the caller tests itself, point by point, against the prop's art (`propArtGrid`); the ray lets them pass. */
+export function clearPhysicalLine(r: RunState, p: { x: number; y: number }, e: { x: number; y: number }, blockTrees = true, excludeEnd = false, wallsOnly = false, artOpen?: { has(i: number): boolean }): boolean {
   const grid=blockGrid(r),ex=Math.floor(e.x/TILE),ey=Math.floor(e.y/TILE);
   return clearGridRay(p,e,(cx,cy)=>{
     if (excludeEnd && cx===ex && cy===ey)return true;
@@ -2547,7 +2563,7 @@ export function clearPhysicalLine(r: RunState, p: { x: number; y: number }, e: {
       return (transparent || !roomWall(r,cx,cy)) && raw!==T.LAVA &&
         raw!==T.PWALL && raw!==T.CLIFF;
     }
-    const b = grid[cy * WW + cx]; return b !== 1 && b !== 3 && b !== 5 && (!blockTrees || b !== 2);
+    const b = grid[cy * WW + cx]; return b !== 1 && b !== 3 && b !== 5 && (!blockTrees || b !== 2 || !!artOpen?.has(cy * WW + cx));
   });
 }
 /** Same corner rule for local physics and offscreen survivor perception. */

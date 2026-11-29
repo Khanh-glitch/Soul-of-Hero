@@ -11,9 +11,10 @@ import { BAL, TILE, WW, VIEW_W, VIEW_H, HOUR, type GameState } from '../game/cor
 import { setViewSize, viewInsetX, viewInsetY, viewW, viewH } from '../game/viewport';
 import { ITEMS, STRUCTS, ELDERS, CREATURES, STRUCTURE_UPGRADES } from '../game/catalog';
 import { TAMING_SPECIES, deterministicAnimalSex } from '../game/husbandry';
-import { dispatch, markDirty, blockGrid as vfxBlockGrid, phaseOf, runHours, dayTime, weatherAt, weatherSlot, countItem, C, entsAt, cartWeight, cartLimit, effTile, isRagnarok, buildReason, clearWallLine, claimAt, territoryForecast } from '../game/engine';
+import { dispatch, markDirty, blockGrid as vfxBlockGrid, propArtGrid, phaseOf, runHours, dayTime, weatherAt, weatherSlot, countItem, C, entsAt, cartWeight, cartLimit, effTile, isRagnarok, buildReason, clearWallLine, claimAt, territoryForecast } from '../game/engine';
 import { tick, syncWorld, findInteract, activeStack, SPEED_KEY, rayLen, spiritDestination, vfxTestWarp, type Input, type Interact } from '../game/sim';
 import { draw, consumeFX, cam, resetRenderCaches } from '../game/render';
+import { measureLandmarkArt } from '../veyra05/decor-client';
 import { getWindowWorld } from '../veyra05/window';
 import { activeFloor, onActiveFloor, stairAt, applyFloor, storeyLabel } from '../veyra05/floors';
 import { windowOrigin, playerGlobalAu } from '../veyra05/continuity';
@@ -771,6 +772,7 @@ export default function Game({
   };
   (window as any).__sohJourney = () => journeyRef.current; // read-only QA view, no authority
   // QA builds only, read-only: the collision grid the player is moved against (one digit per tile of the current window), for a driver that draws it over a screenshot.
+  if (import.meta.env.VITE_SOH_QA === '1') { (window as any).__sohPropArt = measureLandmarkArt; (window as any).__sohPropBoxes = () => gs.run ? [...propArtGrid(gs.run)] : []; }   // QA only, read-only: where each prop's art is (see prop-collision.ts)
   if (import.meta.env.VITE_SOH_QA === '1') (window as any).__sohBlock = () => gs.run ? Array.from(vfxBlockGrid(gs.run)).join('') : '';
   // A dispatched ending clears gs.run before the next animation frame.
   // Keep the same hooks even during that one render before the title takes over.

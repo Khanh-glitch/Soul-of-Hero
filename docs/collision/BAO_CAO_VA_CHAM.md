@@ -94,23 +94,78 @@ Hai bài kiểm thử cũ phải sửa vì hành vi đổi có chủ ý:
 
 Giới hạn: luật gộp chỉ áp dụng lúc cư dân giao hàng. Các ô trùng loại đã có sẵn trong kho từ trước không tự dồn lại, và túi đồ của người chơi không đổi.
 
+## Vùng chặn khít theo hình vẽ (bạn quyết định: "ok sửa đi")
+
+Một vật chiếm trọn các ô 16 px, nhưng hình của nó thường hẹp hơn ô. Người chơi vì thế bị chặn bởi khoảng đất trống cạnh vật. Nay người chơi đi bộ chỉ bị chặn ở đúng chỗ có hình.
+
+![Cột đèn ở làng Hook: khung xanh là vùng chặn mới, khung vàng đứt nét là ô chặn cũ, khung trắng là thân nhân vật](prop-art-lamp.png)
+
+**Cách làm.** Với từng vật và từng ô nó chiếm, tôi đo trên chính hình của vật khung chữ nhật nhỏ nhất bao hết các điểm ảnh có màu trong ô đó. Bảng đo nằm ở `web/src/veyra05/prop-art.ts` (91 loại vật, 243 ô). Khi di chuyển, thân nhân vật được so với khung này thay vì cả ô.
+
+**Số đo.** Tính trên cả 243 ô, hình chỉ phủ 77 % diện tích; 23 % còn lại là đất trống từng chặn người chơi. 43 trên 91 loại vật trống từ một phần tư trở lên. Vài trường hợp (px trống ở trái, phải, trên, dưới):
+
+| Vật | Ô chiếm | Trái | Phải | Trên | Dưới |
+|---|---|---|---|---|---|
+| `lantern` (cột đèn) | 16×16 | 5 | 5 | 0 | 1 |
+| `bollard` | 16×16 | 4 | 4 | 3 | 1 |
+| `bench` (ghế dài) | 16×16 | 1 | 1 | 6 | 1 |
+| `ore_pile`, `coal_pile` | 16×16 | 0 | 0 | 5 và 4 | 1 |
+| `table` | 16×16 | 0 | 0 | 3 | 1 |
+| `f03_chimney`, `fish_drying_rack` | 48×16 | 11 | 11 | 0 | 4 và 2 |
+| `c04_reed_screen`, `c02_industrial_chimney` | 48×16 | 9 | 9 | 0 | 2 và 4 |
+| `market_stall` | 48×16 | 5 | 5 | 0 | 1 |
+| `boat_hull` | 48×16 | 4 | 4 | 0 | 1 |
+
+**Đính chính.** Bảng ở bản báo cáo trước ghi sai một số con số (ví dụ thân thuyền trống 9 px mỗi bên, đống than trống 5 px mỗi bên). Số đúng, đo trực tiếp trên hình, là bảng trên: thân thuyền trống 4 px mỗi bên, đống than rộng kín ô và chỉ trống 4 px phía trên. Tôi không còn giữ cách đo của lần trước nên không nói được vì sao nó lệch.
+
+**Tên bắn cũng theo hình.** Mũi tên, đạn của quái và của cư dân nay bay qua phần đất trống trong ô của vật và chỉ dừng khi chạm hình. Nếu không sửa chỗ này thì người chơi đứng lấn vào ô của vật sẽ không bắn ra được và cũng không bị bắn trúng.
+
+**Những gì giữ nguyên.** Vật vẫn chiếm trọn ô đối với mọi thứ khác: xây dựng, tìm đường của cư dân, bước đi của quái, xe kéo, xe máy, tầm nhìn, tệp lưu. Đồ đạc trong nhà không xê dịch, digest bản đồ không đổi, tệp lưu cũ vẫn mở được. Một ô có thêm thứ khác chặn (tường, nước, cây, đá, công trình của người chơi) thì vẫn chặn cả ô.
+
+**Hai chỗ phải làm thêm vì vật nay mỏng hơn một ô.**
+
+- Bước lăn dài tới 9,5 px mỗi nhịp (190 px/giây, nhịp dài nhất 50 ms), dài hơn bề dày cột đèn (6 px), nên có thể nhảy qua cột. Mỗi bước di chuyển của người chơi nay quét cả dải mà mép trước đi qua. Khi tôi tắt phần quét, bài kiểm "lăn vào cột đèn" thất bại.
+- Hai điểm dò ở hai góc thân cách nhau 6 px, có thể kẹp một vật hẹp ở giữa. Phép quét dùng cả chiều ngang thân nên không lọt.
+
+**Giới hạn, nói thẳng.**
+
+- Vùng chặn là khung chữ nhật quanh hình, không phải từng điểm ảnh. Với vật hình tam giác như đống than, hai góc trên của khung vẫn là đất trống, tối đa khoảng 7 px. Tính năng tự lách xử lý được chỗ này.
+- Về di chuyển, chỉ người chơi đi bộ, lăn hoặc bị đẩy lùi dùng vùng chặn mới. Quái, cư dân và xe vẫn dừng ở mép ô. Người chơi có thể đứng lấn vào ô của vật vài px (nhiều nhất 7 px, cạnh ống khói và giàn phơi cá), nơi quái không bước tới được. Theo mã thì quái vẫn nhìn thấy và tìm đường tới ô sát bên; tôi chưa chơi thử tình huống đó.
+- Bảng đo là tệp sinh ra từ hình. Nếu ai sửa hình hoặc số ô của một vật thì phải sinh lại bảng. Bản QA có `__sohPropArt()` trong console: trả về bảng đo từ hình đang chạy và danh sách `drift` các vật lệch so với bảng. Lần chạy trên bản cuối: 91 loại, `drift` rỗng.
+
+## Elder không còn bị tường vô hình cản (bạn quyết định: "quan trọng là sự thật")
+
+Hai phép kiểm trong `humanworld.ts` vẫn đọc mặt nạ cũ nên còn thấy các khung tường vô hình:
+
+- `elderRouteExists`: Elder có đường đi bộ tới một khu dân cư hay không.
+- `elderCrossingOpen`: lính gác có đường bắn thẳng tới Elder hay không.
+
+Nay cả hai coi một ô là đất trống khi ô đó hiển thị là đất trống ở tầng trệt, giống luật va chạm của người chơi. Tường thật, vách đá và vùng chưa biết vẫn chặn.
+
+**Đo trên toàn đảo** (68 khu có người, mỗi khu thử 8 hướng tiếp cận từ cách 40 ô, tổng 544 lượt; và 1.880 đường bắn thẳng dài 30 ô từ chỗ cư dân đứng):
+
+| | Trước | Sau |
+|---|---|---|
+| Lượt tiếp cận có đường | 428 | 435 |
+| Đường bắn thẳng thông | 755 | 854 |
+
+- Đường bắn tăng 99, ở 32 trên 68 khu. Đây là thay đổi lớn hơn: lính gác bắn được Elder ở nhiều chỗ trước đây bị "địa hình" cản mà không ai thấy gì.
+- Đường tiếp cận tăng 7. Trong đó 2 lượt là do khung vô hình thật sự bịt kín (phía đông Kestrel, một khung 13×11 ô nhốt 99 ô đất trống). 5 lượt còn lại là do giới hạn tìm kiếm, xem dưới.
+- Ở vị trí xuất phát của sáu Elder, kết quả với khu gần nhất không đổi (5 trên 6 tới được, trước và sau). Thay đổi chỉ lộ ra khi Elder đã rời hang.
+
+**Giới hạn tìm kiếm tăng từ 3.000 lên 6.000 ô.** Phép tìm đường dừng sau một số ô nhất định và coi đó là "không có đường". Với 3.000 ô, nó từ chối 4 lượt thật ra có đường (lượt dài nhất cần 4.352 ô), và sau khi gỡ khung vô hình thì một lượt trước đây tìm được lại bị từ chối vì có nhiều đất trống hơn để dò. Tôi tăng lên 6.000 để cả 4 lượt đều ra đúng. Chi phí: khoảng 22 ms cho lượt tệ nhất khi địa hình đã dựng sẵn, so với 10 ms ở mức 3.000. Đây vẫn là một giới hạn: đường cần hơn 6.000 ô vẫn bị từ chối.
+
+**Thấy trong lúc đo, chưa động tới.**
+
+- Argus không có đường từ hang tới khu Archive, trước cũng như sau, kể cả khi cho dò 200.000 ô (dò hết 48.224 ô thì cạn). Không phải do khung vô hình. Tôi chưa tìm hiểu cái gì bịt vùng đó.
+- Meridian: cả 8 hướng đều không tới được điểm đông người nhất, trước cũng như sau. Game có luật dự phòng là chọn người gần nhất mà Elder đi tới được; tôi chưa kiểm luật đó ở Meridian.
+- Đường bắn của lính gác vẫn bị nước chặn (sông, biển), vì phép kiểm coi nước là không qua được. Tôi để nguyên vì đây là luật chơi, không phải tường vô hình.
+
 ## Còn để ngỏ
 
-1. **Vùng chặn rộng hơn hình vẽ.** Một số vật chặn rộng hơn hình của nó, nên trước đây người chơi đụng phải khoảng không ở hai bên. Các trường hợp lệch nhiều nhất (px):
-
-   | Vật | Vùng chặn | Hình vẽ rộng | Trống mỗi bên |
-   |---|---|---|---|
-   | `boat_hull`, `fish_drying_rack` | 48 | 30 | 9 |
-   | `f03_chimney` | 48 | 34 | 7 |
-   | `market_stall`, `c04_reed_screen`, `furnace_big` | 48 | 36 | 6 |
-   | `lantern` | 16 | 6 | 5 |
-   | `coal_pile`, `ore_pile` | 16 | 7 | 4 đến 6 |
-
-   Tính năng tự lách ở trên làm việc này đỡ khó chịu hẳn: đụng mép là trượt qua. Thu nhỏ vùng chặn cho khít hình thì phải đổi cách đồ đạc tự xếp trong nhà, nên tôi chưa động vào.
-
-2. **Elder vẫn tính đường theo tường vô hình cũ.** Khi quyết định có kéo tới tấn công một khu dân cư hay không, Elder kiểm xem có đường đi bộ tới đó không (`elderCrossingOpen`, `elderRouteExists` trong `humanworld.ts`). Phép kiểm này vẫn thấy các khung vô hình. Gỡ ra thì có thể Elder tới được nhiều khu hơn, tức game khó hơn. Chưa đo là bao nhiêu khu.
-
-3. **Tầng trên.** Bạn đã thử và thấy phần bên dưới hơi mờ là đủ, nên để nguyên. Mép sàn vẫn không có lan can.
+1. **Tầng trên.** Bạn đã thử và thấy phần bên dưới hơi mờ là đủ, nên để nguyên. Mép sàn vẫn không có lan can.
+2. **Quái, cư dân và xe vẫn dừng ở mép ô của vật**, như nói ở mục vùng chặn. Nếu muốn chúng cũng theo hình vẽ thì cần một vòng riêng, vì tìm đường của chúng tính theo ô.
+3. Ba điều thấy ở mục Elder: Argus và Archive, Meridian, đường bắn qua nước.
 
 ## Kiểm thử
 
@@ -133,11 +188,18 @@ Trong trình duyệt (bản QA, Chromium không màn hình), với bản dựng 
 | Timberyard tầng 1, đi ra khỏi sàn về phía sông | đi được dọc sông | dừng ở mép sàn |
 | Meridian, giữ `W` 2,5 giây thẳng vào tảng đá ở ô (143,69) | không chạy trong trình duyệt | lách 12 px sang phải, tới ô (144,61) |
 | Meridian, giữ `W` 2 giây vào tường kho lưu trữ | không chạy trong trình duyệt | đứng yên, không lệch ngang |
+| Hook, đi lên dọc mép trái cột đèn, thân cách hình 1 px | không chạy trong trình duyệt | đi thẳng 131 px, không lệch ngang |
+| Hook, đi lên dọc mép phải cột đèn | không chạy trong trình duyệt | đi thẳng 131 px, không lệch ngang |
+| Hook, giữ `D` 2,5 giây thẳng vào cột đèn | không chạy trong trình duyệt | lách 10 px xuống dưới rồi đi tiếp qua cột |
 
 `web/tests/walk-slide.test.ts` (9 bài): trên bản đồ vẽ tay, kiểm vòng qua đá theo cả bốn hướng, chọn bên gần hơn, lách ngay khi sượt góc, chờ giữ phím khi đâm chính diện, tường dài và góc kín vẫn chặn, không đi ngang xuyên vật khác; trong game thật ở Meridian, nhân vật đi thẳng vào 3 vật cản đơn trở lên và ra được phía bên kia, còn tường kho lưu trữ vẫn chặn đứng. Khi tắt bước lách trong `sim.ts`, bài "đi qua vật cản đơn" thất bại.
 
+`web/tests/prop-art-collision.test.ts` (15 bài): phép đo hình (cột đèn, vật rộng nhiều ô, điểm ảnh mờ không tính); bảng đo có đủ dòng cho mọi ô của mọi vật và mọi khung nằm trong ô; cách ghép khung khi hai vật chung ô; và trong game thật ở làng Hook: ô cột đèn vẫn là ô chặn với quái và xe nhưng người chơi chỉ bị chặn ở 6 px có hình, đi dọc hai bên cột không lệch một px, đâm thẳng thì dừng sát cột, giữ phím thì lách vòng qua, lăn vào thì dừng trước cột, mũi tên bay qua phần trống và dừng ở cột. Khi cho người chơi dùng lại cả ô, 4 bài thất bại; khi tắt phần quét, bài lăn thất bại; khi cho tên dùng lại cả ô, bài mũi tên thất bại.
+
+`web/tests/elder-phantom-walls.test.ts` (6 bài), trên khung vô hình phía đông Kestrel: địa hình đúng như mô tả (khung là đất trống mà mặt nạ gọi là tường, bên cạnh là một bức tường thật); Elder đi ra, đi vào khung được; lính gác có đường bắn xuyên khung; tường thật vẫn chặn cả đường đi lẫn đường bắn; vùng ngoài bản đồ không bao giờ qua được. Khi cho hai phép kiểm đọc lại mặt nạ, bài 2 và 3 thất bại.
+
 `web/tests/npc-store-stacks.test.ts` (6 bài): luật gộp chồng, và hai hạt giống từng kẹt (7609, 2) nay giao đủ 3 `crop`.
 
-Toàn bộ bộ kiểm thử với bản cuối, mỗi tệp một tiến trình: 285 tệp, 1.887 bài qua, 1 thất bại, 28 bỏ qua. Bài thất bại là `b2-perception` nói ở trên; sau khi sửa bài đó, chạy lại riêng tệp: 38 trên 38 qua. Ba tệp không chạy là ba tệp mô phỏng dài đã được loại khỏi nghiệm thu từ 21/11 (`src/veyra05/audit-closure`, `src/veyra05/review-r2-acceptance`, `tests/economic-network-m2`); ở lần chạy đầu chúng vượt giới hạn 25 phút mỗi tệp, nên các thay đổi này chưa được kiểm bằng ba tệp đó.
+Toàn bộ bộ kiểm thử với bản cuối (gồm vùng chặn theo hình và phép kiểm Elder), mỗi tệp một tiến trình: 287 tệp, 1.909 bài qua, 0 thất bại, 28 bỏ qua. Không bài cũ nào phải sửa. Ba tệp không chạy là ba tệp mô phỏng dài đã được loại khỏi nghiệm thu từ 21/11 (`src/veyra05/audit-closure`, `src/veyra05/review-r2-acceptance`, `tests/economic-network-m2`); ở lần chạy đầu chúng vượt giới hạn 25 phút mỗi tệp, nên các thay đổi này chưa được kiểm bằng ba tệp đó.
 
-Bản QA có thêm `window.__sohBlock()` (chỉ đọc) trả về lưới va chạm của cửa sổ hiện tại, dùng để vẽ đè lên ảnh chụp.
+Bản QA có thêm `window.__sohBlock()` (chỉ đọc) trả về lưới va chạm của cửa sổ hiện tại, dùng để vẽ đè lên ảnh chụp. Thêm `__sohPropBoxes()` (khung chặn theo hình của cửa sổ hiện tại) và `__sohPropArt()` (đo lại hình, so với bảng).

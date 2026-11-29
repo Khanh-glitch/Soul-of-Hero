@@ -1,5 +1,7 @@
 import { beginNpcReceipt, endNpcReceipt } from './handbook';
-import {groveCells,spiritDestination,inHaz,solidFor} from './core-sites';
+import {groveCells,spiritDestination,inHaz,solidFor,propArtInRect} from './core-sites';
+import {propArtGrid} from './engine';
+import {boxHasPoint} from '../veyra05/prop-collision';
 import {slideMove,type SlideMemory} from './slide';
 export {groveCells,spiritDestination} from './core-sites';
 import {swingTiming,castTiming} from './combat-timing';
@@ -68,8 +70,13 @@ const tileOf = (v: number) => Math.floor(v / TILE);
 function moveBody(r: RunState, o: { x: number; y: number }, dx: number, dy: number, rad: number, who: 'player' | 'creature' | 'cart') {
   if(o===r.player && r.player.vehicle)return false;
   let hit = false;
-  const nx = o.x + dx; if (!solidFor(r, nx + Math.sign(dx) * rad, o.y - rad + 1, who) && !solidFor(r, nx + Math.sign(dx) * rad, o.y + rad - 1, who)) o.x = nx; else if (dx) hit = true;
-  const ny = o.y + dy; if (!solidFor(r, o.x - rad + 1, ny + Math.sign(dy) * rad, who) && !solidFor(r, o.x + rad - 1, ny + Math.sign(dy) * rad, who)) o.y = ny; else if (dy) hit = true;
+  // The player on foot is stopped by a prop's art, which is narrower than a tile: the strip the leading edge sweeps this
+  // step must hold none of it. Walls and other whole-tile obstacles are the two corner probes, as before.
+  const art = who === 'player';
+  const nx = o.x + dx; if (!solidFor(r, nx + Math.sign(dx) * rad, o.y - rad + 1, who) && !solidFor(r, nx + Math.sign(dx) * rad, o.y + rad - 1, who)
+    && !(art && dx && propArtInRect(r, Math.min(o.x, nx) + Math.sign(dx) * rad, o.y - rad + 1, Math.max(o.x, nx) + Math.sign(dx) * rad, o.y + rad - 1))) o.x = nx; else if (dx) hit = true;
+  const ny = o.y + dy; if (!solidFor(r, o.x - rad + 1, ny + Math.sign(dy) * rad, who) && !solidFor(r, o.x + rad - 1, ny + Math.sign(dy) * rad, who)
+    && !(art && dy && propArtInRect(r, o.x - rad + 1, Math.min(o.y, ny) + Math.sign(dy) * rad, o.x + rad - 1, Math.max(o.y, ny) + Math.sign(dy) * rad))) o.y = ny; else if (dy) hit = true;
   return hit;
 }
 function los(r: RunState, ax: number, ay: number, bx: number, by: number, blockTrees = false) {
@@ -1328,7 +1335,7 @@ export function resolveElderVolley(gs: GameState, elderId: string, shots: ElderV
 }
 
 export function tickProj(gs: GameState, dtMs: number, now: number, opts?: { inertEnemy?: boolean }) {
-  const r = gs.run!; const p = r.player; const dt = dtMs / 1000; const g = blockGrid(r);
+  const r = gs.run!; const p = r.player; const dt = dtMs / 1000; const g = blockGrid(r), art = propArtGrid(r);
   const [humanOx, humanOy] = r.humanWorld ? windowOrigin(r) : [0, 0];
   // Build the local body list once, not a full population scan per two-pixel substep.
   const bodies=PROJ.some(q=>q.from!=='enemy')&&r.humanWorld?Object.values(r.humanWorld.people).filter(h=>h.floor===activeFloor(r)&&!h.transit&&h.gx>=humanOx&&h.gx<humanOx+WW&&h.gy>=humanOy&&h.gy<humanOy+WH).map(h=>{
@@ -1356,8 +1363,10 @@ export function tickProj(gs: GameState, dtMs: number, now: number, opts?: { iner
     const steps = Math.max(1, Math.ceil(dist(ox, oy, nx, ny) / 2)); let blocked = false, b = 0, dead = false;
     for (let j = 1; j <= steps; j++) {
       const x = ox + (nx - ox) * j / steps, y = oy + (ny - oy) * j / steps;
-      b = g[tileOf(y) * WW + tileOf(x)];
-      if (b === 1 || b === 2 || b === 3 || b === 5 || !clearPhysicalLine(r, pr, { x, y }, true)) { blocked = true; break; }
+      const ci = tileOf(y) * WW + tileOf(x); b = g[ci];
+      // A solid prop stops a shot where its art is, not across its whole tile (prop-collision.ts); 2 px substeps find it.
+      const box = b === 2 ? art.get(ci) : undefined;
+      if (b === 1 || (b === 2 && (!box || boxHasPoint(box, tileOf(x), tileOf(y), x, y))) || b === 3 || b === 5 || !clearPhysicalLine(r, pr, { x, y }, true, false, false, art)) { blocked = true; break; }
       if ((pr.from === 'player' || pr.from === 'human') && pr.kind !== 'blast_bomb' && pr.kind !== 'fire_tornado') {
         for (const m of r.creatures) {
           if (m.state === 'dead' || ((m as any).floor ?? 0) !== activeFloor(r)) continue;
