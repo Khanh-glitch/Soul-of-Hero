@@ -3,6 +3,7 @@ import {newGame,startRun,findRunEntity,C,mkStack} from '../src/game/engine';
 import {setActiveLayout} from '../src/game/world';
 import {planHumanOccupation,humanEntityTile,executeHumanWork,humanCanUseEntity} from '../src/game/human-jobs';
 import {T0} from './helpers/g1b-kit';
+import {ITEMS} from '../src/game/catalog';
 
 it('rechecks the held tool, workbench and complete repair bill before withdrawing any warehouse lot',()=>{
  setActiveLayout('veyra05-world');const gs=newGame();expect(startRun(gs,'female',T0,null,7606).ok).toBe(true);
@@ -23,7 +24,7 @@ it('rechecks the held tool, workbench and complete repair bill before withdrawin
  const refused=()=>{const before=JSON.stringify([stock,pack,tool,r.nextId]);expect(executeHumanWork(r,hw,h,T0+1000).done).toBe(false);expect(h.intent).toBeUndefined();expect(JSON.stringify([stock,pack,tool,r.nextId])).toBe(before);};
  plan();const wood=stock.slots.find(s=>s?.key==='wood')!;wood.production={jobId:'j1',workerId:h.actorId};refused();delete wood.production;
  const bench=plan(),owner=bench.owner;bench.owner='player';refused();bench.owner=owner;
- plan();const dur=tool.dur;tool.dur=180;refused();tool.dur=dur;
+ plan();const dur=tool.dur;tool.dur=ITEMS[tool.key].dur;refused();tool.dur=dur;   // a tool at full durability has nothing to repair
  plan();for(let i=0;i<pack.slots.length-1;i++)pack.slots[i]=mkStack(r,'berries',1);pack.slots[pack.slots.length-1]=null;refused();
  expect(r.receipts.some(e=>e.kind==='human.work.input')).toBe(false);
 },30000);

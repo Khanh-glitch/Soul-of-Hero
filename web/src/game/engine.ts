@@ -2,7 +2,7 @@ import {timedWorldWork} from './world-work';
 import {countWorldWork} from './world-work';
 import { landingStimulus } from './stimulus';
 import { VFX_TEST_KIT, VFX_TEST_CORES } from './vfx/testkit';
-import { G1B_VERSION, G1B_LOOT_REVISION, G1B_CHEST_SLOTS, G1B_SOURCE_SITES, G1B_LAYOUT_REVISION, G1B_FIXTURES, G1B_GATES, G1B_SITES, G1B_FIXTURE_BY_ID, g1bGateAtDoor, g1bRoll, g1bRefreshHours, g1bChestName, CORE_V2, CORE_SPECS, CORE_REPAIR_BILL, coreAmmo, coreLevel, coreDur, type CoreMode, type G1bGate } from './g1b';
+import { G1B_VERSION, G1B_LOOT_REVISION, G1B_CHEST_SLOTS, G1B_SOURCE_SITES, G1B_LAYOUT_REVISION, G1B_FIXTURES, G1B_GATES, G1B_SITES, G1B_FIXTURE_BY_ID, g1bGateAtDoor, g1bRoll, g1bRefreshHours, g1bChestName, g1bVariantAt, g1bHidden, CORE_V2, CORE_SPECS, CORE_REPAIR_BILL, coreAmmo, coreLevel, coreDur, type CoreMode, type G1bGate } from './g1b';
 import { supportsAirdrops, airdropArea, airdropTimes, airdropRewards, chooseAirdropSite, airdropStaticEligible } from './airdrop';
 import { recoveryPlan, recoveryPlanFor, recoveryFits, COMPONENT_RECIPES } from './recycler';
 import { recordIntel, gateKey, placeOfPoi } from './expedition-intel';
@@ -652,6 +652,7 @@ export function blockGrid(r: RunState) {
       if (e.ladder && (e.hp ?? 0) > 0) for (const j of ladderTiles(e)) if (arr[j] === 1) arr[j] = 6; }
     else if (e.kind === 'door') { if (!e.open) arr[i] = 3; else if (!r.terrain[i] && getWorld().tiles[i]===T.PWALL && getWorld().statics.some(s=>s.kind==='door'&&s.tx===e.tx&&s.ty===e.ty)) arr[i]=0; }
     else if (e.kind === 'airdrop' && (e.airdrop?.phase==='locked'||e.airdrop?.phase==='open'||e.airdrop?.phase==='partial')) arr[i] = 3;
+    else if (e.kind === 'loot' && e.g1b && g1bHidden(e.g1b)) { /* a looted chest: gone until something returns to its spot */ }
     else if (e.kind === 'loot' || e.kind === 'cash' || e.kind === 'vendor' || e.kind === 'gen' || e.kind === 'evac' || e.kind === 'recycler') arr[i] = 3;
   }
   // Tiles that block for one reason only, a solid prop standing there: the walker is stopped by the prop's art, not by the
@@ -1652,7 +1653,7 @@ export function g1bEntities(r: RunState): Entity[] {
   G1B_ID_CACHE.set(r, out.map(e => e.id)); return out;
 }
 function seedG1b(r: RunState) {
-  r.g1b = { version: G1B_VERSION, rev: G1B_LOOT_REVISION, doors: {}, far: {} };
+  r.g1b = { version: G1B_VERSION, rev: G1B_LOOT_REVISION, shuffle: 1, doors: {}, far: {} };
   g1bEnsureSources(r);
 }
 
@@ -1801,16 +1802,17 @@ export function g1bEnsureSources(r: RunState): number {
   if (!r.g1b) return 0;
   const have = new Set<string>(); for (const e of Object.values(r.entities)) if (e.g1b) have.add(e.g1b.sid); for (const e of Object.values(r.g1b.far)) if (e.g1b) have.add(e.g1b.sid);
   const o = r.sourceMap?.veyra?.originAu; const ox = o ? Math.round(o[0] / 0.5) : 0, oy = o ? Math.round(o[1] / 0.5) : 0; let added = 0;
-  const put = (sid: string, kind: 'chest' | 'card' | 'gen', gx: number, gy: number, level: number, label: string, slots: number, fill?: string) => {
+  const put = (sid: string, kind: 'chest' | 'card' | 'gen', gx: number, gy: number, level: number, label: string, slots: number, fill?: string, variant?: string) => {
     if (have.has(sid)) return; added++;
     const c = mkContainer(r, 'loot', slots); if (fill) c.slots[0] = mkStack(r, fill, 1);
     const e: Entity = { id: uid(r, 'e'), kind: 'loot', x: gx * TILE + 8, y: gy * TILE + 8, tx: gx, ty: gy, c: c.id, label, g1b: { sid, kind, state: kind === 'card' ? 'opened' : 'closed', cycle: 0 } };
+    if (variant) e.g1b!.variant = variant;
     if (level) (e as any).floor = level;                 // cellar / upper storey / roof: only drawn, solid and usable on its own storey
     const lx = gx - ox, ly = gy - oy;
     if (lx >= 1 && ly >= 1 && lx < WW - 1 && ly < WH - 1) { e.x = lx * TILE + 8; e.y = ly * TILE + 8; e.tx = lx; e.ty = ly; r.entities[e.id] = e; }
     else r.g1b!.far[e.id] = e;
   };
-  for (const s of G1B_SOURCE_SITES) put(s.id, 'chest', s.gx, s.gy, s.level ?? 0, g1bChestName(s.variant), G1B_CHEST_SLOTS);
+  for (const s of G1B_SOURCE_SITES) { const v = r.g1b.shuffle ? g1bVariantAt(r.id, s.id, 0, true) ?? s.variant : s.variant; put(s.id, 'chest', s.gx, s.gy, s.level ?? 0, g1bChestName(v), G1B_CHEST_SLOTS, undefined, r.g1b.shuffle ? v : undefined); }
   for (const f of G1B_FIXTURES) put(f.id, f.kind, f.gx, f.gy, 0, f.kind === 'card' ? 'Access-card case' : 'Circuit generator', 1, f.kind === 'card' ? f.card : undefined);
   r.g1b.layout = G1B_LAYOUT_REVISION; G1B_ID_CACHE.delete(r); G1B_BUSY.delete(r); if (added) markDirty();
   return added;
@@ -1838,6 +1840,8 @@ export function g1bDoorLabel(r: RunState, e: Entity, gate: G1bGate, now: number)
  * chest is opened, the source set changes, or ten game minutes have passed.
  */
 const G1B_BUSY = new WeakMap<RunState, { ids: string[]; at: number }>();
+/** A chest does not come back within this distance of the survivor (px): a little more than half the widest view. */
+const G1B_RETURN_CLEAR_PX = 26 * TILE;
 const g1bBusyState = (g: NonNullable<Entity['g1b']>) => g.kind !== 'gen' && (g.state === 'opened' || (g.state === 'empty' && g.kind === 'chest' && g.refillAt !== undefined));
 export function stepG1b(r: RunState, now: number) {return timedWorldWork('stepG1b',()=>{
   if (!r.g1b) return;
@@ -1849,11 +1853,21 @@ export function stepG1b(r: RunState, now: number) {return timedWorldWork('stepG1
     const g = e.g1b!; if (g.kind === 'gen') continue;
     if (g.state === 'opened' && !r.custody[e.c!]?.slots.some(Boolean)) {
       g.state = 'empty';
-      if (g.kind === 'chest') { g.refillAt = now + g1bRefreshHours(g.sid) * HOUR; receipt(r, now, 'g1b.empty', `${g.sid}:cycle${g.cycle}:refill=${g.refillAt}`); }
+      if (g.kind === 'chest') { g.refillAt = now + g1bRefreshHours(g.sid) * HOUR; receipt(r, now, 'g1b.empty', `${g.sid}:cycle${g.cycle}:refill=${g.refillAt}`); markDirty(); /* the looted chest is gone: its tile is free ground */ }
       else receipt(r, now, 'g1b.card.taken', g.sid); // finite: a card case never restocks
     }
     if (g.state === 'empty' && g.kind === 'chest' && g.refillAt !== undefined && now >= g.refillAt) {
-      g.state = 'closed'; g.cycle += 1; delete g.refillAt; delete g.roll; receipt(r, now, 'g1b.refill', `${g.sid}:cycle${g.cycle}`);
+      // Nothing appears where the survivor could watch it pop in or be standing: a chest in the loaded window on the
+      // survivor's storey waits until they are a screen away. The clock is not restarted; it simply lands later.
+      const here = !!r.entities[id] && onActiveFloor(r, e);
+      if (here && Math.hypot(e.x - r.player.x, e.y - r.player.y) < G1B_RETURN_CLEAR_PX) continue;
+      g.cycle += 1; delete g.roll;
+      const v = g1bVariantAt(r.id, g.sid, g.cycle, !!r.g1b.shuffle);
+      if (v === null) { g.refillAt = now + g1bRefreshHours(g.sid) * HOUR; receipt(r, now, 'g1b.vacant', `${g.sid}:cycle${g.cycle}:refill=${g.refillAt}`); }
+      else {
+        g.state = 'closed'; delete g.refillAt; if (r.g1b.shuffle) { g.variant = v; e.label = g1bChestName(v); }
+        receipt(r, now, 'g1b.refill', `${g.sid}:cycle${g.cycle}${r.g1b.shuffle ? ':' + v : ''}`); if (here) markDirty();
+      }
     }
     if (!g1bBusyState(g)) settled = true;
   }
@@ -2830,10 +2844,10 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
       G1B_BUSY.delete(r); stepG1b(r, now); // exact at the moment of interaction
       const g = e.g1b, c = C(r, e.c!);
       if (g.kind === 'gen') return fail('That is a generator.');
-      if (g.state === 'empty') return fail(g.refillAt ? `Empty. Restocks in ${g1bEta(g.refillAt - now)}.` : 'Empty.');
+      if (g.state === 'empty') return fail(g.kind === 'chest' ? 'No chest here.' : 'Empty.');
       if (g.state === 'closed') {
         // rolled exactly once for this (run, source, cycle, table revision); the stacks are stored, never re-rolled
-        const roll = g1bRoll(r.id, g.sid, g.cycle, key => ITEMS[liveItemId(key)]?.max ?? 1);
+        const roll = g1bRoll(r.id, g.sid, g.cycle, key => ITEMS[liveItemId(key)]?.max ?? 1, g.variant);
         if (!roll.stacks.length || roll.stacks.length > c.slots.length) return fail('Chest contract missing for this source.');
         roll.stacks.forEach((st, i) => { const stack = mkStack(r, st.key, st.qty); if (st.level) stack.lvl = st.level; c.slots[i] = stack; receipt(r, now, 'g1b.roll', `${g.sid}:${G1B_LOOT_REVISION}:cycle${g.cycle}:seed${roll.seed}:slot${i}:${stack.key}${st.level ? ':lv' + st.level : ''}x${stack.qty}:${stack.uid}`); });
         g.state = 'opened'; g.roll = { rev: G1B_LOOT_REVISION, seed: roll.seed, at: now }; G1B_BUSY.delete(r);
@@ -3051,6 +3065,20 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
       return ok('furnace.upgrade', e.id, 'Furnace lined: future jobs use less fuel for the same work.');
     }
     case 'fieldRepair': return fail('Field Repair Kits were retired. Repair at a Workbench with the listed materials.');
+    case 'repairByHand': {
+      // Play test 2026-11-29: the two starter tools (Stone Axe, Survival Knife) are mended from the pack with no station.
+      // Same bill and same result as the Workbench repair; only tools whose rule says `hand`.
+      const inv = C(r, 'inv'); if (!validSlot(inv, it.slot)) return fail('Invalid inventory slot.');
+      const item = inv.slots[it.slot]; if (!item || item.uid !== it.uid || item.qty !== 1) return fail('That item is no longer in this slot.');
+      if (p.action) return fail('Finish your current action first.');
+      const def = ITEMS[item.key], rule = def.repair;
+      if (!rule?.hand || item.dur === undefined || !def.dur || item.dur < 0) return fail('This item cannot be mended by hand.');
+      if (item.dur >= def.dur) return fail('It is not worn.');
+      if (!hasAll(r, 'inv', rule.cost)) return fail('Missing repair materials: ' + rule.cost.filter(([k, q]) => countItem(r, 'inv', k) < q).map(([k, q]) => `${ITEMS[k].name} ${countItem(r, 'inv', k)}/${q}`).join(', '));
+      for (const [key, qty] of rule.cost) removeItem(r, 'inv', key, qty);
+      const old = item.dur; item.dur = def.dur;
+      return ok('item.repair', `${item.uid}:${old}->${item.dur}:hand`, `${def.name} mended to ${item.dur}/${def.dur}.`);
+    }
     case 'maintainItem': {
       const e = r.entities[it.eid], inv = C(r, 'inv');
       if (!e || e.kind !== 'struct' || !e.station || !owned(e) || !near(r, e, 3)) return fail('Use your station within reach.');

@@ -34,12 +34,13 @@ function lootFamilySprite(r: RunState, e: Entity): string | null {
 import { FX, PROJ, HAZ, activeStack } from './sim';
 import * as vfxDirector from './vfx/director';
 import { drawG1bChest } from './g1b-art';
+import { g1bHidden } from './g1b';
 import * as vfxStage from './vfx/stage';
 import { getArt, pixelText, mk, type Sprite } from './art';
 import { atlasIconCell } from './item-atlas';
 import { HERO_FRAMES } from './hero-art';
 import { drawAdventurer, drawAdventurerEquipment } from './avatar-presentation';
-import { gradeWorld, bloomAt, shakeScale, flashScale } from '../visual/direction';
+import { gradeWorld, bloomStrength, shakeScale, flashScale } from '../visual/direction';
 import { invWeight, carryLimit } from './engine';
 
 const CH = 16; const chunkCache = new Map<number, HTMLCanvasElement>();
@@ -513,8 +514,9 @@ function drawEntity(g: CanvasRenderingContext2D, r: RunState, e: Entity, time: n
       return; }
     case 'loot': {
       if (e.g1b) {
-        const gb = e.g1b; shadow(g, X, Y + 5, gb.kind === 'chest' ? 11 : 7);
-        if (gb.kind === 'chest') { if (!drawG1bChest(g, gb.sid, gb.state, X, Y + 6, time)) g.drawImage(gb.state === 'closed' ? A.st.loot : A.st.loot_open, X - 8, Y - 10); return; }
+        const gb = e.g1b; if (g1bHidden(gb)) return;   // looted: nothing stands here until a chest returns
+        shadow(g, X, Y + 5, gb.kind === 'chest' ? 11 : 7);
+        if (gb.kind === 'chest') { if (!drawG1bChest(g, gb.sid, gb.state, X, Y + 6, time, gb.variant)) g.drawImage(gb.state === 'closed' ? A.st.loot : A.st.loot_open, X - 8, Y - 10); return; }
         if (gb.kind === 'gen') { const run = (gb.poweredUntil ?? 0) > now; g.drawImage(A.st.gen, X - 8 + (run ? Math.round(Math.sin(time / 40)) : 0), Y - 10); g.fillStyle = run ? '#7aff6a' : '#ff5a3a'; g.fillRect(X + 4, Y - 8, 2, 2); return; }
         // access-card case: a small lock-box whose stripe is the colour of the card it holds; dark when taken
         const col = gb.sid.endsWith('green') ? '#5fd67a' : gb.sid.endsWith('blue') ? '#5aa8ff' : '#b47aff';
@@ -855,6 +857,28 @@ function drawWeather(g: CanvasRenderingContext2D, r: RunState, now: number, time
 }
 // ---------- lighting ----------
 let lightCv: HTMLCanvasElement | null = null;
+/** The four nested circles a light cuts out of the dark layer, drawn once per size. Laid over each other they leave
+ *  1 - (1-a0)(1-a1)(1-a2)(1-a3) of alpha, which is exactly what four `destination-out` fills removed one after another. */
+interface LightStamp { cv: HTMLCanvasElement; half: number }
+const holeStamps = new Map<number, LightStamp>(), glowStamps = new Map<string, LightStamp>();
+function holeStamp(rad: number): LightStamp {
+  const key = Math.round(rad * 8); let st = holeStamps.get(key); if (st) return st;
+  if (holeStamps.size > 400) holeStamps.clear();
+  const half = Math.round(rad) + 2, cv = document.createElement('canvas'); cv.width = cv.height = half * 2; const c = cv.getContext('2d')!;
+  for (let k = 0; k < 4; k++) { c.fillStyle = `rgba(0,0,0,${0.32 + k * 0.17})`; c.beginPath(); c.arc(half, half, Math.round(rad * (1 - k * 0.2)), 0, Math.PI * 2); c.fill(); }
+  st = { cv, half }; holeStamps.set(key, st); return st;
+}
+/** The three additive halo circles of `bloomAt`, drawn once per size and colour at GLOW_STAMP_GAIN times their unit
+ *  strength; the caller's globalAlpha carries the darkness and the bloom preference. Additive light simply sums. */
+const GLOW_STAMP_GAIN = 1.5;   // 0.09 x (1+2+3) x 1.5 = 0.81: the stamp never saturates, so the sum stays exact
+function glowStamp(r0: number, col: string): LightStamp {
+  const key = col + Math.round(r0 * 8); let st = glowStamps.get(key); if (st) return st;
+  if (glowStamps.size > 400) glowStamps.clear();
+  const half = Math.round(r0 * 1.24) + 2, cv = document.createElement('canvas'); cv.width = cv.height = half * 2; const c = cv.getContext('2d')!;
+  c.globalCompositeOperation = 'lighter'; c.fillStyle = col;
+  for (let i = 3; i >= 1; i--) { c.globalAlpha = 0.09 * i * GLOW_STAMP_GAIN; c.beginPath(); c.arc(half, half, Math.round(r0 * (0.4 + i * 0.28)), 0, Math.PI * 2); c.fill(); }
+  st = { cv, half }; glowStamps.set(key, st); return st;
+}
 function drawLight(g: CanvasRenderingContext2D, r: RunState, now: number, time: number, cx: number, cy: number, ents: Entity[]) {
   let dark = darkness(r, now); const rag = isRagnarok(r, now); const w = weatherAt(r, now); if (w === 'storm') dark = Math.min(0.85, dark + 0.15);
   if (rag) { g.fillStyle = 'rgba(160,40,10,0.12)'; g.fillRect(0, 0, viewW, viewH); }
@@ -871,18 +895,31 @@ function drawLight(g: CanvasRenderingContext2D, r: RunState, now: number, time: 
     if (e.kind === 'evac') lights.push([e.x, e.y - 30, 40, '#ff5a3a']); if (e.kind === 'vendor') lights.push([e.x, e.y - 10, 50, '#ffd070']); if (e.kind === 'cash' && rag && !e.minted) lights.push([e.x, e.y, 30, '#ffd040']); if (e.kind === 'bag') lights.push([e.x, e.y, 20, '#ffe27a']); }
   for (const pr of PROJ) if (pr.kind === 'fireball' || pr.kind === 'bolt') lights.push([pr.x, pr.y, pr.kind === 'fireball' ? 50 : 18, '#ff7a2a']);
   for (const k in r.sources) { const st: any = r.sources[+k]; if (st.fire && st.fire > r.clock.simMs) { const i = +k; lights.push([(i % WW) * 16 + 8, ((i / WW) | 0) * 16, 60, '#ff7a2a']); } }
+  const moving = lights.length;   // everything above can move or flicker: its reach is worked out afresh each frame
   const tx0 = Math.floor(cx / 16), ty0 = Math.floor(cy / 16); for (let ty = ty0; ty < ty0 + 24; ty += 2) for (let tx = tx0; tx < tx0 + 41; tx += 2) if (effTile(r, tx, ty) === T.LAVA) lights.push([tx * 16 + 8, ty * 16 + 8, 34, '#ff6a1e']);
+  const still = lights.length;    // lava lights sit on their tile: their reach is cached (life.lightReach)
   l.globalCompositeOperation = 'destination-out';
   for (const lt of life.sceneLights) lights.push(lt);
-  for (const [x, y, rad] of lights) { const X = x - cx, Y = y - cy; const poly = rad > 20 ? life.lightPolygon(r, x, y, rad) : null; l.save(); if (poly) life.clipTo(l, poly, cx, cy); for (let k = 0; k < 4; k++) { l.fillStyle = `rgba(0,0,0,${0.32 + k * 0.17})`; l.beginPath(); l.arc(Math.round(X), Math.round(Y), Math.round(rad * (1 - k * 0.2)), 0, Math.PI * 2); l.fill(); } l.restore(); }
+  // Play test 2026-11-29 (lava fields at night). Each light used to march its 48 rays twice a frame (once for the dark
+  // layer, once for the glow), clip twice and fill seven circles; a lava field has up to 250 of them. Now: the reach is
+  // worked out once (and kept for lights that never move), a light no wall touches is not clipped at all, and the
+  // circles are stamped from a small picture drawn once per size. Same alpha arithmetic; the picture is not
+  // bit-identical (a stamp is rounded to 8 bits before it is drawn): measured difference at most 6 of 255, mean 0.8.
+  const reach: (life.LightReach | null)[] = [];
+  for (let i = 0; i < lights.length; i++) { const [x, y, rad] = lights[i]; const X = x - cx, Y = y - cy; const rc = rad > 20 ? life.lightReach(r, x, y, rad, i >= moving && i < still) : null; reach.push(rc);
+    const st = holeStamp(rad), clip = !!rc && !rc.open;
+    if (clip) { l.save(); life.clipTo(l, rc!.pts, cx, cy); }
+    l.drawImage(st.cv, Math.round(X) - st.half, Math.round(Y) - st.half);
+    if (clip) l.restore(); }
   g.drawImage(lightCv, 0, 0);
   g.globalCompositeOperation = 'lighter';
-  for (const [x, y, rad, col] of lights) {
-    if (!col) continue;
-    g.save();
-    if (rad > 20) life.clipTo(g, life.lightPolygon(r, x, y, rad), cx, cy);
-    bloomAt(g, x - cx, y - cy, rad * 0.7, col, dark * 1.5);
-    g.restore();
+  const bs = bloomStrength(), ba = dark * 1.5;
+  if (bs > 0.01 && ba > 0) for (let i = 0; i < lights.length; i++) {
+    const [x, y, rad, col] = lights[i]; if (!col) continue; const rc = reach[i], clip = !!rc && !rc.open;
+    const st = glowStamp(rad * 0.7, col);
+    if (clip) { g.save(); life.clipTo(g, rc!.pts, cx, cy); }
+    g.globalAlpha = Math.min(1, ba * bs / GLOW_STAMP_GAIN); g.drawImage(st.cv, Math.round(x - cx) - st.half, Math.round(y - cy) - st.half);
+    if (clip) g.restore();
   }
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
 }

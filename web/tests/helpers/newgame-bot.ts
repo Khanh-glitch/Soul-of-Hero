@@ -187,13 +187,21 @@ export class Bot {
     return n;
   }
   /** Swing the best carried tool at one source until it is empty; pick up what falls. */
+  /** Play test 29/11: the Stone Axe and the Survival Knife are mended from the pack. Like a player, the bot mends one
+   *  that is down to its last quarter as soon as it carries the bill (the real `repairByHand` intent, real materials). */
+  handMend = true; handMends = 0;
+  mend(): void {
+    if (!this.handMend || this.p.action) return; const inv = C(this.r, 'inv').slots;
+    for (let i = 0; i < inv.length; i++) { const st = inv[i]; if (!st || st.dur === undefined) continue; const def = ITEMS[st.key]; if (!def.repair?.hand || !def.dur || st.dur > def.dur * 0.25) continue;
+      if (def.repair.cost.every(([k, q]) => this.inv(k) >= q) && this.act('repairByHand', { slot: i, uid: st.uid }).ok) this.handMends++; }
+  }
   harvestOne(s: { tx: number; ty: number; key: string }): boolean {
     const prev = this.wearFor; this.wearFor = sourceAt(this.r, s.tx, s.ty, this.now)?.def.mat ?? 'other';
     try { return this.harvestOne0(s); } finally { this.wearFor = prev; }
   }
   private harvestOne0(s: { tx: number; ty: number; key: string }): boolean {
     const src0 = sourceAt(this.r, s.tx, s.ty, this.now); if (!src0 || src0.stock <= 0) return false;
-    const tool = this.toolFor(src0.def); if (!tool) return false;
+    this.mend(); const tool = this.toolFor(src0.def); if (!tool) return false;
     const [gx, gy] = this.toGlobal(s.tx, s.ty);
     if (!this.goNearGlobal(gx, gy)) { this.unreachable.add(gx + ',' + gy); this.fail(`${s.key}: no walkable route`); return false; } if (!this.hold(tool)) { this.fail(`${s.key}: cannot put ${tool} on the hotbar`); return false; }
     let lastHp = -1, stale = 0; const sides: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -208,7 +216,7 @@ export class Bot {
         this.resided++; stale = 0;
       } } else { stale = 0; lastHp = hpNow; }
       if (Math.abs(this.tile[0] - tx) + Math.abs(this.tile[1] - ty) > 1 && !this.goNearGlobal(gx, gy)) return false;   // pushed away (a fight, a shift)
-      this.hold(tool); this.step({ mx: tx * TILE + 8, my: ty * TILE + 8, attack: true, attackPressed: !this.p.action }); if (k % 20 === 19) this.pickupNearby();
+      this.hold(tool); this.step({ mx: tx * TILE + 8, my: ty * TILE + 8, attack: true, attackPressed: !this.p.action }); if (k % 20 === 19) { this.pickupNearby(); this.mend(); }
     }
     this.wait(200); this.pickupNearby(); this.act('sort', { c: 'inv' });
     { const [tx, ty] = this.toLocal(gx, gy); const left = sourceAt(this.r, tx, ty, this.now)?.stock ?? 0; if (left > 0) this.fail(`${s.key}: ${left} left after 45 s of swinging ${tool}`); }
@@ -217,7 +225,7 @@ export class Bot {
   /** Gather until `count` of `item` is carried. Returns false (with a note) if the world within reach runs out. */
   gather(item: string, count: number, kinds: string[], maxNodes = 60): boolean {
     for (let n = 0; n < maxNodes && this.inv(item) < count; n++) {
-      const cands = this.sources(kinds, 8); let done = false;
+      this.mend(); const cands = this.sources(kinds, 8); let done = false;
       if (cands.length && !this.toolFor(sourceAt(this.r, cands[0].tx, cands[0].ty, this.now)!.def)) { this.note(`gather ${item}: no working tool carried for ${cands[0].key}`); this.fail(`${cands[0].key}: no working tool`); return false; }
       for (const s of cands) { if (this.harvestOne(s)) { done = true; break; } }
       if (!done) { for (const s of cands) this.unreachable.add(this.toGlobal(s.tx, s.ty).join(','));   // tried and failed: look further out next pass
@@ -323,6 +331,6 @@ export class Bot {
   }
   /** Walk back to a placed structure. Its local tile is re-read every try: the engine re-bases it on a window shift. */
   goToEntity(e: Entity): boolean { for (let k = 0; k < 4; k++) { const live = this.r.entities[e.id]; if (!live) return false; if (this.goNear(live.tx!, live.ty!)) return true; } return false; }
-  summary() { return { seed: this.seed, minutes: +this.minutes().toFixed(1), ticks: this.ticks, hp: Math.round(this.p.hp), hunger: Math.round(this.p.hunger), thirst: Math.round(this.p.thirst), drinks: this.drinks, toolsRemade: this.toolsRemade, toolRepairs: this.repairs, toolsCrafted: this.toolsCrafted, toolsBroken: this.toolsBroken, toolWear: this.toolWear, nodesStruckFromAnotherSide: this.resided, stacksStashed: this.stashed, bandages: this.bandages, hunts: this.hunts, refuels: this.refuels, fightSeconds: Math.round(this.fightTicks * DT / 1000), shifts: this.shifts, damageTaken: Math.round(this.damageTaken), failures: this.failures, ate: this.ate, kills: this.kills }; }
+  summary() { return { seed: this.seed, minutes: +this.minutes().toFixed(1), ticks: this.ticks, hp: Math.round(this.p.hp), hunger: Math.round(this.p.hunger), thirst: Math.round(this.p.thirst), drinks: this.drinks, toolsRemade: this.toolsRemade, toolRepairs: this.repairs, toolMendsByHand: this.handMends, toolsCrafted: this.toolsCrafted, toolsBroken: this.toolsBroken, toolWear: this.toolWear, nodesStruckFromAnotherSide: this.resided, stacksStashed: this.stashed, bandages: this.bandages, hunts: this.hunts, refuels: this.refuels, fightSeconds: Math.round(this.fightTicks * DT / 1000), shifts: this.shifts, damageTaken: Math.round(this.damageTaken), failures: this.failures, ate: this.ate, kills: this.kills }; }
 }
 export const recipeBill = (id: string) => RECIPES[id].ins.map(([k, q]) => `${q} ${ITEMS[k].name}`).join(' + ');

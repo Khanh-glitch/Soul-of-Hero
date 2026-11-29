@@ -43,7 +43,9 @@ export interface ItemDef {
   core?: string; creatorCore?: 'blast' | 'meteor' | 'dragon' | 'elsa' | 'earthmother' | 'mjolnir' | 'demon'; essence?: 'fire' | 'nature' | 'water' | 'spirit'; specimen?: string; studyRecipe?: string;
   /** `maintainItem` matches this against the STRUCTURE TYPE of the station in reach, so any station
    * kind may serve; widening it past 'workbench' is what lets a packed Workbench re-forge at a Furnace. */
-  repair?: { station: StationKind; cost: [string, number][] }; salvage?: { station: StationKind; yields: [string, number][] }; place?: string; light?: number; ranged?: string;
+  /** `hand`: the survivor can also do this repair with no station, straight from the pack (play test 2026-11-29: the two
+   *  starter tools must never strand a survivor who has no Workbench yet). */
+  repair?: { station: StationKind; cost: [string, number][]; hand?: boolean }; salvage?: { station: StationKind; yields: [string, number][] }; place?: string; light?: number; ranged?: string;
 }
 export type StationKind = 'workbench' | 'furnace' | 'campfire' | 'refinery' | 'oil_pump' | 'research';
 const I = (d: ItemDef) => d;
@@ -164,8 +166,8 @@ export const ITEMS: Record<string, ItemDef> = {
   medkit: I({ name: 'Field Medkit', cat: 'food', icon: 'kit', c1: '#a03030', c2: '#f0e0e0', w: 0.4, max: 10, desc: 'Herbal dressing.', food: { hp: 45 } }),
   antirad: I({ name: 'Purge Tonic', cat: 'food', icon: 'flask', c1: '#4a7a1e', c2: '#c8f070', w: 0.3, max: 10, desc: 'Flushes radiation.', food: { rad: -45, thirst: 5 } }),
   // tools & weapons
-  knife: I({ name: 'Survival Knife', cat: 'tool', icon: 'knife', c1: '#9aa4b0', c2: '#5a3a22', w: 0.5, max: 1, desc: 'Humble but honest. Cuts fiber and flesh; very slow on wood and stone.', repair: { station: 'workbench', cost: [['stone', 1], ['fiber', 1]] }, power: { wood: 1, stone: 1, plant: 3, scrap: 1 }, dmg: 9, reach: 20, arc: 1.3, swing: 300, dur: 300 }),
-  stone_axe: I({ name: 'Stone Axe', cat: 'tool', icon: 'axe', c1: '#8a8a90', c2: '#7a5a32', w: 1.4, max: 1, desc: 'The tool every survivor wakes with. Fells trees, breaks stone and ore, pries scrap. Clumsy weapon.', repair: { station: 'workbench', cost: [['stone', 1], ['wood', 1]] }, power: { wood: 3, stone: 3, ore: 2, plant: 1, scrap: 2 }, dmg: 11, reach: 22, arc: 1.5, swing: 420, dur: 180 }),
+  knife: I({ name: 'Survival Knife', cat: 'tool', icon: 'knife', c1: '#9aa4b0', c2: '#5a3a22', w: 0.5, max: 1, desc: 'Humble but honest. Cuts fiber and flesh; very slow on wood and stone. Mend it by hand from the pack: 1 Stone + 1 Plant Fiber.', repair: { station: 'workbench', hand: true, cost: [['stone', 1], ['fiber', 1]] }, power: { wood: 1, stone: 1, plant: 3, scrap: 1 }, dmg: 9, reach: 20, arc: 1.3, swing: 300, dur: 300 }),
+  stone_axe: I({ name: 'Stone Axe', cat: 'tool', icon: 'axe', c1: '#8a8a90', c2: '#7a5a32', w: 1.4, max: 1, desc: 'The tool every survivor wakes with. Fells trees, breaks stone and ore, pries scrap. Clumsy weapon. Mend it by hand from the pack: 1 Stone + 1 Wood.', repair: { station: 'workbench', hand: true, cost: [['stone', 1], ['wood', 1]] }, power: { wood: 3, stone: 3, ore: 2, plant: 1, scrap: 2 }, dmg: 11, reach: 22, arc: 1.5, swing: 420, dur: 240 }),
   stone_pick: I({ name: 'Stone Pickaxe', cat: 'tool', icon: 'pick', c1: '#8a8a90', c2: '#7a5a32', w: 1.5, max: 1, desc: 'Retired by Creator ruling (the axe took over the pickaxe\'s work): every Stone Pickaxe is now a Stone Axe. Row kept only so old saves and frozen recipes still parse.', repair: { station: 'workbench', cost: [['stone', 1], ['wood', 1]] }, power: { stone: 3, ore: 2, scrap: 2 }, dmg: 10, reach: 22, arc: 1.2, swing: 450, dur: 180 }),
   iron_axe: I({ name: 'Iron Axe', cat: 'tool', icon: 'axe', c1: '#c8d0dc', c2: '#5a3a22', w: 1.6, max: 1, desc: 'Bites deep into timber; shatters rock and veins.', repair: { station: 'workbench', cost: [['iron_ingot', 1], ['wood', 1]] }, power: { wood: 6, stone: 6, ore: 5, plant: 2, scrap: 4 }, dmg: 17, reach: 23, arc: 1.5, swing: 400, dur: 400 }),
   iron_pick: I({ name: 'Iron Pickaxe', cat: 'tool', icon: 'pick', c1: '#c8d0dc', c2: '#5a3a22', w: 1.7, max: 1, desc: 'Retired by Creator ruling (the axe took over the pickaxe\'s work): every Iron Pickaxe is now an Iron Axe. Row kept only so old saves and frozen recipes still parse.', repair: { station: 'workbench', cost: [['iron_ingot', 1], ['wood', 1]] }, power: { stone: 6, ore: 5, scrap: 4 }, dmg: 15, reach: 23, arc: 1.2, swing: 430, dur: 400 }),
@@ -553,7 +555,9 @@ export const RECIPES: Record<string, Recipe> = {
   animal_feed: { out: 'animal_feed', qty: 3, ins: [['fiber', 3], ['seed_wildberry', 1]], station: null, secs: 2, base: true, tier: 0, rev: 4 },
   arrow_fletched: { out: 'arrow', qty: 8, alias: 'Arrow (fletched)', ins: [['wood', 1], ['stone', 1], ['feather', 1]], station: 'workbench', secs: 4, base: true, tier: 1 },
   torch: { out: 'torch', qty: 1, ins: [['wood', 1], ['fiber', 2]], station: null, secs: 1, base: true, tier: 0 },
-  stone_axe: { out: 'stone_axe', qty: 1, ins: [['wood', 3], ['stone', 3], ['rope', 1]], station: null, secs: 2, base: true, tier: 0 },
+  // Play test 2026-11-29: the first tool no longer needs a Rope (an extra craft the survivor had to discover before they
+  // could chop anything). The fiber goes in directly; the amount is the same three a Rope was twisted from.
+  stone_axe: { out: 'stone_axe', qty: 1, ins: [['wood', 3], ['stone', 3], ['fiber', 3]], station: null, secs: 2, base: true, tier: 0 },
   wood_spear: { out: 'wood_spear', qty: 1, ins: [['wood', 4], ['rope', 1]], station: null, secs: 2, base: true, tier: 0 },
   bandage: { out: 'bandage', qty: 1, ins: [['fiber', 4]], station: null, secs: 1, base: true, tier: 0 },
   water_flask: { out: 'water_flask', qty: 1, ins: [['hide', 2], ['rope', 1]], station: null, secs: 2, base: true, tier: 0 },
@@ -674,7 +678,10 @@ for (const type of DEPLOYABLE_TYPES) {
   const repairStation = type === 'workbench' ? 'furnace' : 'workbench';
   ITEMS[id]=I({name:d.name,cat:'place',icon:'parts',c1:'#758995',c2:'#d4c9a8',
     w:Math.round(packWeight*100)/100,max:1,dur:d.hp,repair:{station:repairStation,cost:repairCost},
-    desc:'Packed '+d.name+'. Craft before placement; pack into inventory or a container. Placement does not consume raw materials again. A worn pack re-forges at the '+(repairStation==='furnace'?'Furnace':'Workbench')+' for a quarter of its materials.'});
+    // Play test 2026-11-29: every pack used to carry one paragraph about packing with only its name changed, so the card
+    // never said what a Campfire or a Rain Barrel is FOR. The card now leads with the device's own description; what
+    // being packed means follows in one short line.
+    desc:d.desc+' Comes packed: hold it and place it; placing costs nothing more. A worn pack re-forges at the '+(repairStation==='furnace'?'Furnace':'Workbench')+' for a quarter of its materials.'});
   // PA1 WP3: family membership is recorded, and a family whose gate is BOTH priced and
   // approved for enforcement stops being free spawn knowledge (the family study is then the
   // paid authority). No pack is locked today: the recovered paper does not say the shipped

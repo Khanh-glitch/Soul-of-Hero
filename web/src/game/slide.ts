@@ -5,6 +5,9 @@
 // stand on, until the pressed direction is free again. A wall with no end within reach still stops
 // the walker, and so does a corner pressed with two keys.
 //
+// Play test 2026-11-29: it answers sooner (hold 130 -> 70 ms, a clipped corner counts up to 8 px instead of 6, the
+// sideways step is half again as fast as the walk) and a roll now slips past an edge too, with no wait at all.
+//
 // Pure geometry: `solid(x, y)` is the collision test of the caller (pixels). No game state here.
 
 export const SLIDE = {
@@ -12,9 +15,13 @@ export const SLIDE = {
    *  of a house or a doorway next to the walker. A longer wall is a wall. */
   reach: 24,
   /** A clipped corner (the way is free this close, px) gives way at once... */
-  nearPx: 6,
+  nearPx: 8,
   /** ...a square hit only after the key is held this long, ms, so that walking up to a chest and stopping there stays put. */
-  holdMs: 130,
+  holdMs: 70,
+  /** The sideways step is this many walking steps long: the detour takes less time than the walk it interrupts. */
+  sideMul: 1.5,
+  /** A roll counts as straight (and gets the assist) while its lesser component is below this share of the roll. */
+  rollStraight: 0.42,
 };
 
 /** Signed sideways distance (px) to the nearest spot from which one `step` along (ax, ay) is free; 0 when there is none
@@ -47,6 +54,18 @@ export function slideMove(solid: (x: number, y: number) => boolean, mem: SlideMe
   mem.ms += dtMs;
   const d = slideOffset(solid, x, y, ax, ay, step, rad); if (!d) return [0, 0];
   if (Math.abs(d) > SLIDE.nearPx && mem.ms < SLIDE.holdMs) return [0, 0];
+  const go = Math.sign(d) * Math.min(step * SLIDE.sideMul, Math.abs(d));
+  return ax ? [0, go] : [go, 0];
+}
+
+/** The same for a roll. `ca, sa` is the roll direction, `moved` whether the roll step got anywhere along its main axis.
+ *  A roll is a commitment, so there is no hold: blocked square on, it slips to the nearest edge at once. A diagonal roll
+ *  gets nothing here (the body already slides along the wall on its free axis). */
+export function slideRoll(solid: (x: number, y: number) => boolean, x: number, y: number, ca: number, sa: number, moved: boolean, step: number, rad: number): [number, number] {
+  if (moved || step <= 0) return [0, 0];
+  const horizontal = Math.abs(ca) >= Math.abs(sa); if (Math.min(Math.abs(ca), Math.abs(sa)) > SLIDE.rollStraight) return [0, 0];
+  const ax = horizontal ? Math.sign(ca) : 0, ay = horizontal ? 0 : Math.sign(sa);
+  const d = slideOffset(solid, x, y, ax, ay, Math.min(step, 3), rad); if (!d) return [0, 0];
   const go = Math.sign(d) * Math.min(step, Math.abs(d));
   return ax ? [0, go] : [go, 0];
 }

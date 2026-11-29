@@ -132,7 +132,7 @@ describe('in the game: Hook village', () => {
   it('walking into it: the post still stops the player, right at the post', () => {
     const { gs, r } = hook(); const [tx, ty] = lamp(r), p = r.player;
     p.x = (tx - 2) * TILE + 8; p.y = ty * TILE + 8; p.vx = p.vy = 0;
-    // 100 ms after contact the walk assist has not started (it waits 130 ms on a square hit): the player stands against the art
+    // 100 ms after contact the walk assist has not started (it waits 70 ms on a square hit; one 50 ms step is inside that): the player stands against the art
     let touched = -1;
     for (let t = 0; t < 2000; t += 50) {
       const x0 = p.x; tick(gs, { ...IDLE, right: true }, 50, now += 50); expect(inArt(r, tx, ty)).toBe(false);

@@ -1,6 +1,6 @@
 import {saveNavigation,loadNavigation} from './navigation-save';
 import { SNAPSHOT_FORMAT, snapshotChecksum as checksum, wrapSnapshot, type SaveWriteReply, type SaveWriteRequest } from './save-wire';
-import { G1B_VERSION, G1B_CHEST_SLOTS, G1B_SITES, G1B_FIXTURE_BY_ID, G1B_GATE_BY_ID, G1B_SOURCE_SITES, G1B_BASE_SOURCE_SITES, G1B_LAYOUT_REVISION, G1B_FIXTURES, g1bSeed, CORE_V2 } from './g1b';
+import { G1B_CHESTS, G1B_VERSION, G1B_CHEST_SLOTS, G1B_SITES, G1B_FIXTURE_BY_ID, G1B_GATE_BY_ID, G1B_SOURCE_SITES, G1B_BASE_SOURCE_SITES, G1B_LAYOUT_REVISION, G1B_FIXTURES, g1bSeed, CORE_V2 } from './g1b';
 import { G1B_BATCH2_ECOLOGY } from './g1b-ecology-batch2.frozen';
 import { G1B_BATCH3_ECOLOGY } from './g1b-ecology-batch3.frozen';
 import {supportsAirdrops, airdropTimes, airdropRewards, airdropStaticEligible} from './airdrop';
@@ -33,6 +33,7 @@ function g1bEntityOk(r: any, e: any, offscreen: boolean, seen: Set<string>): boo
   if (g.state !== 'opened' && filled) return false; // CLOSED is unrolled, EMPTY holds nothing
   if (g.roll !== undefined && (g.state !== 'opened' && g.state !== 'empty' || !isObj(g.roll) || typeof g.roll.rev !== 'string' || !Number.isSafeInteger(g.roll.seed) || !Number.isFinite(g.roll.at))) return false;
   if (g.kind === 'chest' && g.state === 'opened' && (!g.roll || g.roll.seed !== g1bSeed(r.id, g.sid, g.cycle))) return false;
+  if (g.variant !== undefined && (g.kind !== 'chest' || !G1B_CHESTS[g.variant] || G1B_CHESTS[g.variant].grade !== G1B_CHESTS[site!.variant]?.grade)) return false; // a rolled type is a real chest of the surveyed grade
   if (g.poweredUntil !== undefined && (g.kind !== 'gen' || !Number.isFinite(g.poweredUntil))) return false;
   if (g.kind === 'gen' && (g.state !== 'closed' || filled)) return false;
   if (g.kind === 'card' && (g.state === 'closed' || c.slots.some((s: any) => s && s.key !== fx!.card))) return false;

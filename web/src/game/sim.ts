@@ -2,7 +2,7 @@ import { beginNpcReceipt, endNpcReceipt } from './handbook';
 import {groveCells,spiritDestination,inHaz,solidFor,propArtInRect} from './core-sites';
 import {propArtGrid} from './engine';
 import {boxHasPoint} from '../veyra05/prop-collision';
-import {slideMove,type SlideMemory} from './slide';
+import {slideMove, slideRoll,type SlideMemory} from './slide';
 export {groveCells,spiritDestination} from './core-sites';
 import {swingTiming,castTiming} from './combat-timing';
 import {basicCoreRay,coreRayProjectile,type CoreEffectCast} from './core-ray';
@@ -15,11 +15,11 @@ import { advancePoiAccess, poiDoorLabel, poiGenLabel } from './poi-access';
 import { vehicleClear, vehicleExitPoint } from './motorbike';
 import { LOOT_CLASSES, lootClass } from './loot-ecology';
 // Deterministic-ish real-time simulation layered on the engine authority. All state mutation goes through engine helpers.
-import { BAL, TILE, WW, WH, HOUR, VIEW_W, VIEW_H, T, rngNext, uid, dist, clamp, angDiff, dirFromAngle, type GameState, type RunState, type Creature, type Entity, type Proj, type Haz } from './core';
+import { BAL, TILE, WW, WH, HOUR, VIEW_W, VIEW_H, T, rngNext, uid, dist, clamp, angDiff, dirFromAngle, type Dir, type GameState, type RunState, type Creature, type Entity, type Proj, type Haz } from './core';
 import { thermalEnv, thermalEvaluate, thermalStep, thermalBoundaryMs, heatersInReach, coldDamageActive } from './thermal';
 import { calendarAt, climateAt, calendarEventV1, phaseBoundaryAt, seasonTransitionsBetween, normalizeCalendarLedger, type Season, type PrecipWeather } from './calendar';
 import { LADDER_CLIMB_SPEED, ITEMS, CREATURES, isAnimal, passiveWildlife, ELDERS, lookupElderDef, PRIMORDIAL_ELDERS, STRUCTS, SOURCES, stationBurnable, wornProtection } from './catalog';
-import { g1bChestName, G1B_SITES } from './g1b';
+import { g1bChestName, g1bVariantOf, g1bHidden } from './g1b';
 import { getWorld } from './world';
 import { maybeSlideVeyraWindow, windowOrigin } from '../veyra05/continuity';
 import { activeFloor, onActiveFloor } from '../veyra05/floors';
@@ -63,7 +63,9 @@ let slowTimer = 0, rootTimer = 0, shelterAcc = 0, fireAcc = 0, lightningAcc = 0,
 let ragAnnounced = '';
 const walkSlide: SlideMemory = { dir: 0, ms: 0 }; // the player's held-key memory for the walk assist (not saved: it is a fraction of a second)
 
-const FISTS = { name: 'Fists', dmg: 4, reach: 16, arc: 1.2, swing: 280, power: { plant: 1 } } as any;
+// Play test 2026-11-29: bare hands also pull branches off a tree and pry loose stone, at a sixth of a Stone Axe's pace
+// (six blows a unit). A survivor whose axe broke far from any bench can always gather the wood and stone to mend or remake it.
+const FISTS = { name: 'Fists', dmg: 4, reach: 16, arc: 1.2, swing: 280, power: { plant: 1, wood: 0.5, stone: 0.5 } } as any;
 const SURF: Record<number, string> = { [T.SNOW]: 'snow', [T.MARSH]: 'marsh', [T.SAND]: 'sand', [T.ASH]: 'ash', [T.GRASS]: 'grass', [T.MEADOW]: 'meadow', [T.FOREST]: 'forest', [T.HILL]: 'hill', [T.ROAD]: 'road', [T.BRIDGE]: 'bridge', [T.FLOOR]: 'floor', [T.BURNT]: 'burnt', [T.TOXIC]: 'toxic', [T.ICE]: 'ice' };
 export const SPEED_KEY: Record<number, string> = { ...SURF, [T.SHALLOW]: 'shallow', [T.RIVER]: 'shallow' };
 
@@ -420,7 +422,7 @@ function tickPlayer(gs: GameState, inp: Input, dtMs: number, now: number) {
   }
   else if (!p.vehicle && !selfFrozen && (inp.attackPressed || inp.attack) && !p.action) {
     const s = activeStack(r); const d = s ? ITEMS[s.key] : null;
-    if (d?.repair && s?.dur !== undefined && s.dur <= 0) { if (inp.attackPressed) fx('toast', { text: `${d.name} is broken. Repair it at a workbench.` }); }
+    if (d?.repair && s?.dur !== undefined && s.dur <= 0) { if (inp.attackPressed) fx('toast', { text: d.repair.hand ? `${d.name} is broken. Open your pack and mend it by hand.` : `${d.name} is broken. Repair it at a workbench.` }); }
     else if (d?.creatorCore) { const why = coreCastBlock(r, s!, 'basic', now); if (!why) { p.action={kind:'cast',t:0,...castTiming(d.creatorCore),angle:p.aim,slot:p.active,coreUid:s!.uid,mode:'basic'}; } else if(inp.attackPressed && !why.startsWith('LMB recharging')) fx('toast',{text:why}); }
     else if (d?.core) { if ((s!.charge ?? 0) > 0) { p.action = { kind: 'cast', t: 0, dur: 520, contact: 460, angle: p.aim, slot: p.active }; fx('windup', { x: p.x, y: p.y, core: d.core }); } else if (inp.attackPressed) fx('toast', { text: 'This Core is spent. Study it at a Research Table.' }); }
     else if (d && d.food && inp.attackPressed) { const res = dispatch(gs, { id: 'use' + now, type: 'useItem', slot: p.active }, now); fx(res.ok ? 'eat' : 'toast', { x: p.x, y: p.y, text: res.ok ? '' : (res as any).reason }); }
@@ -478,7 +480,13 @@ function tickPlayer(gs: GameState, inp: Input, dtMs: number, now: number) {
   } else if (p.action?.kind === 'roll') {
     const ra = p.action.angle;
     const rollSlow = p.primordialSlowUntil !== undefined && now < p.primordialSlowUntil && p.primordialSlowMul !== undefined ? clamp(p.primordialSlowMul, 0.55, 1) : 1;
-    moveBody(r, p, Math.cos(ra) * B.rollSpeed * rollSlow * dt, Math.sin(ra) * B.rollSpeed * rollSlow * dt, 4, 'player');
+    const rx0 = p.x, ry0 = p.y, rca = Math.cos(ra), rsa = Math.sin(ra), rstep = B.rollSpeed * rollSlow * dt;
+    moveBody(r, p, rca * rstep, rsa * rstep, 4, 'player');
+    // Play test 2026-11-29: a roll that meets a tree, a rock or a corner square on slips past its nearest edge like a
+    // walk does, without the wait. The sideways move goes through moveBody, so it obeys the same collision.
+    const rollMoved = Math.abs(rca) >= Math.abs(rsa) ? p.x !== rx0 : p.y !== ry0;
+    const [rsx, rsy] = slideRoll((x, y) => solidFor(r, x, y, 'player'), p.x, p.y, rca, rsa, rollMoved, rstep, 4);
+    if (rsx || rsy) moveBody(r, p, rsx, rsy, 4, 'player');
   }
   else if (ml) {
     const x0 = p.x, y0 = p.y; moveBody(r, p, mx * sp * dt, my * sp * dt, 4, 'player');
@@ -626,6 +634,15 @@ function astar(r: RunState, sx: number, sy: number, gx: number, gy: number, limi
   }
   return null;
 }
+/** The way a walking creature faces. A heading close to a diagonal used to flip the four-way sprite between two rows
+ *  on every step; the current facing is now kept until the heading is clearly (62 degrees) off it. Sprites only. */
+/** Milliseconds a wanderer has made no progress toward its point. Presentation only: never saved. */
+const wanderHeld = new WeakMap<Creature, number>();
+const DIR_ANGLE = [Math.PI / 2, Math.PI, 0, -Math.PI / 2]; // engine Dir: 0 down, 1 left, 2 right, 3 up
+export function steadyDir(prev: number | undefined, a: number): Dir {
+  if (prev !== undefined) { const base = DIR_ANGLE[prev & 3]; const off = Math.abs(Math.atan2(Math.sin(a - base), Math.cos(a - base))); if (off < 1.08) return (prev & 3) as Dir; }
+  return dirFromAngle(a);
+}
 function steer(gs: GameState, m: Creature, tx: number, ty: number, sp: number, dt: number, now: number) {
   const r = gs.run!; const d = dist(m.x, m.y, tx, ty); if (d < 2) return;
   let ax = tx, ay = ty;
@@ -634,7 +651,7 @@ function steer(gs: GameState, m: Creature, tx: number, ty: number, sp: number, d
     if (!m.path || m.pathT <= 0 || m.path[m.path.length - 1] !== tileOf(ty) * WW + tileOf(tx)) { m.path = astar(r, tileOf(m.x), tileOf(m.y), tileOf(tx), tileOf(ty)); m.pathT = 900; }
     if (m.path && m.path.length > 1) { const nxt = m.path[1]; ax = (nxt % WW) * TILE + 8; ay = ((nxt / WW) | 0) * TILE + 8; if (dist(m.x, m.y, ax, ay) < 4) m.path.shift(); }
   }
-  const a = Math.atan2(ay - m.y, ax - m.x); m.angle = a; m.dir = dirFromAngle(a);
+  const a = Math.atan2(ay - m.y, ax - m.x); m.angle = a; m.dir = steadyDir(m.dir, a);
   const hit = moveBody(r, m, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt, 4, 'creature');
   if (hit) bashAhead(gs, m, a, now);
 }
@@ -892,7 +909,7 @@ function tickCreatures(gs: GameState, dtMs: number, now: number) {
     // sensing
     const sight = (night ? BAL.ai.sightNight : BAL.ai.sightDay) * (d.sight / 100) * env.sightMul * (w === 'fog' ? 0.6 : 1) * (p.sheltered ? 0.5 : 1);
     const hadSight = m.knows?.kind === 'sight';
-    const seesPlayer = observePlayer(r, m, now, sight, aggro || passiveWild);
+    const seesPlayer = observePlayer(r, m, now, sight, aggro);
 
     // Nocturnal roost/wake cycle on Veyra: cave/night darkness (effSunLevel <= 0.45) or provocation wakes sleeping nocturnal creatures; bright surface sun roosts unprovoked vampires.
     if (isVeyra && d.night) {
@@ -917,22 +934,27 @@ function tickCreatures(gs: GameState, dtMs: number, now: number) {
       }
     }
 
-    if (passiveWild && seesPlayer && dp < 72) {
+    if (passiveWild) {
+      // Deer, hare and grouse never hunt. They used to remember a sighting like a predator does, so between 72 px and
+      // the edge of their sight they RAN AT the survivor, turned at 72 px, and ran back in: the animal shook on the spot
+      // and followed whoever walked away. A sighting is now only a reason to leave, and they keep leaving until clear.
       m.knows = null;
-      const wasFleeing = m.state === 'flee';
-      m.state = 'flee';
-      if (!wasFleeing) m.t = 0;
-      const baseAway = Math.atan2(m.y - p.y, m.x - p.x);
-      // Hares dart in quick zig-zags; grouse burst with a fast wing-flush; deer bound steadily away
-      const zig = m.type === 'hare' ? (((Math.floor(now / 260) + m.id.charCodeAt(0)) % 2 === 0 ? 1 : -1) * 0.62) : 0;
-      const fleeAng = baseAway + zig;
-      m.tx = m.x + Math.cos(fleeAng) * 56;
-      m.ty = m.y + Math.sin(fleeAng) * 56;
-      const burstMul = m.type === 'grouse' && m.t < 480 ? 1.34 : 1.16;
-      steer(gs, m, m.tx, m.ty, spd * burstMul, dt, now);
-      continue;
+      const fleeing = m.state === 'flee', startled = m.flash > 0 && !p.dead;
+      if ((seesPlayer && dp < (fleeing ? 132 : 72)) || startled) m.cd = Math.max(m.cd, startled && !seesPlayer ? 1500 : 900);
+      if ((seesPlayer && dp < 72) || startled || (fleeing && m.cd > 0)) {
+        if (!fleeing) { m.state = 'flee'; m.t = 0; }
+        const baseAway = seesPlayer || startled ? Math.atan2(m.y - p.y, m.x - p.x) : m.angle;
+        // Hares dart in quick zig-zags; grouse burst with a fast wing-flush; deer bound steadily away
+        const zig = m.type === 'hare' ? (((Math.floor(now / 260) + m.id.charCodeAt(0)) % 2 === 0 ? 1 : -1) * 0.62) : 0;
+        const fleeAng = baseAway + zig;
+        m.tx = m.x + Math.cos(fleeAng) * 56;
+        m.ty = m.y + Math.sin(fleeAng) * 56;
+        const burstMul = m.type === 'grouse' && m.t < 480 ? 1.34 : 1.16;
+        steer(gs, m, m.tx, m.ty, spd * burstMul, dt, now);
+        continue;
+      }
+      if (fleeing) { m.state = 'wander'; m.t = 0; m.tx = m.x; m.ty = m.y; }
     }
-    if (m.state === 'flee') m.state = 'wander';
 
     // Territorial daytime boar warning snort when crowded too closely before charging
     if (m.type === 'boar' && !night && !(m as any).prov && seesPlayer && dp < 34) {
@@ -987,6 +1009,9 @@ function tickCreatures(gs: GameState, dtMs: number, now: number) {
               fx('tell', { x: m.x, y: m.y - 10, style: d.style });
             }
             else if ((d.style === 'shoot' || d.style === 'spit_hop') && knownDist < 64) steer(gs, m, m.x - (target.x - m.x), m.y - (target.y - m.y), spd, dt, now);
+            // Between "too close" (64) and its range a shooter used to walk in until 64, back out, and in again while it
+            // waited for its next shot. With the survivor in view it now stands and faces them.
+            else if ((d.style === 'shoot' || d.style === 'spit_hop') && seesPlayer && knownDist < range * 0.9) { m.angle = Math.atan2(target.y - m.y, target.x - m.x); m.dir = steadyDir(m.dir, m.angle); m.tx = m.x; m.ty = m.y; }
             else if ((d.style === 'lunge' || d.style === 'slash_step') && knownDist < 70) { const a = Math.atan2(m.y - target.y, m.x - target.x) + 0.9 * dt * 2; steer(gs, m, target.x + Math.cos(a) * 46, target.y + Math.sin(a) * 46, spd, dt, now); }
             else steer(gs, m, target.x, target.y, spd, dt, now);
           } else if(m.knows.kind==='stimulus') {
@@ -1006,8 +1031,21 @@ function tickCreatures(gs: GameState, dtMs: number, now: number) {
               const b = g[tileOf(m.ty) * WW + tileOf(m.tx)]; if (b) { m.tx = m.x; m.ty = m.y; m.state = 'idle'; }
             }
           }
-          if (m.state === 'wander') steer(gs, m, m.tx, m.ty, spd * 0.35, dt, now);
-          if (seesPlayer && (m.type === 'boar' || m.type === 'crab' || m.type === 'fox') && dp < 30 && !(m as any).prov && !night) { /* skittish */ steer(gs, m, m.x + (m.x - p.x), m.y + (m.y - p.y), spd * 0.65, dt, now); }
+          // One heading per step. The skittish step-away used to run after the wander step, so the animal was turned
+          // toward its wander point and then away from the survivor within the same frame.
+          if (seesPlayer && (m.type === 'boar' || m.type === 'crab' || m.type === 'fox') && dp < 30 && !(m as any).prov && !night) {
+            /* skittish */ // It also makes "away" its wander point. Before, it stepped back over the 30 px line and its old
+            // wander point pulled it straight in again, so it rocked on that line turning round several times a second.
+            const away = Math.atan2(m.y - p.y, m.x - p.x); m.state = 'wander'; m.t = 0; m.tx = m.x + Math.cos(away) * 34; m.ty = m.y + Math.sin(away) * 34;
+            steer(gs, m, m.tx, m.ty, spd * 0.65, dt, now);
+          }
+          else if (m.state === 'wander') {
+            // A wanderer that cannot reach its point (a fence, a rock, another body) used to walk on the spot for up
+            // to five seconds. After 0.4 s without progress it gives the point up and stands; the next step picks another.
+            const bx = m.x, by = m.y; steer(gs, m, m.tx, m.ty, spd * 0.35, dt, now);
+            const held = Math.hypot(m.x - bx, m.y - by) < spd * 0.35 * dt * 0.25 ? (wanderHeld.get(m) || 0) + dt * 1000 : 0;
+            if (held > 400) { wanderHeld.delete(m); m.state = 'idle'; m.tx = m.x; m.ty = m.y; m.t = 0; } else wanderHeld.set(m, held);
+          }
         }
         break;
       }
@@ -2124,10 +2162,11 @@ export function findInteract(gs: GameState, now: number): Interact | null {
     let label = ''; let kind = e.kind as string;
     if (e.kind === 'drop') { const s0 = C(r, e.c!)?.slots[0]; if (!s0) continue; label = `Pick up ${ITEMS[s0.key].name}${s0.qty > 1 ? ' ×' + s0.qty : ''}`; bd = d; best = { kind, label, eid: e.id, x: e.x, y: e.y }; continue; }
     if (e.kind === 'loot' && e.g1b) {
-      const g = e.g1b; kind = 'g1b:' + g.kind;
+      const g = e.g1b; if (g1bHidden(g)) continue;   // a looted chest is gone: nothing to point at
+      kind = 'g1b:' + g.kind;
       if (g.kind === 'gen') label = (g.poweredUntil ?? 0) > now ? `Circuit generator · running ${Math.ceil((g.poweredUntil! - now) / 1000)}s` : 'Circuit generator · add 1 Fuel Canister';
       else if (g.kind === 'card') label = g.state === 'empty' ? 'Access-card case · empty' : 'Open access-card case';
-      else { const name = g1bChestName(G1B_SITES[g.sid]?.variant); label = g.state === 'closed' ? `Open ${name}` : g.state === 'opened' ? `Search ${name}` : `${name} · empty${g.refillAt ? ' · restocks in ' + g1bEta(g.refillAt - now) : ''}`; }
+      else { const name = g1bChestName(g1bVariantOf(g)); label = g.state === 'closed' ? `Open ${name}` : `Search ${name}`; }
       bd = d; best = { kind, label, eid: e.id, x: e.x, y: e.y }; continue;
     }
     if (e.kind === 'bag') { if (!C(r,e.c!).slots.some(Boolean) && !e.legacyJobs?.queue.length) continue; label = `Open ${e.label || 'bag'}`; }

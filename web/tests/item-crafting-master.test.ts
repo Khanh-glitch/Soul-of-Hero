@@ -408,7 +408,7 @@ describe('ITEM_CRAFTING_MASTER — the grammar holds in the live catalog', () =>
     expect(ins('industrial_axe_geared')).toEqual({ iron_axe: 1, metal_blade: 1, refined_iron_ingot: 1, mechanical_gear: 1, spares: 2 });
     expect(LEGACY_RECIPES['industrial_pick_geared@6'].ins).toEqual([['iron_pick', 1], ['mechanical_gear', 1], ['spares', 2]]);
     expect(RECIPES.industrial_axe_geared.out).toBe('industrial_axe'); expect(RECIPES.industrial_axe_geared.base).toBe(true);
-    expect(ins('stone_axe')).toEqual({ wood: 3, stone: 3, rope: 1 }); expect(ins('iron_axe')).toEqual({ iron_ingot: 3, wood: 2, leather: 1 });
+    expect(ins('stone_axe')).toEqual({ wood: 3, stone: 3, fiber: 3 }); expect(ins('iron_axe')).toEqual({ iron_ingot: 3, wood: 2, leather: 1 });
     expect(ins('industrial_axe').iron_axe).toBe(1); expect(ins('industrial_axe').refined_iron_ingot).toBe(2); expect(ins('industrial_axe').metal_pipe).toBe(1);
     expect(ins('industrial_axe').metal_blade).toBe(1);
     // each axe does the stone and ore work its pickaxe did, at the pickaxe's power

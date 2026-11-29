@@ -1168,6 +1168,7 @@
     "recipe:rope",
     "recipe:animal_feed",
     "recipe:torch",
+    "recipe:stone_axe",
     "recipe:bandage",
     "recipe:cloth",
     "recipe:arrow",
@@ -1534,7 +1535,6 @@
     "recipe:trail_pack",
     "recipe:wooden_ladder",
     "recipe:lead_rope",
-    "recipe:stone_axe",
     "recipe:wood_spear",
     "recipe:water_flask",
     "recipe:bow",
@@ -2184,7 +2184,7 @@
    "upstream": [
     "wood",
     "stone",
-    "rope"
+    "fiber"
    ],
    "downstream": [
     "system:Starting kit"
@@ -9064,8 +9064,8 @@
      3
     ],
     [
-     "rope",
-     1
+     "fiber",
+     3
     ]
    ],
    "unit_cost": [
@@ -9078,8 +9078,8 @@
      3
     ],
     [
-     "rope",
-     1
+     "fiber",
+     3
     ]
    ],
    "raw_cost_per_unit": {
@@ -9109,7 +9109,7 @@
    "ingredient_roles": [
     "Wood = frame, handle or shaft",
     "Stone = mass, head or hearth",
-    "Rope = lashing"
+    "Plant Fiber = binding, wick or stuffing"
    ],
    "status": "IMPLEMENTED"
   },
@@ -12635,6 +12635,7 @@
    },
    "knife": {
     "station": "workbench",
+    "hand": true,
     "cost": [
      [
       "stone",
@@ -12648,6 +12649,7 @@
    },
    "stone_axe": {
     "station": "workbench",
+    "hand": true,
     "cost": [
      [
       "stone",
@@ -13527,15 +13529,6 @@
     "total": 16
    },
    {
-    "item": "rope",
-    "name": "Rope",
-    "family": "02",
-    "recipes": 10,
-    "packs": 3,
-    "other": 0,
-    "total": 13
-   },
-   {
     "item": "stone",
     "name": "Stone",
     "family": "01",
@@ -13543,6 +13536,15 @@
     "packs": 5,
     "other": 1,
     "total": 13
+   },
+   {
+    "item": "fiber",
+    "name": "Plant Fiber",
+    "family": "01",
+    "recipes": 8,
+    "packs": 3,
+    "other": 1,
+    "total": 12
    },
    {
     "item": "refined_iron_ingot",
@@ -13554,13 +13556,13 @@
     "total": 12
    },
    {
-    "item": "fiber",
-    "name": "Plant Fiber",
-    "family": "01",
-    "recipes": 7,
+    "item": "rope",
+    "name": "Rope",
+    "family": "02",
+    "recipes": 9,
     "packs": 3,
-    "other": 1,
-    "total": 11
+    "other": 0,
+    "total": 12
    },
    {
     "item": "iron_plate",
@@ -13619,15 +13621,6 @@
     "total": 16
    },
    {
-    "item": "rope",
-    "name": "Rope",
-    "family": "02",
-    "recipes": 10,
-    "packs": 3,
-    "other": 0,
-    "total": 13
-   },
-   {
     "item": "stone",
     "name": "Stone",
     "family": "01",
@@ -13635,6 +13628,15 @@
     "packs": 5,
     "other": 1,
     "total": 13
+   },
+   {
+    "item": "fiber",
+    "name": "Plant Fiber",
+    "family": "01",
+    "recipes": 8,
+    "packs": 3,
+    "other": 1,
+    "total": 12
    },
    {
     "item": "refined_iron_ingot",
@@ -13646,13 +13648,13 @@
     "total": 12
    },
    {
-    "item": "fiber",
-    "name": "Plant Fiber",
-    "family": "01",
-    "recipes": 7,
+    "item": "rope",
+    "name": "Rope",
+    "family": "02",
+    "recipes": 9,
     "packs": 3,
-    "other": 1,
-    "total": 11
+    "other": 0,
+    "total": 12
    },
    {
     "item": "iron_plate",
@@ -14024,23 +14026,24 @@
     ]
    },
    {
-    "item": "rope",
-    "families": [
-     "03",
-     "04",
-     "05",
-     "07",
-     "08",
-     "09"
-    ]
-   },
-   {
     "item": "stone",
     "families": [
      "02",
      "04",
      "06",
      "07"
+    ]
+   },
+   {
+    "item": "fiber",
+    "families": [
+     "02",
+     "03",
+     "04",
+     "06",
+     "07",
+     "08",
+     "10"
     ]
    },
    {
@@ -14054,15 +14057,14 @@
     ]
    },
    {
-    "item": "fiber",
+    "item": "rope",
     "families": [
-     "02",
      "03",
      "04",
-     "06",
+     "05",
      "07",
      "08",
-     "10"
+     "09"
     ]
    },
    {

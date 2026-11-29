@@ -50,8 +50,7 @@ function care(b: Bot, camp?: { fire: string; g: [number, number] }) {
   // tool while the old one still has a few swings left instead of waiting for it to break.
   const sound = (tool: string) => C(b.r, 'inv').slots.some(s => s?.key === tool && (s.dur === undefined || s.dur > (ITEMS[tool].dur ?? 0) * 0.15));
   for (const tool of ['stone_axe']) if (b.started.has(tool) && !sound(tool) && !b.working(tool.replace('stone', 'iron'))) {
-    const bill = RECIPES[tool].ins; for (const [k, q] of bill) if (k !== 'rope' && b.inv(k) < q) b.gather(k, q, k === 'wood' ? TREES : ['rock'], 6);
-    if (b.inv('rope') < 1) { if (b.inv('fiber') < 3) b.gather('fiber', 3, ['reed', 'grass'], 6); if (b.inv('fiber') >= 3) b.craft('rope'); }
+    const bill = RECIPES[tool].ins; for (const [k, q] of bill) if (b.inv(k) < q) b.gather(k, q, k === 'wood' ? TREES : k === 'fiber' ? ['reed', 'grass'] : ['rock'], 6);
     const spent = !b.working(tool);
     if (bill.every(([k, q]) => b.inv(k) >= q)) { b.craft(tool); b.toolsRemade++; b.note(`remade ${tool} (the old one ${spent ? 'wore out' : 'was nearly worn out'})`); }
   }
@@ -105,7 +104,7 @@ describe('ARENA 1 round 2 — New-Game routes on Veyra (engine bot, no grants)',
       stageName = 'camp (campfire, stone tools, furnace)';
       b.gather('wood', 12, TREES); b.gather('stone', 3, ['rock']); back();
       const fire = b.place('campfire'); b.fuel(fire, 'wood'); const camp = { fire: fire.id, g: home };
-      b.gather('fiber', 6, ['reed', 'grass']); b.craft('rope'); b.craft('rope');
+      b.gather('fiber', 6, ['reed', 'grass']); b.craft('rope');                            // one rope kept; the other three fibres bind the axe head (29/11: the axe no longer takes a rope)
       b.gather('wood', 6, TREES); b.gather('stone', 7, ['rock']); b.craft('stone_axe');   // one spare beside the starter axe; there is no pick to make any more
       b.gather('stone', 18, ['rock']); b.gather('wood', 14, TREES); back();
       const furnace = b.place('furnace'); b.fuel(furnace, 'wood');

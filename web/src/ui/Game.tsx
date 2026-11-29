@@ -287,6 +287,8 @@ export default function Game({
     if (res.ok) {
       const openPanel = panelRef.current;
       if (openPanel?.kind === 'container' && openPanel.eid && !gs.run?.entities[openPanel.eid]) { setPanel(null); setSel(null); }
+      // a world chest that has just been emptied is gone: its panel closes with it
+      { const pe = openPanel?.kind === 'container' && openPanel.eid ? gs.run?.entities[openPanel.eid] : null; if (pe?.g1b?.kind === 'chest' && pe.g1b.state === 'empty') { setPanel(null); setSel(null); } }
       // Bind UI acknowledgement to the receipt returned by this transaction,
       // not the last receipt in the log (which may belong to an achievement).
       const committed = gs.run?.receipts.find(v => v.id === res.receipt);

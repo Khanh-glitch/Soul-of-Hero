@@ -33,8 +33,8 @@ Audited on `Khanh-glitch/Soul-of-Hero` branch `feature/pa1-building-ontology-202
 | Depth | Items | Examples |
 | --- | --- | --- |
 | L0 | 77 | salvaged_oil, lubricant, damaged_drive, mechanical_parts, fasteners, treated_canvas, field_repair_kit, fuel_briquette |
-| L1 | 37 | energy_basic, essence_nature, essence_water, essence_spirit, crude_petroleum, plank, charcoal, iron_ingot |
-| L2 | 40 | energy_refined, essence_fire, core_blast, core_meteor, core_dragon, core_elsa, core_earthmother, core_mjolnir |
+| L1 | 38 | energy_basic, essence_nature, essence_water, essence_spirit, crude_petroleum, plank, charcoal, iron_ingot |
+| L2 | 39 | energy_refined, essence_fire, core_blast, core_meteor, core_dragon, core_elsa, core_earthmother, core_mjolnir |
 | L3 | 17 | trail_pack, trail_canteen, cleaver, machete, refined_iron_helmet, refined_iron_chest, refined_iron_legs, refined_iron_boots |
 | L4 | 9 | iron_plate_helmet, iron_plate_chest, iron_plate_pants, iron_plate_boots, large_furnace, vehicle_frame |
 | L5 | 1 | motorbike_kit |

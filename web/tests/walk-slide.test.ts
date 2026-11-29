@@ -1,7 +1,7 @@
 // Walk assist: pressed straight into something, the walker slips past its nearest edge (src/game/slide.ts).
 // Part 1 checks the rule on drawn maps. Part 2 walks the real player through the real tick at Meridian.
 import { describe, it, expect } from 'vitest';
-import { SLIDE, slideOffset, slideMove, type SlideMemory } from '../src/game/slide';
+import { SLIDE, slideOffset, slideMove, slideRoll, type SlideMemory } from '../src/game/slide';
 import { buildQaSandbox } from '../src/game/qa-sandbox';
 import { TILE, WW, WH, type GameState, type RunState } from '../src/game/core';
 import { blockGrid, markDirty } from '../src/game/engine';
@@ -52,7 +52,7 @@ describe('walk assist on drawn maps', () => {
     const solid = mapOf(ROCK), mem: SlideMemory = { dir: 0, ms: 0 };
     // body centred 8 px right of the rock's centre: 3 px of it overlap the rock, so the way is free 3 px over
     expect(slideOffset(solid, 64, 53, 0, -1, 1.3, RAD)).toBe(3);
-    expect(slideMove(solid, mem, 64, 53, 0, -1, false, 1.3, RAD, 16)).toEqual([1.3, 0]);
+    expect(slideMove(solid, mem, 64, 53, 0, -1, false, 1.3, RAD, 16)).toEqual([1.3 * SLIDE.sideMul, 0]);
     // square on: 11 px to either side, so nothing until the hold has run
     const m2: SlideMemory = { dir: 0, ms: 0 };
     expect(slideOffset(solid, 56, 53, 0, -1, 1.3, RAD)).toBe(11);
@@ -60,6 +60,15 @@ describe('walk assist on drawn maps', () => {
     expect(frames * 16).toBeGreaterThanOrEqual(SLIDE.holdMs - 16); expect(frames * 16).toBeLessThan(SLIDE.holdMs + 32);
     // letting go (a free step) forgets the hold
     slideMove(solid, m2, 56, 80, 0, -1, true, 1.3, RAD, 16); expect(m2.ms).toBe(0);
+  });
+  it('a roll gets the same slip with no wait; a diagonal roll and a long wall get none', () => {
+    const solid = mapOf(ROCK);
+    expect(slideRoll(solid, 56, 53, 0, -1, false, 4, RAD)).not.toEqual([0, 0]);             // square on, first frame
+    expect(slideRoll(solid, 56, 53, 0, -1, true, 4, RAD)).toEqual([0, 0]);                  // the roll is moving: leave it alone
+    expect(slideRoll(solid, 56, 53, Math.SQRT1_2, -Math.SQRT1_2, false, 4, RAD)).toEqual([0, 0]);
+    const WALL = ['.........', '.........', '#########', '.........', '.........'];
+    expect(slideRoll(mapOf(WALL), 72, 53, 0, -1, false, 4, RAD)).toEqual([0, 0]);
+    const [sx] = slideRoll(solid, 56, 53, 0, -1, false, 4, RAD); expect(Math.abs(sx)).toBeLessThanOrEqual(4);   // never faster than the roll
   });
   it('a long wall is still a wall, and so is a corner pressed with two keys', () => {
     const WALL = ['.........', '#########', '.........', '.........'];
@@ -109,6 +118,33 @@ describe('walk assist in the game', () => {
       expect(p.dead).toBe(false);
       expect(p.y, `past the blocker at ${tx},${ty}`).toBeLessThanOrEqual((ty - 2) * TILE);
       expect(Math.abs(p.x - (tx * TILE + 8)), 'only as far aside as needed').toBeLessThanOrEqual(14);
+    }
+  }, 300_000);
+  it('a roll into a lone tree or rock slips past it too, and the roll plus the walk get through sooner than the walk alone', () => {
+    const { gs, r } = runAt(2112, 1280), g = blockGrid(r), free = (x: number, y: number) => g[y * WW + x] === 0;
+    const lone: [number, number][] = [];
+    for (let y = 40; y < WH - 40 && lone.length < 4; y++) for (let x = 40; x < WW - 40 && lone.length < 4; x++) {
+      if (g[y * WW + x] !== 2) continue; let ok = true;
+      for (let dy = -4; dy <= 4 && ok; dy++) for (let dx = -3; dx <= 3 && ok; dx++) if ((dx || dy) && !free(x + dx, y + dy)) ok = false;
+      if (ok && lone.every(([lx, ly]) => Math.hypot(lx - x, ly - y) > 10)) lone.push([x, y]);
+    }
+    expect(lone.length).toBeGreaterThanOrEqual(2);
+    for (const [tx, ty] of lone) {
+      const p = r.player; const through = (roll: boolean) => {
+        p.x = tx * TILE + 8; p.y = (ty + 1) * TILE + 8; p.vx = p.vy = 0; p.action = null as any; p.stamina = 100; (p as any).rollCd = 0;
+        let ms = 0, rolled = false, aside = 0;
+        for (; ms < 4000 && p.y > (ty - 1) * TILE; ms += 16) {
+          tick(gs, { ...IDLE, up: true, roll: roll && ms === 0 }, 16, now += 16);
+          if (p.action?.kind === 'roll') { rolled = true; aside = Math.max(aside, Math.abs(p.x - (tx * TILE + 8))); }
+        }
+        return { ms, rolled, aside };
+      };
+      const walked = through(false), rolledRun = through(true);
+      expect(rolledRun.rolled, 'the roll started').toBe(true);
+      expect(rolledRun.aside, `the roll itself moved aside at ${tx},${ty}`).toBeGreaterThan(3);
+      expect(rolledRun.ms, 'past the blocker').toBeLessThan(4000);
+      expect(rolledRun.ms).toBeLessThan(walked.ms);
+      expect(p.dead).toBe(false);
     }
   }, 300_000);
   it('the archive wall still stops the player dead', () => {

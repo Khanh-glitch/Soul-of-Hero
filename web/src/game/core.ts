@@ -150,7 +150,7 @@ export interface Entity {
   /** The original deployable instance, retained until reclaim or destruction. */
   deployed?: Stack;
   /** G1B: a creator-approved world chest, access-card case or circuit generator (kind 'loot'; never an authored Shipping cache). */
-  g1b?: { sid: string; kind: 'chest' | 'card' | 'gen'; state: 'closed' | 'opened' | 'empty'; cycle: number; refillAt?: number; roll?: { rev: string; seed: number; at: number }; poweredUntil?: number };
+  g1b?: { sid: string; kind: 'chest' | 'card' | 'gen'; state: 'closed' | 'opened' | 'empty'; cycle: number; /** chest type rolled for this cycle (shuffled runs; absent = the surveyed type) */ variant?: string; refillAt?: number; roll?: { rev: string; seed: number; at: number }; poweredUntil?: number };
   /** G1B: put down on purpose by the player; never magnet-collected, picked up with F. */
   manual?: boolean;
   vehicle?: { fuel:number; angle:number; odometer:number; geometry:'vehicle-geometry-v1'; lube?: number };
@@ -304,7 +304,7 @@ export interface RunState {
   /** G1B approved chest system. `far` holds the chests / card cases / generators outside the streamed window, in
    *  GLOBAL tile coordinates. It is a table of its own (not `veyraOffscreenEntities`) so the 136 world objects never
    *  enter the structure scans that run inside every settlement slice. */
-  g1b?: { version: 'g1b-v1'; rev: string; /** source-layout revision the run was last brought up to (absent = 1: the 130 round-1 sources) */ layout?: number; doors: Record<string, { closeAt: number }>; far: Record<string, Entity> };
+  g1b?: { version: 'g1b-v1'; rev: string; /** 1: chest types are rolled per run and per cycle (g1b.ts g1bVariantAt) */ shuffle?: 1; /** source-layout revision the run was last brought up to (absent = 1: the 130 round-1 sources) */ layout?: number; doors: Record<string, { closeAt: number }>; far: Record<string, Entity> };
   /** THE LAST HUMANITY: authoritative run-local human society ledger (additive; absent = legacy solo run). */
   humanWorld?: import('./humanworld').HumanWorld;
   natureTrees?: {tx:number;ty:number;until:number}[];
