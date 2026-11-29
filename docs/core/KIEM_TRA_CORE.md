@@ -19,6 +19,8 @@ Mỗi lượt kiểm đi qua nhiều bước liền nhau, đúng như bạn dặ
 
 Hai phép thử ngược đã chạy để chắc bài kiểm bắt được lỗi: bỏ đoạn trừ nguyên liệu khi nâng cấp, và bỏ khóa cấp của chiêu Q / E. Cả hai lần bài kiểm đều báo đỏ, sau đó mã được trả về nguyên trạng.
 
+Bộ kiểm chung của dự án: 291 tệp chạy xong với 1.963 bài đạt, 0 trượt, 28 bài bỏ qua sẵn. Lượt chạy đó diễn ra trước hai sửa cuối (dòng ngắm và ô phím của ghi chú); sau hai sửa ấy tôi chạy lại 22 tệp liên quan, tất cả đạt. Ba tệp không nằm trong lượt chạy: `audit-closure`, `review-r2-acceptance`, `economic-network-m2`. Riêng `audit-closure` tôi có chạy thử và nó không xong trong 25 phút trên máy này; tôi chưa xác định nguyên nhân.
+
 ## 3. Kết quả từng bước
 
 "Luật" là bài vitest. "Màn hình" là trình duyệt với phím thật.
