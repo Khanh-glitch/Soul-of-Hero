@@ -595,7 +595,7 @@ export default function Game({
       for (const sl of C(gs.run, 'inv').slots) {
         if (sl && ITEMS[sl.key]?.creatorCore && !seenCores.current.has(sl.uid)) {
           seenCores.current.add(sl.uid);
-          present({ id: `core:${sl.uid}`, kind: 'relic', priority: 96, title: 'CREATOR CORE IN HAND', detail: `${ITEMS[sl.key].name} · Lv${sl.lvl ?? 3} · LMB spends 1 Basic Energy`, icon: sl.key, accent: ITEMS[sl.key].essence === 'fire' ? '#ff8a3a' : ITEMS[sl.key].essence === 'water' ? '#7fd8ff' : ITEMS[sl.key].essence === 'spirit' ? '#d99bff' : '#91d66d', duration: 5200, source: 'engine', tier: 'stage' });
+          present({ id: `core:${sl.uid}`, kind: sl.made ? 'forge' : 'relic', priority: 96, title: sl.made ? 'CREATOR CORE CRAFTED' : 'CREATOR CORE FOUND', detail: `${ITEMS[sl.key].name} · Lv${sl.lvl ?? 3} · LMB spends 1 Basic Energy`, icon: sl.key, accent: ITEMS[sl.key].essence === 'fire' ? '#ff8a3a' : ITEMS[sl.key].essence === 'water' ? '#7fd8ff' : ITEMS[sl.key].essence === 'spirit' ? '#d99bff' : '#91d66d', duration: 5200, source: 'engine', tier: 'stage' });
           sfx({ type: 'jrelic' });
         }
       }

@@ -198,7 +198,7 @@ describe('Creator Core life cycle (one survivor, raw materials only)', () => {
       if (!rc.ok) { tried.push(`${site.id}: ${rc.reason}`); continue; }
       const i = C(r, e.c!).slots.findIndex(v => v?.key === core!.key); expect(i, 'the rolled Core is in the chest').toBeGreaterThanOrEqual(0);
       C(r, 'inv').slots.fill(null); must('move', { from: e.c, fs: i, to: 'inv' }); found = C(r, 'inv').slots.find(v => v?.key === core!.key)!;
-      expect(found.lvl).toBe(core!.level); expect(found.dur).toBe(300); break;
+      expect(found.lvl).toBe(core!.level); expect(found.dur).toBe(300); expect(found.made, 'a found Core is not marked as made here').toBeUndefined(); break;
     }
     expect(found, `a Core chest could be opened (${tried.join('; ')})`).toBeTruthy();
     // No energy comes with it: LMB says what is missing; with Basic Energy in the pack it fires.
@@ -215,6 +215,30 @@ describe('Creator Core life cycle (one survivor, raw materials only)', () => {
     const out = C(s2.r, table.station!.outC); const bp = out.slots.findIndex(v => v?.key === 'blueprint' && v.meta === 'core_meteor'); expect(bp, 'a Meteor blueprint comes out').toBeGreaterThanOrEqual(0);
     s2.must('move', { from: out.id, fs: bp, to: 'inv' }); s2.must('useItem', { slot: inv.slots.findIndex(v => v?.key === 'blueprint') });
     expect(isRecipeKnown(s2.r.knowledge.recipes, 'core_meteor')).toBe(true); expect(s2.k.valid()).toBe(true);
+  }, 600_000);
+
+  it('a Core the survivor crafted is marked as made here, keeps the mark through every hand-over and a save, and no other item may carry it', () => {
+    const s = survivor(); const { k, r, give, must, build, make } = s;
+    const bench = build('workbench', 0, 0); const chest = build('chest_small', 2, 0);
+    make(bench, 'core_blast'); const core = C(r, 'inv').slots.find(v => v?.key === 'core_blast')!; const uid = core.uid;
+    expect(core.made, 'out of the survivor\'s own bench job').toBe(true);
+    const marked = (where: string) => { const found = [...Object.values(r.custody)].flatMap(c => c.slots).filter(v => v?.uid === uid); expect(found, `${where}: exactly one body`).toHaveLength(1); expect(found[0]!.made, where).toBe(true); };
+    const slotOf = () => C(r, 'inv').slots.findIndex(v => v?.uid === uid);
+    must('move', { from: 'inv', fs: slotOf(), to: chest.c }); marked('in the chest');
+    must('move', { from: chest.c, fs: C(r, chest.c!).slots.findIndex(v => v?.uid === uid), to: 'inv' });
+    must('drop', { c: 'inv', slot: slotOf() }); marked('on the ground');
+    const lying = Object.values(r.entities).find(e => e.kind === 'drop' && C(r, e.c!).slots[0]?.uid === uid)!; must('pickup', { eid: lying.id });
+    const fell = { x: r.player.x, y: r.player.y }; killPlayer(k.gs, k.now, 'test'); marked('in the death bag');
+    const bagId = r.player.deathBag?.id; must('respawn'); r.creatures = []; const bag = r.entities[bagId!]; r.player.x = fell.x; r.player.y = fell.y;
+    must('move', { from: bag.c, fs: C(r, bag.c!).slots.findIndex(v => v?.uid === uid), to: 'inv' }); marked('recovered from the bag');
+    // an upgrade and a repair do not touch the mark
+    give(WORKBENCH_UPGRADE.cost); must('upgradeStation', { eid: bench.id }); give(CORE_SPECS.core_blast.bills[2]); must('coreUpgrade', { uid }); marked('while upgrading');
+    expect(C(reload(k.gs).run!, 'inv').slots.find(v => v?.uid === uid)!.made, 'after a save and load').toBe(true);
+    // a Core that was handed over without a bench job has no mark, and the save refuses the mark anywhere else
+    give([['core_meteor', 1], ['stone', 1]]); expect(C(r, 'inv').slots.find(v => v?.key === 'core_meteor')!.made).toBeUndefined();
+    expect(k.valid()).toBe(true);
+    const stone = C(r, 'inv').slots.find(v => v?.key === 'stone')!; (stone as any).made = true; expect(k.valid(), 'a Stone marked as a made Core').toBe(false); delete (stone as any).made;
+    (core as any).made = 1; expect(k.valid(), 'a mark that is not `true`').toBe(false); core.made = true; expect(k.valid()).toBe(true);
   }, 600_000);
 
   it('a Field Core has its charges and nothing else: no energy, no refill, spent means spent', () => {

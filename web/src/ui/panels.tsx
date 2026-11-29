@@ -48,7 +48,7 @@ export function CoreService({ api, s }: { api: Api; s: Stack }) {
         : <div className="lbl" style={{ fontSize: 8, color: 'var(--good)' }}>Fully upgraded</div>}
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center', marginTop: 2 }}>
       <button className="btn sm" data-testid="core-repair" disabled={v.dur >= v.maxDur || !!v.upgradingTo} onClick={() => api.act('coreRepair', { uid: s.uid })}>{`Repair +${CORE_V2.repairPoints}`}</button>
-      <span className="lbl" style={{ fontSize: 7, color: 'var(--muted)' }}>any Workbench</span>{bill(CORE_REPAIR_BILL[sp.tier])}</div>
+      <span className="lbl" style={{ fontSize: 7, color: 'var(--muted)' }}>your Workbench · any level</span>{bill(CORE_REPAIR_BILL[sp.tier])}</div>
   </div>;
 }
 function slotClick(api: Api, c: string, i: number, e: React.MouseEvent, quickTo?: string) {

@@ -1462,7 +1462,7 @@ export function addItem(r: RunState, cid: string, key: string, qty: number, tmpl
   qty = Math.ceil(qty * liveItemPer(key)); key = liveItemId(key);
   const d = ITEMS[key]; const c = C(r, cid);
   if (!(isAccessCard(key)&&r.poiAccessVersion==='poi-access-v1') && d.max > 1 && !d.dur && !d.charge && tmpl?.production === undefined && tmpl?.meta === undefined && tmpl?.dur === undefined && tmpl?.charge === undefined) for (const s of c.slots) if (s && s.key === key && s.production === undefined && s.meta === undefined && s.dur === undefined && s.charge === undefined && s.qty < d.max && qty > 0) { const m = Math.min(qty, d.max - s.qty); s.qty += m; qty -= m; }
-  for (let i = 0; i < c.slots.length && qty > 0; i++) if (!c.slots[i]) { const m = Math.min(qty, isAccessCard(key)&&r.poiAccessVersion==='poi-access-v1'?1:d.max); const s = mkStack(r, key, m, tmpl?.meta); if (tmpl?.production) s.production = { ...tmpl.production }; if (tmpl?.charge !== undefined) s.charge = tmpl.charge; if (tmpl?.dur !== undefined) s.dur = tmpl.dur; c.slots[i] = s; qty -= m; }
+  for (let i = 0; i < c.slots.length && qty > 0; i++) if (!c.slots[i]) { const m = Math.min(qty, isAccessCard(key)&&r.poiAccessVersion==='poi-access-v1'?1:d.max); const s = mkStack(r, key, m, tmpl?.meta); if (tmpl?.production) s.production = { ...tmpl.production }; if (tmpl?.charge !== undefined) s.charge = tmpl.charge; if (tmpl?.dur !== undefined) s.dur = tmpl.dur; if (tmpl?.made && d.creatorCore) s.made = true; c.slots[i] = s; qty -= m; }
   return qty;
 }
 /** K1 custody law: a whole stack moved into an EMPTY slot keeps its UID — the move is one custody
@@ -3914,7 +3914,7 @@ export function stepStations(gs: GameState, dtMs: number, now: number, report?: 
           // Single-output recipes keep their original capacity rule. Multi-output bundles are
           // preflighted as a whole: either every co-product is committed or none is.
           if (job.workerId ? !productionFits(r,st.outC,outs) : rc.outs ? !recoveryFits(C(r, st.outC), outs) : spaceFor(r, st.outC, rc.out) < rc.qty) { blocked = true; note(`${STRUCTS[e.type!].name}: output slots full.`); stationState(r,e,'output_full',at); continue; }
-          for (const [key, qty] of outs) addItem(r, st.outC, key, qty,job.workerId?{production:{jobId:job.id,workerId:job.workerId,recipe:job.recipe,stationId:e.id,inputs:job.inputProvenance}}:undefined);
+          for (const [key, qty] of outs) addItem(r, st.outC, key, qty,job.workerId?{production:{jobId:job.id,workerId:job.workerId,recipe:job.recipe,stationId:e.id,inputs:job.inputProvenance}}:ITEMS[key]?.creatorCore?{made:true}:undefined);
           if (outs.some(([key]) => key === 'iron_ingot')) award(gs, 'first_ingot', at);
           note(`${STRUCTS[e.type!].name} finished ${outs.map(([key, qty]) => `${qty} ${ITEMS[key].name}`).join(', ')}.`);
         }

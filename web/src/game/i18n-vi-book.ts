@@ -2250,7 +2250,12 @@ Remembered: a gate here needs power. => Nhớ lại: một cổng ở đây cầ
 Remembered: a gate here needs a {} keycard. => Nhớ lại: một cổng ở đây cần thẻ {1}.
 # ---- Creator Core life cycle: first Core, casting, energy, upgrade, repair ----
 # Item names (Big Bang, Basic Energy, Workbench, Parts …) stay in English, as everywhere else.
-CREATOR CORE IN HAND => ĐÃ CÓ CREATOR CORE
+CREATOR CORE CRAFTED => ĐÃ CHẾ XONG CREATOR CORE
+CREATOR CORE FOUND => TÌM ĐƯỢC CREATOR CORE
+WORKSHOP => XƯỞNG
+{N} crafted => Đã chế {1}
+{N} found => Tìm được {1}
+Casts spend energy from the pack. => Mỗi chiêu tốn năng lượng trong túi.
 RARE FIND => MÓN HIẾM
 {N} · Lv{n} · LMB spends 1 Basic Energy => {1} · cấp {2} · chuột trái tốn 1 Basic Energy
 spends energy from the pack => tốn năng lượng
@@ -2270,7 +2275,8 @@ Upgrading to Lv{n} => Đang nâng lên cấp {1}
 Upgrade → Lv{n} => Nâng cấp → Cấp {1}
 Workbench Lv{n} => Workbench cấp {1}
 Repair +{n} => Sửa +{1}
-any Workbench => Workbench nào cũng được
+your Workbench => Workbench của bạn
+any level => cấp nào cũng được
 # why a cast was refused (nothing is spent by a refusal)
 {N} is being upgraded: {n}s left. => {1} đang được nâng cấp: còn {2} giây.
 Q needs {N} Lv{n}. Upgrade it at a Workbench. => Q cần {1} cấp {2}. Hãy nâng cấp tại Workbench.

@@ -622,7 +622,7 @@ export function ingestJourney(prev: JourneyStore, gs: GameState, now: number): I
   for (const id of r.poiSeen) if (!knownPoi.has(id)) batch.push({ id: `poi:${id}`, seq: -1, at: now, kind: OBS_POI, detail: id });
   const knownCore = new Set(s.coreSeen[r.id] ?? []);
   const inv = r.custody['inv']?.slots ?? [];
-  for (const st of inv) if (st && ITEMS[st.key]?.creatorCore && !knownCore.has(st.uid)) batch.push({ id: `core:${st.uid}`, seq: -1, at: now, kind: OBS_CORE, detail: `${st.key}:${st.uid}` });
+  for (const st of inv) if (st && ITEMS[st.key]?.creatorCore && !knownCore.has(st.uid)) batch.push({ id: `core:${st.uid}`, seq: -1, at: now, kind: OBS_CORE, detail: `${st.key}:${st.uid}${st.made ? ':made' : ''}` });
 
   if (batch.length) {
     mut();
@@ -816,7 +816,7 @@ export function ingestJourney(prev: JourneyStore, gs: GameState, now: number): I
       chron({ id: `poi:${r!.id}:${rc.detail}`, at: rc.at, level: 1, title: 'Place discovered', detail: veyraPoi ? veyraPoi.name : rc.detail.replace(/[_-]/g, ' '), icon: 'spares', runId: r!.id, kind: 'discovery', seen: true });
     } else if (rc.kind === OBS_CORE) {
       const key = rc.detail.split(':')[0];
-      chron({ id: `core:${rc.detail.split(':')[1]}`, at: rc.at, level: 4, title: `${ITEMS[key]?.name ?? 'Creator Core'} recovered`, detail: 'All three reserves remain physical.', icon: key, runId: r!.id, kind: 'relic', away });
+      chron({ id: `core:${rc.detail.split(':')[1]}`, at: rc.at, level: 4, title: `${ITEMS[key]?.name ?? 'Creator Core'} ${rc.detail.split(':')[2] === 'made' ? 'crafted' : 'found'}`, detail: 'Casts spend energy from the pack.', icon: key, runId: r!.id, kind: 'relic', away });
     } else if (rc.kind === 'learn.blueprint') {
       chron({ id: `learn:${r!.id}:${rc.detail}`, at: rc.at, level: 3, title: 'Recipe learned', detail: rc.detail.replace(/_/g, ' '), icon: 'blueprint', runId: r!.id, kind: 'capability', away, seen: true });
     } else if (['station.upgrade', 'furnace.upgrade', 'power.upgrade', 'industrial.install', 'cart.upgrade'].includes(rc.kind)) {

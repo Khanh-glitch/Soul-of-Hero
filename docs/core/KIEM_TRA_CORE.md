@@ -6,7 +6,7 @@ Ngày kiểm: 21/11/2026 · nhánh `arena/1fe1361c-soul-of-hero`
 
 Luật của Core chạy đúng từ đầu đến cuối. Một nhân vật chỉ được phát nguyên liệu thô đã tự làm năng lượng, dựng Workbench, chế Core, dùng đủ ba chiêu, nâng cấp hai lần, dùng đến mòn hết rồi sửa lại. Không bước nào kẹt, không lần từ chối nào bị trừ đồ.
 
-Chỗ chưa ổn nằm ở phần chữ và bố cục, không nằm ở luật. Sáu chỗ đã sửa trong lượt này (mục 4). Sáu chỗ để bạn quyết (mục 5).
+Chỗ chưa ổn nằm ở phần chữ và bố cục, không nằm ở luật. Sáu chỗ đã sửa trong lượt kiểm (mục 4). Ba việc bạn đã quyết ngày 21/11 và ba việc còn để ngỏ nằm ở mục 5.
 
 ## 2. Cách kiểm
 
@@ -14,12 +14,12 @@ Mỗi lượt kiểm đi qua nhiều bước liền nhau, đúng như bạn dặ
 
 | Lớp | Chạy gì | Số bước mỗi lượt |
 |---|---|---|
-| Luật trò chơi | `web/tests/core-life-cycle.test.ts`: 5 bài, chỉ dùng lệnh thật của trò chơi và vòng lặp thật, đầu vào giống bàn phím và chuột | 12 bước trong bài chính, cộng 4 bài phụ |
+| Luật trò chơi | `web/tests/core-life-cycle.test.ts`: 6 bài, chỉ dùng lệnh thật của trò chơi và vòng lặp thật, đầu vào giống bàn phím và chuột | 12 bước trong bài chính, cộng 5 bài phụ |
 | Màn hình | Trình duyệt thật trên bản QA dựng tại máy, tiếng Việt, 1280×720, có ảnh chụp. Chiêu, nút trong thẻ Core, nhặt đồ và tải lại trang dùng phím và chuột thật. Đặt Workbench, nâng cấp Workbench và xếp việc ở Workbench gọi thẳng lệnh của trò chơi | 17 bước trong một lần mở trò chơi |
 
 Hai phép thử ngược đã chạy để chắc bài kiểm bắt được lỗi: bỏ đoạn trừ nguyên liệu khi nâng cấp, và bỏ khóa cấp của chiêu Q / E. Cả hai lần bài kiểm đều báo đỏ, sau đó mã được trả về nguyên trạng.
 
-Bộ kiểm chung của dự án: 291 tệp chạy xong với 1.963 bài đạt, 0 trượt, 28 bài bỏ qua sẵn. Lượt chạy đó diễn ra trước hai sửa cuối (dòng ngắm và ô phím của ghi chú); sau hai sửa ấy tôi chạy lại 22 tệp liên quan, tất cả đạt. Ba tệp không nằm trong lượt chạy: `audit-closure`, `review-r2-acceptance`, `economic-network-m2`. Riêng `audit-closure` tôi có chạy thử và nó không xong trong 25 phút trên máy này; tôi chưa xác định nguyên nhân.
+Bộ kiểm chung của dự án, chạy lại sau các thay đổi ở mục 5: 291 tệp, 1.964 bài đạt, 28 bài bỏ qua sẵn. Một bài đo tốc độ (`npc-runtime-throughput`) quá giới hạn 90 giây khi chạy song song với tệp khác và đạt khi chạy riêng (71 giây). Ba tệp không nằm trong lượt chạy: `audit-closure`, `review-r2-acceptance`, `economic-network-m2`. Riêng `audit-closure` tôi có chạy thử và nó không xong trong 25 phút trên máy này; tôi chưa xác định nguyên nhân.
 
 ## 3. Kết quả từng bước
 
@@ -58,7 +58,7 @@ Trình duyệt không báo lỗi nào trong các lượt chạy.
 ## 4. Đã sửa trong lượt này
 
 1. **Tên năng lượng sai.** Bốn chỗ trên màn hình gọi là "Energy Cell" và "Refined Cell", trong khi món đồ tên là Basic Energy và Refined Energy. Người chơi tìm "cell" trong bảng chế tạo sẽ không ra gì. Đã đổi về đúng tên món đồ.
-2. **Bảng báo có Core mới bị cắt chữ và sai nghĩa.** Dòng mô tả dài quá nên bị cắt giữa chừng. Tiêu đề ghi "RECOVERED" (tìm lại được) cả khi Core do chính bạn chế. Nay tiêu đề là "ĐÃ CÓ CREATOR CORE" và dòng dưới vừa một hàng: tên Core, cấp, chuột trái tốn 1 Basic Energy.
+2. **Bảng báo có Core mới bị cắt chữ và sai nghĩa.** Dòng mô tả dài quá nên bị cắt giữa chừng. Tiêu đề ghi "RECOVERED" (tìm lại được) cả khi Core do chính bạn chế. Nay dòng dưới vừa một hàng: tên Core, cấp, chuột trái tốn 1 Basic Energy. Tiêu đề thì tách theo nguồn gốc của Core, xem mục 5.
 3. **Phần Core chưa có tiếng Việt.** Bảng báo, thẻ bảo dưỡng, tên 21 chiêu, dòng nhắc khi ngắm và mọi câu từ chối đều còn tiếng Anh. Đã thêm 85 câu vào sổ dịch (`web/i18n/vi/14-creator-core.txt`). Tên món đồ vẫn giữ tiếng Anh theo quy ước của trò chơi.
 4. **Nút Sửa nằm dưới mép màn hình.** Chọn Core trong túi thì thẻ bảo dưỡng mở ra ở cuối cột, hàng Sửa bị khuất và không có dấu hiệu nào báo phải cuộn. Nay chọn Core thì cột tự cuộn cho thấy trọn thẻ.
 
@@ -67,14 +67,21 @@ Trình duyệt không báo lỗi nào trong các lượt chạy.
 
 Ảnh sau khi sửa: `core-01-bang-bao.png`, `core-02-the-bao-duong.png`, `core-03-ngam-q.png`, `core-04-tu-choi.png`, `tin-tuc-veyra.png` trong thư mục này.
 
-## 5. Cần bạn quyết
+## 5. Quyết định của bạn và việc còn để ngỏ
 
-1. **Bible còn ghi luật cũ.** Dòng D-FINAL-03 ghi phím R nạp năng lượng vào Core, và mục Item Ontology P10 ghi Core "nạp lại bằng ba kho năng lượng". Trò chơi hiện không có nạp: mỗi chiêu lấy thẳng từ túi. Tôi không sửa Bible. Bạn muốn tôi sửa hai dòng đó cho khớp không?
-2. **Đang nâng cấp vẫn mang Core đi được.** Luật ghi nâng cấp tại Workbench, nhưng bấm xong thì Core nằm trong túi và bạn đi đâu cũng được, hết giờ nó tự lên cấp. Nếu ý bạn là Core phải nằm lại ở bàn thì đây là việc cần làm thêm.
-3. **Chữ "MÓN HIẾM" hiện cả với Core thường tự chế.** Bảng báo dùng chung một kiểu cho mọi Core. Tôi chưa tách kiểu cho Core tự chế.
+Đã quyết ngày 21/11/2026 và đã làm:
+
+1. **Bible cập nhật theo trò chơi.** Bỏ câu "R nạp năng lượng vào Core" và câu "nạp lại bằng ba kho năng lượng". Thêm một mục luật Creator Core V2 vào §0.2 của `web/ref/bible.md`, kèm một dòng nhật ký ở §8.6.
+2. **Core đang nâng cấp vẫn mang đi được.** Giữ nguyên, và đã ghi vào Bible là bạn đồng ý.
+3. **Bảng báo tách theo nguồn gốc.** Core bạn tự chế hiện bảng nhỏ kiểu xưởng: "XƯỞNG · ĐÃ CHẾ XONG CREATOR CORE" (`core-05-tu-che.png`). Core nhặt, mở rương hay nhận từ nguồn khác hiện bảng lớn: "MÓN HIẾM · TÌM ĐƯỢC CREATOR CORE" (`core-06-tim-duoc.png`). Để phân biệt, Core ra từ việc chế của chính người chơi mang một dấu `made` trên món đồ. Dấu này đi theo Core qua rương, mặt đất, túi xác và tệp lưu. Core chế trước bản này không có dấu, nên nếu lấy lại từ rương sẽ hiện là "tìm được".
+
+Còn để ngỏ:
+
 4. **Dải chiêu chỉ hiện khi giữ Q hoặc E.** Lúc bình thường, thanh nhanh đã cho thấy cấp, số lần dùng còn lại và độ bền bằng mã ngắn (Lv, LMB, Q, E, Dur). Tên chiêu thì chỉ thấy khi ngắm. Tôi để nguyên.
-5. **Mã thừa.** `CoreDiscoveryCard` không được dùng ở đâu. Hai bảng thiết kế (`creator-contract.ts`, `item-crafting-design.ts`) còn ghi sức chứa 40 / 12 / 4 của kiểu nạp cũ. Chúng không hiện trong trò chơi. Tôi chưa xóa.
+5. **Mã thừa.** `CoreDiscoveryCard` không được dùng ở đâu. Hai bảng thiết kế (`creator-contract.ts`, `item-crafting-design.ts`) còn ghi sức chứa 40 / 12 / 4 của kiểu nạp cũ, nay trái với Bible. Chúng không hiện trong trò chơi. Tôi chưa sửa.
 6. **Sửa từ 0 lên đầy cần bốn lần.** Mỗi lần +75 và trả một hóa đơn. Đúng theo luật đã duyệt; tôi chỉ nêu để bạn biết cảm giác khi chơi.
+
+Hai sửa nhỏ đi kèm: thẻ bảo dưỡng ghi "Workbench nào cũng được" cho việc sửa, trong khi luật đòi Workbench của chính bạn, nay ghi "Workbench của bạn · cấp nào cũng được". Dòng nhật ký hành trình khi có Core ghi "recovered" và nhắc "ba kho năng lượng", nay ghi đã chế hay tìm được.
 
 ## 6. Chưa kiểm
 

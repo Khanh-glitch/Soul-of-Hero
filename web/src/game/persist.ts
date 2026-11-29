@@ -1259,7 +1259,8 @@ export function stackInvariant(s: any, uids: Set<string>, beforeNext: (id: strin
     if (s.reserves !== undefined) return 'core-reserves-in-v2';
     if (s.cd !== undefined && (!obj(s.cd) || Object.entries(s.cd).some(([k, v]) => !['basic', 'refined', 'signature'].includes(k) || !finite(v) || (v as number) < 0))) return 'core-bad-cd';
     if (s.upg !== undefined && (!obj(s.upg) || s.upg.to !== s.lvl + 1 || !finite(s.upg.readyAt))) return 'core-bad-upg';
-  } else if (s.lvl !== undefined || s.cd !== undefined || s.upg !== undefined) return 'non-core-with-core-fields';
+    if (s.made !== undefined && s.made !== true) return 'core-bad-made';
+  } else if (s.lvl !== undefined || s.cd !== undefined || s.upg !== undefined || s.made !== undefined) return 'non-core-with-core-fields';
   if (s.dur !== undefined && (!finite(s.dur) || s.dur < 0)) return 'bad-dur';
   if (s.charge !== undefined && (!finite(s.charge) || s.charge < 0)) return 'bad-charge';
   if (s.production !== undefined && (!obj(s.production) || typeof s.production.jobId!=='string' || !/^(?:j|hj)[a-z0-9]+$/.test(s.production.jobId) || typeof s.production.workerId!=='string' || !/^h[a-z0-9]+$/.test(s.production.workerId))) return 'bad-production-claim';

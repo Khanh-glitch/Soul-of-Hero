@@ -57,7 +57,9 @@ export interface CoreReserve { basic: number; refined: number; signature: number
 /** Creator Core V2 (G1B): `lvl` 1-3 lives on the physical instance, `cd` holds the three per-UID ready-at timestamps,
  *  `upg` is a running same-UID upgrade. `reserves` exists only in pre-V2 saves and is converted on load into `owed`: the exact items that energy was
  *  loaded from, handed back to the Core's own container as soon as there is room. A cast never draws on it. */
-export interface Stack { production?: { jobId: string; workerId: string; recipe?:string; inputs?:{uid:string;key:string;qty:number;containerId:string}[]; stationId?:string }; uid: string; key: string; qty: number; dur?: number; charge?: number; meta?: string; upgrade?: 'freight'; reserves?: CoreReserve; owed?: Record<string, number>; lvl?: 1 | 2 | 3; cd?: { basic?: number; refined?: number; signature?: number }; upg?: { to: 2 | 3; readyAt: number } }
+export interface Stack { production?: { jobId: string; workerId: string; recipe?:string; inputs?:{uid:string;key:string;qty:number;containerId:string}[]; stationId?:string }; uid: string; key: string; qty: number; dur?: number; charge?: number; meta?: string; upgrade?: 'freight'; reserves?: CoreReserve; owed?: Record<string, number>; lvl?: 1 | 2 | 3; cd?: { basic?: number; refined?: number; signature?: number }; upg?: { to: 2 | 3; readyAt: number };
+  /** Creator Core only: this Core came out of a station job the survivor ran in this run. A Core from a chest, a body or a trade never carries it. */
+  made?: true }
 export interface Container { id: string; kind: string; slots: (Stack | null)[]; origin?: { authority: 'REGIONAL_HUMAN_ECONOMY'; sourceId: string } }
 
 export type Dir = 0 | 1 | 2 | 3; // down, left, right, up
