@@ -45,7 +45,7 @@ import {communityBarrel,drinkCommunityRain,NO_LOCAL_BANK} from './human-rainwate
 import { isGuardPost, humanCanUseEntity, humanEntityTile, executeHumanWork, answerWaterAppeal, dispatchMedicalResponse, needsFollowup, planHumanOccupation, downedByThirst, WATER_REVIVE_HP, type HumanWorkTask } from './human-jobs';
 import { withHumanNavigationRead, humanNavigation } from './human-navigation';
 import { humanShelter, humanShelterContext, type HumanShelterContext } from './human-shelter';
-import {consolidatePantry} from './human-pantry';
+import {consolidatePantry,joinStoredStacks} from './human-pantry';
 import { liveItemId, liveItemPer } from './final-item-set';
 
 export const HUMAN_WORLD_VERSION = 'human-world-v1';
@@ -3694,7 +3694,11 @@ export function depositHumanOutputs(r: RunState, h: HumanRecord, now: number): v
     const whole = take === s.qty;
     const destinationBefore=new Map(dst.slots.filter((v):v is Stack=>!!v).map(v=>[v.uid,v.qty]));
     if (whole) pack.slots[i] = null; else s.qty -= take;
-    if (!addStack(r, dstId, transfer)) { if (whole) pack.slots[i] = s; else s.qty += take; continue; }
+    // Same goods share a slot (Creator decision 2026-11-21). A plain lot with no state of its own is poured onto the
+    // store's stack of that item when the whole lot fits there; only otherwise does it take an empty slot. Without
+    // this a 12-slot store filled with single logs and fibres and the next harvest stayed in the worker's pack.
+    // The ledger line below still names the lot and the stack it joined, so nothing is lost from the record.
+    if (!joinStoredStacks(dst, transfer, take) && !addStack(r, dstId, transfer)) { if (whole) pack.slots[i] = s; else s.qty += take; continue; }
     const origin=h.workOutputSources?.[stackUid];
     const lineage=dst.slots.filter((v):v is Stack=>!!v).flatMap(v=>{const qty=v.qty-(destinationBefore.get(v.uid)??0);return qty>0?[{at:now,jobId:origin?.jobId??h.harvestJob?.id??'work',sourceId:origin?.sourceId,recipe:origin?.recipe,inputs:origin?.inputs?.map(v=>({...v})),stationId:origin?.stationId,workerId:h.actorId,fromUid:stackUid,intoUid:v.uid,qty,key:v.key}]:[];});
     (comm.cargoLedger??={})[transfer.uid]=[...(comm.cargoLedger?.[transfer.uid]??[]),...lineage];

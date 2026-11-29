@@ -1,4 +1,5 @@
 import {ITEMS} from './catalog';
+import {isAccessCard} from './final-item-set';
 import type {Container,Stack} from './core';
 import type {Community,HumanWorld} from './humanworld';
 
@@ -28,4 +29,18 @@ export function consolidatePantry(bin:Container,comm:Community,hw:HumanWorld){
   const pair=pairs.find(({src,dst})=>retiredCandidates.has(src.uid)&&!locked.has(dst.uid));if(!pair)return;
   const {src,dst}=pair;dst.qty+=src.qty;bin.slots[bin.slots.indexOf(src)]=null;
   return {containerId:bin.id,fromUid:src.uid,intoUid:dst.uid,key:src.key,qty:src.qty};
+}
+
+/** Pour a delivered lot onto the stacks of the same item that already stand in the store.
+ * Only for goods with no state of their own (nothing but item and count), and only when the
+ * whole lot fits on those stacks: a lot is never split between a stack and a new slot.
+ * Returns false and changes nothing otherwise; the caller then uses an empty slot as before. */
+export function joinStoredStacks(bin:Container,lot:Stack,qty:number):boolean{
+  const max=ITEMS[lot.key]?.max??1;if(max<=1||ITEMS[lot.key].dur||ITEMS[lot.key].charge||isAccessCard(lot.key))return false;
+  const plain=(s:Stack|null):s is Stack=>!!s&&Object.entries(s).every(([k,v])=>v===undefined||k==='uid'||k==='key'||k==='qty');
+  if(!plain(lot))return false;
+  const hosts=bin.slots.filter((s):s is Stack=>plain(s)&&s.key===lot.key&&s.qty<max);
+  if(hosts.reduce((n,s)=>n+max-s.qty,0)<qty)return false;
+  let left=qty;for(const s of hosts){const m=Math.min(left,max-s.qty);s.qty+=m;left-=m;if(!left)break;}
+  return true;
 }

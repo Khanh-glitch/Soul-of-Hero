@@ -1,5 +1,6 @@
 import { beginNpcReceipt, endNpcReceipt } from './handbook';
 import {groveCells,spiritDestination,inHaz,solidFor} from './core-sites';
+import {slideMove,type SlideMemory} from './slide';
 export {groveCells,spiritDestination} from './core-sites';
 import {swingTiming,castTiming} from './combat-timing';
 import {basicCoreRay,coreRayProjectile,type CoreEffectCast} from './core-ray';
@@ -56,6 +57,7 @@ export function bindCombat(r: RunState) {
 }
 let slowTimer = 0, rootTimer = 0, shelterAcc = 0, fireAcc = 0, lightningAcc = 0, discoverAcc = 0;
 let ragAnnounced = '';
+const walkSlide: SlideMemory = { dir: 0, ms: 0 }; // the player's held-key memory for the walk assist (not saved: it is a fraction of a second)
 
 const FISTS = { name: 'Fists', dmg: 4, reach: 16, arc: 1.2, swing: 280, power: { plant: 1 } } as any;
 const SURF: Record<number, string> = { [T.SNOW]: 'snow', [T.MARSH]: 'marsh', [T.SAND]: 'sand', [T.ASH]: 'ash', [T.GRASS]: 'grass', [T.MEADOW]: 'meadow', [T.FOREST]: 'forest', [T.HILL]: 'hill', [T.ROAD]: 'road', [T.BRIDGE]: 'bridge', [T.FLOOR]: 'floor', [T.BURNT]: 'burnt', [T.TOXIC]: 'toxic', [T.ICE]: 'ice' };
@@ -449,6 +451,7 @@ function tickPlayer(gs: GameState, inp: Input, dtMs: number, now: number) {
   if (cart) { const ct = effTile(r, tileOf(cart.x), tileOf(cart.y)); const road = ct === T.ROAD || ct === T.BRIDGE || ct === T.FLOOR; const rough = ct === T.FOREST || ct === T.MARSH || ct === T.HILL || ct === T.SNOW;
     const base = road ? BAL.cart.speedOnRoad : rough ? BAL.cart.speedRough : BAL.cart.speedOffRoad; const cw = cartWeightOf(r, cart);
     sp = B.speed * speedMul * base * Math.max(0.25, 1 - cw / 100 * BAL.cart.weightPenaltyPer100) * (cw > cartLimit(cart) ? 0.4 : 1) * personalLoad * condition; }
+  if (!ml || p.vehicle || p.action?.kind === 'roll') walkSlide.ms = 0;   // the hold only counts while walking
   const bike=p.vehicle ? r.entities[p.vehicle] : undefined;
   if(bike?.kind==='vehicle' && bike.vehicle && bike.deployed) {
     const V=BAL.motorbike, load=cartWeightOf(r,bike)/V.maxWeight, road=!!getWorld(r.layoutId||'shipping').vehicleGeometry?.road[tileOf(bike.y)*WW+tileOf(bike.x)], rough=[T.FOREST,T.MARSH,T.HILL,T.SNOW].includes(t);
@@ -466,7 +469,13 @@ function tickPlayer(gs: GameState, inp: Input, dtMs: number, now: number) {
     const rollSlow = p.primordialSlowUntil !== undefined && now < p.primordialSlowUntil && p.primordialSlowMul !== undefined ? clamp(p.primordialSlowMul, 0.55, 1) : 1;
     moveBody(r, p, Math.cos(ra) * B.rollSpeed * rollSlow * dt, Math.sin(ra) * B.rollSpeed * rollSlow * dt, 4, 'player');
   }
-  else if (ml) { moveBody(r, p, mx * sp * dt, my * sp * dt, 4, 'player'); p.stepAcc += sp * dt; if (p.stepAcc > 13) { p.stepAcc = 0; fx('step', { x: p.x, y: p.y + 6, t }); } }
+  else if (ml) {
+    const x0 = p.x, y0 = p.y; moveBody(r, p, mx * sp * dt, my * sp * dt, 4, 'player');
+    // Walk assist (slide.ts): pressed straight into something, slip sideways to its nearest edge. The sideways move goes
+    // through moveBody like any other step, so it obeys the same collision.
+    const [sx, sy] = slideMove((x, y) => solidFor(r, x, y, 'player'), walkSlide, p.x, p.y, mx, my, p.x !== x0 || p.y !== y0, sp * dt, 4, dtMs);
+    if (sx || sy) moveBody(r, p, sx, sy, 4, 'player');
+    p.stepAcc += sp * dt; if (p.stepAcc > 13) { p.stepAcc = 0; fx('step', { x: p.x, y: p.y + 6, t }); } }
   const movedX = p.x, movedY = p.y;
   p.vx = ml ? mx * sp : 0; p.vy = ml ? my * sp : 0;
   p.dir = dirFromAngle(p.aim);

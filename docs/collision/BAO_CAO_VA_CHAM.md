@@ -50,9 +50,53 @@ Phần thế giới nằm ngoài màn hình được mô phỏng bằng một h�
 - Đồ đạc và mốc kiến trúc (5.533 ô): ô nào chặn cũng có hình vẽ, không có vật nào chặn mà thiếu hình.
 - Rương, tiền, máy bán, máy phát: chặn đúng một ô, có hình.
 
-## Chưa sửa, cần bạn quyết định
+## Tự lách qua vật cản (thêm theo yêu cầu, 21/11)
 
-1. **Vùng chặn rộng hơn hình vẽ.** Va chạm tính theo ô 16 px, nên vật mảnh vẫn chặn cả ô. Các trường hợp lệch nhiều nhất (khoảng trống bị chặn ở mỗi bên, tính bằng px):
+Trước đây nhân vật đi thẳng vào một gốc cây hay tảng đá thì đứng yên tại chỗ. Giờ nhân vật tự lách sang bên gần nhất rồi đi tiếp theo hướng đang bấm.
+
+![Đang lách: bấm W thẳng vào tảng đá, nhân vật trượt sang phải](truon-dang-lach.png)
+
+![Vài giây sau: đã qua tảng đá và đi tiếp lên trên](truon-da-qua.png)
+
+Luật, nằm trong `web/src/game/slide.ts`:
+
+- Chỉ áp dụng khi bấm **một** hướng và bị chặn. Bấm chéo thì game vốn đã trượt dọc tường.
+- Nhân vật tìm khe hở gần nhất ở hai bên, trong tầm 24 px (một ô rưỡi), rồi đi ngang tới đó bằng tốc độ đi bộ. Đủ để vòng qua cây, đá, thùng hàng, góc nhà, hoặc lọt vào cửa nằm ngay cạnh.
+- Sượt góc (khe hở cách không quá 6 px) thì lách ngay. Đâm chính diện thì phải giữ phím 0,13 giây mới lách, để đi tới rương rồi dừng lại không bị trôi đi.
+- Tường dài hơn tầm tìm vẫn chặn như cũ. Nhân vật không đi ngang xuyên qua vật khác để tới khe hở, và bước ngang cũng qua đúng phép kiểm va chạm của mọi bước đi khác.
+- Không áp dụng khi lăn, khi bị đẩy lùi, khi ngồi xe máy. Quái và cư dân không dùng luật này.
+
+Ba con số (tầm 24 px, ngưỡng 6 px, 0,13 giây) nằm ở đầu tệp, đổi được ngay nếu bạn thấy lách quá nhạy hoặc quá lì.
+
+## Kho cư dân: hàng cùng loại gộp chung một ô (quyết định 21/11)
+
+Cư dân đi chung lưới va chạm với người chơi, nên sau khi sửa tường vô hình họ đi đường ngắn hơn và lịch làm việc lệch đi vài giây. Việc đó làm lộ một lỗi có sẵn ở kho của Hook: kho có 12 ô, mỗi lần giao hàng lại chiếm một ô trống mới (một ô `fiber` × 1, thêm một ô `fiber` × 1...), nên kho đầy rất nhanh và vụ thu hoạch kẹt trong ba lô người hái.
+
+Đã sửa trong `depositHumanOutputs` (`humanworld.ts`) và `joinStoredStacks` (`human-pantry.ts`): món hàng trơn (chỉ có tên và số lượng) được đổ vào chồng cùng loại đang có trong kho, nếu cả lô vừa chồng đó. Không thì mới dùng ô trống như trước. Hàng mang hồ sơ riêng không gộp: bữa ăn đã trả công, bình có mức nước, đồ có độ bền. Sổ giao hàng vẫn ghi lô nào đổ vào chồng nào.
+
+Kịch bản vườn Hook, 6 hạt giống:
+
+| Hạt giống | Bản gốc | Sau sửa va chạm | Sau khi gộp chồng |
+|---|---|---|---|
+| 7606 | qua | kẹt | qua |
+| 7607 | qua | qua | qua |
+| 7608 | qua | qua | qua |
+| 7609 | kẹt | kẹt | qua |
+| 1 | qua | qua | qua |
+| 2 | kẹt | kẹt | qua |
+
+Hạt giống của hai bài `npc-natural-hook-garden` và `npc-hook-kitchen` đã trả về 7606 như ban đầu.
+
+Hai bài kiểm thử cũ phải sửa vì hành vi đổi có chủ ý:
+
+- `npc-hook-boar-stew`: đoạn cuối từng kiểm rằng đầu bếp ôm nồi hầm đứng chờ trước kho đầy 12/12. Giờ kho còn chỗ nên nồi hầm được cất vào kho; đoạn cuối kiểm việc đó. Phần chờ trước kho đầy vẫn được kiểm ở `npc-paid-work`, `npc-causal-needs` và `npc-pantry-unload`.
+- `b2-perception`: bài kiểm "chạy vào tường không để lại dấu chân" dùng một khối tường đơn. Một khối đơn nay bị lách qua, nên bài dùng bức tường dài 7 ô.
+
+Giới hạn: luật gộp chỉ áp dụng lúc cư dân giao hàng. Các ô trùng loại đã có sẵn trong kho từ trước không tự dồn lại, và túi đồ của người chơi không đổi.
+
+## Còn để ngỏ
+
+1. **Vùng chặn rộng hơn hình vẽ.** Một số vật chặn rộng hơn hình của nó, nên trước đây người chơi đụng phải khoảng không ở hai bên. Các trường hợp lệch nhiều nhất (px):
 
    | Vật | Vùng chặn | Hình vẽ rộng | Trống mỗi bên |
    |---|---|---|---|
@@ -62,34 +106,11 @@ Phần thế giới nằm ngoài màn hình được mô phỏng bằng một h�
    | `lantern` | 16 | 6 | 5 |
    | `coal_pile`, `ore_pile` | 16 | 7 | 4 đến 6 |
 
-   Sửa cái này là đổi kích thước chân đế hoặc chuyển sang va chạm nhỏ hơn ô. Việc đó làm đổi cách đồ đạc tự xếp trong nhà, nên tôi chưa động vào.
+   Tính năng tự lách ở trên làm việc này đỡ khó chịu hẳn: đụng mép là trượt qua. Thu nhỏ vùng chặn cho khít hình thì phải đổi cách đồ đạc tự xếp trong nhà, nên tôi chưa động vào.
 
-2. **Tầng trên trông như đi tiếp được.** Khi lên tầng, mặt đất bên dưới vẫn vẽ sáng như thường và mép sàn không có lan can, nên người chơi dễ tưởng bước ra cỏ được. Đây là chặn đúng luật nhưng thiếu dấu hiệu nhìn thấy.
+2. **Elder vẫn tính đường theo tường vô hình cũ.** Khi quyết định có kéo tới tấn công một khu dân cư hay không, Elder kiểm xem có đường đi bộ tới đó không (`elderCrossingOpen`, `elderRouteExists` trong `humanworld.ts`). Phép kiểm này vẫn thấy các khung vô hình. Gỡ ra thì có thể Elder tới được nhiều khu hơn, tức game khó hơn. Chưa đo là bao nhiêu khu.
 
-   ![Tầng 1 ở Timberyard: chỉ dải sàn sẫm màu là đi được](tang-tren-mep-san.png)
-
-3. **Elder vẫn đọc mặt nạ cũ.** Hai hàm quyết định Elder có đi tới được một khu dân cư hay không (`elderCrossingOpen`, `elderRouteExists` trong `humanworld.ts`) vẫn coi khung kit là tường. Mở chúng ra có thể làm Elder đe dọa thêm khu dân cư, tức là đổi cân bằng, nên tôi để nguyên.
-
-4. **Kho của Hook đầy thì nông sản kẹt trong ba lô.** Xem mục dưới.
-
-## Ảnh hưởng tới cư dân, và một bài kiểm thử phải đổi hạt giống
-
-Cư dân đi chung lưới va chạm với người chơi, nên sau khi sửa họ đi đường ngắn hơn và lịch làm việc lệch đi vài giây. Hai bài `npc-natural-hook-garden` và `npc-hook-kitchen` (dùng chung `tests/helpers/hook-garden-run.ts`, hạt giống 7606) vì thế thất bại: vụ Sunroot vẫn được trồng, tưới, thu hoạch, nhưng 3 `crop` không vào kho.
-
-Lý do không nằm ở va chạm. Kho của Hook có 12 ô. Ở bản cũ, lúc thu hoạch kho còn đúng 1 ô trống. Sau khi sửa, một cư dân mang khúc gỗ về sớm hơn và chiếm ô đó, nên nông sản nằm lại trong ba lô người thu hoạch tới hết 20 phút mô phỏng.
-
-Tôi chạy kịch bản này với 6 hạt giống, trước và sau khi sửa:
-
-| Hạt giống | Trước khi sửa | Sau khi sửa |
-|---|---|---|
-| 7606 | qua | kẹt |
-| 7607 | qua | qua |
-| 7608 | qua | qua |
-| 7609 | kẹt | kẹt |
-| 1 | qua | qua |
-| 2 | kẹt | kẹt |
-
-Kho đầy đã xảy ra ở 2 trên 6 hạt giống từ trước khi có phần sửa này. Tôi đổi hạt giống của hai bài sang 7607 và ghi lý do ngay trong tệp helper. Các phép kiểm trong bài giữ nguyên. Đây là đổi đầu vào của bài kiểm thử, không phải sửa lỗi kho đầy: lỗi đó vẫn còn và cần một quyết định riêng (kho lớn hơn, cho gộp chồng hàng cùng loại, hoặc để cư dân dọn kho).
+3. **Tầng trên.** Bạn đã thử và thấy phần bên dưới hơi mờ là đủ, nên để nguyên. Mép sàn vẫn không có lan can.
 
 ## Kiểm thử
 
@@ -110,7 +131,13 @@ Trong trình duyệt (bản QA, Chromium không màn hình), với bản dựng 
 | Meridian, giữ `W` 3,5 giây từ ô (150,62) | dừng ở (150,59) | tới (150,46) |
 | Meridian, giữ `S` 3,5 giây từ ô (148,102) | dừng ở (148,105) | tới (148,117) |
 | Timberyard tầng 1, đi ra khỏi sàn về phía sông | đi được dọc sông | dừng ở mép sàn |
+| Meridian, giữ `W` 2,5 giây thẳng vào tảng đá ở ô (143,69) | không chạy trong trình duyệt | lách 12 px sang phải, tới ô (144,61) |
+| Meridian, giữ `W` 2 giây vào tường kho lưu trữ | không chạy trong trình duyệt | đứng yên, không lệch ngang |
 
-Toàn bộ bộ kiểm thử, mỗi tệp một tiến trình: 283 tệp, 1.873 bài qua, 0 thất bại, 28 bỏ qua. Ba tệp không chạy là ba tệp mô phỏng dài đã được loại khỏi nghiệm thu từ 21/11 (`src/veyra05/audit-closure`, `src/veyra05/review-r2-acceptance`, `tests/economic-network-m2`); ở lần chạy trước chúng vượt giới hạn 25 phút mỗi tệp, nên phần sửa này chưa được kiểm bằng ba tệp đó.
+`web/tests/walk-slide.test.ts` (9 bài): trên bản đồ vẽ tay, kiểm vòng qua đá theo cả bốn hướng, chọn bên gần hơn, lách ngay khi sượt góc, chờ giữ phím khi đâm chính diện, tường dài và góc kín vẫn chặn, không đi ngang xuyên vật khác; trong game thật ở Meridian, nhân vật đi thẳng vào 3 vật cản đơn trở lên và ra được phía bên kia, còn tường kho lưu trữ vẫn chặn đứng. Khi tắt bước lách trong `sim.ts`, bài "đi qua vật cản đơn" thất bại.
+
+`web/tests/npc-store-stacks.test.ts` (6 bài): luật gộp chồng, và hai hạt giống từng kẹt (7609, 2) nay giao đủ 3 `crop`.
+
+Toàn bộ bộ kiểm thử với bản cuối, mỗi tệp một tiến trình: 285 tệp, 1.887 bài qua, 1 thất bại, 28 bỏ qua. Bài thất bại là `b2-perception` nói ở trên; sau khi sửa bài đó, chạy lại riêng tệp: 38 trên 38 qua. Ba tệp không chạy là ba tệp mô phỏng dài đã được loại khỏi nghiệm thu từ 21/11 (`src/veyra05/audit-closure`, `src/veyra05/review-r2-acceptance`, `tests/economic-network-m2`); ở lần chạy đầu chúng vượt giới hạn 25 phút mỗi tệp, nên các thay đổi này chưa được kiểm bằng ba tệp đó.
 
 Bản QA có thêm `window.__sohBlock()` (chỉ đọc) trả về lưới va chạm của cửa sổ hiện tại, dùng để vẽ đè lên ảnh chụp.
