@@ -95,7 +95,7 @@ describe('title-screen warm-up list', () => {
       expect(keys.slice(0, asked.length)).toEqual(asked);                 // the same regions, first on the list
       // Residents start in fixed settlements at spots that differ from game to game: nearly every region under a
       // resident of this other game is on the list, as a resident's region or as a neighbour.
-      const rules = gs.run!.sourceMap?.rules === 4 ? 4 : 3, other = demand.regionsWanted(gs.run!);
+      const rules = gs.run!.sourceMap?.rules ?? 3, other = demand.regionsWanted(gs.run!);
       expect(other.urgent.length).toBeGreaterThan(100);
       expect(other.urgent.filter(id => !keys.includes(rules + ':' + id)).length).toBeLessThanOrEqual(8);
       // The list itself: creation regions, then the regions under residents, then neighbours, in the order of region-demand.

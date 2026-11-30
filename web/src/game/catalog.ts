@@ -53,10 +53,10 @@ export const ITEMS: Record<string, ItemDef> = {
   // SOH_NEW_TUNED v1: shared physical Core ammunition, not legacy Core charge.
   energy_basic: I({ name:'Basic Energy', cat:'res', icon:'crystal', c1:'#5d9fc3', c2:'#e9faff', w:0.04, max:100, desc:'A Creator Core spends one from your pack for each primary attack (LMB).' }),
   energy_refined: I({ name:'Refined Energy', cat:'res', icon:'crystal', c1:'#727be4', c2:'#f3eaff', w:0.06, max:100, desc:'A Creator Core spends one per Q technique, or one plus a matching Essence per E signature.' }),
-  essence_fire: I({ name:'Fire Essence', cat:'res', icon:'crystal', c1:'#c94a28', c2:'#ffd16c', w:0.1, max:30, desc:'Fire Signature loading material.' }),
-  essence_nature: I({ name:'Nature Essence', cat:'res', icon:'crystal', c1:'#43813e', c2:'#c6ee80', w:0.1, max:30, desc:'Nature Signature loading material.' }),
-  essence_water: I({ name:'Water Essence', cat:'res', icon:'crystal', c1:'#468da5', c2:'#b9f5ff', w:0.1, max:30, desc:'Water Signature loading material.' }),
-  essence_spirit: I({ name:'Spirit Essence', cat:'res', icon:'crystal', c1:'#8954ac', c2:'#efd8ff', w:0.1, max:30, desc:'Spirit Signature loading material.' }),
+  essence_fire: I({ name:'Fire Essence', cat:'res', icon:'crystal', c1:'#c94a28', c2:'#ffd16c', w:0.1, max:30, desc:'Loads the Signature strike (E) of a Fire Core: one essence and one Refined Energy for each charge, up to 4.' }),
+  essence_nature: I({ name:'Nature Essence', cat:'res', icon:'crystal', c1:'#43813e', c2:'#c6ee80', w:0.1, max:30, desc:'Loads the Signature strike (E) of a Nature Core: one essence and one Refined Energy for each charge, up to 4.' }),
+  essence_water: I({ name:'Water Essence', cat:'res', icon:'crystal', c1:'#468da5', c2:'#b9f5ff', w:0.1, max:30, desc:'Loads the Signature strike (E) of a Water Core: one essence and one Refined Energy for each charge, up to 4.' }),
+  essence_spirit: I({ name:'Spirit Essence', cat:'res', icon:'crystal', c1:'#8954ac', c2:'#efd8ff', w:0.1, max:30, desc:'Loads the Signature strike (E) of a Spirit Core: one essence and one Refined Energy for each charge, up to 4.' }),
   core_blast: I({ name:"Big Bang", vi:'Vụ nổ lớn', cat:'core', icon:'core', c1:'#b63c21', c2:'#ffcb6a', w:0.3, max:1, desc:'Common Fire Core: fire bolt, blast and big bang. Each cast spends Energy from the pack.', creatorCore:'blast', essence:'fire' }),
   core_meteor: I({ name:"Meteor", vi:'Thiên thạch', cat:'core', icon:'core', c1:'#b64b30', c2:'#ffe695', w:0.3, max:1, desc:'Rare Fire Core. A fireball, targeted meteor and ten-meteor storm.', creatorCore:'meteor', essence:'fire' }),
   core_dragon: I({ name:"Dragon's Breath", vi:'Hơi thở của rồng', cat:'core', icon:'core', c1:'#96332b', c2:'#ffda79', w:0.3, max:1, desc:'Top-tier Fire Core: flamethrower, fire tornado and dragon dive.', creatorCore:'dragon', essence:'fire' }),
@@ -139,12 +139,12 @@ export const ITEMS: Record<string, ItemDef> = {
   wood_club: I({ name: 'Wood Club', vi: 'Gậy gỗ', cat: 'weapon', icon: 'log', c1: '#7a5a32', c2: '#c9a064', w: 1.2, max: 1, desc: 'A heavy branch. A weapon first; it also breaks open roadside salvage. Trees, rock and ore need an axe.', repair: { station: 'workbench', cost: [['wood', 3]] }, power: { plant: 1, scrap: 2 }, dmg: 12, reach: 22, arc: 1.4, swing: 420, dur: 120 }),
   cleaver: I({ name: 'Cleaver', vi: 'Dao phay', cat: 'weapon', icon: 'knife', c1: '#c8d0dc', c2: '#5a3a22', w: 0.9, max: 1, desc: 'Short heavy blade. Quick chops at close reach; clears brush.', repair: { station: 'workbench', cost: [['iron_ingot', 1]] }, power: { plant: 3 }, dmg: 17, reach: 20, arc: 1.3, swing: 330, dur: 260 }),
   machete: I({ name: 'Machete', vi: 'Rựa', cat: 'weapon', icon: 'sword', c1: '#dfe6ee', c2: '#7a4a2a', w: 1.4, max: 1, desc: 'Fast, wide cuts. The iron long blade.', studyRecipe: 'machete', repair: { station: 'workbench', cost: [['iron_ingot', 1], ['metal_blade', 1]] }, salvage: { station: 'workbench', yields: [['iron_ingot', 1]] }, power: { plant: 3 }, dmg: 24, reach: 26, arc: 1.7, swing: 330, dur: 350 }),
-  iron_plate_helmet: I({ name: 'Iron Plate Helmet', vi: 'Mũ tấm sắt', cat: 'armor', icon: 'helm', c1: '#4f5a63', c2: '#c9d1d8', w: 1.8, max: 1, desc: '-14% damage.', slot: 'head', armor: 0.14 }),
-  iron_plate_chest: I({ name: 'Iron Plate Chest', vi: 'Giáp ngực tấm sắt', cat: 'armor', icon: 'armor', c1: '#4f5a63', c2: '#c9d1d8', w: 5.5, max: 1, desc: '-28% damage. Heavy.', slot: 'body', armor: 0.28 }),
+  iron_plate_helmet: I({ name: 'Iron Plate Helmet', vi: 'Mũ tấm sắt', cat: 'armor', icon: 'helm', c1: '#4f5a63', c2: '#c9d1d8', w: 1.8, max: 1, desc: 'Head armour of hammered iron plate. Every hit hurts 14% less.', slot: 'head', armor: 0.14 }),
+  iron_plate_chest: I({ name: 'Iron Plate Chest', vi: 'Giáp ngực tấm sắt', cat: 'armor', icon: 'armor', c1: '#4f5a63', c2: '#c9d1d8', w: 5.5, max: 1, desc: 'Body armour of iron plate. Every hit hurts 28% less. Heavy: it takes 5.5 kg of what you can carry.', slot: 'body', armor: 0.28 }),
   iron_plate_pants: I({ name: 'Iron Plate Pants', vi: 'Quần tấm sắt', cat: 'armor', icon: 'armor', c1: '#4f5a63', c2: '#a8b0b8', w: 3.5, max: 1, desc: 'Leg armour. -8% damage; a blow knocks you back and staggers you 30% less.', slot: 'legs', armor: 0.08, steady: 0.3 }),
   iron_plate_boots: I({ name: 'Iron Plate Boots', vi: 'Giày tấm sắt', cat: 'armor', icon: 'armor', c1: '#4f5a63', c2: '#8a9298', w: 2, max: 1, desc: 'Foot armour. -4% damage; fire, lava and pools underfoot hurt 35% less.', slot: 'feet', armor: 0.04, ground: 0.35 }),
-  refined_iron_helmet: I({ name: 'Refined Iron Helmet', vi: 'Mũ sắt tinh luyện', cat: 'armor', icon: 'helm', c1: '#71c3c6', c2: '#e4f4f4', w: 2.2, max: 1, desc: '-20% damage.', slot: 'head', armor: 0.2 }),
-  refined_iron_chest: I({ name: 'Refined Iron Chest', vi: 'Giáp ngực sắt tinh luyện', cat: 'armor', icon: 'armor', c1: '#71c3c6', c2: '#e4f4f4', w: 6.5, max: 1, desc: '-36% damage. The heaviest crafted body armour.', slot: 'body', armor: 0.36 }),
+  refined_iron_helmet: I({ name: 'Refined Iron Helmet', vi: 'Mũ sắt tinh luyện', cat: 'armor', icon: 'helm', c1: '#71c3c6', c2: '#e4f4f4', w: 2.2, max: 1, desc: 'Head armour of refined iron. Every hit hurts 20% less.', slot: 'head', armor: 0.2 }),
+  refined_iron_chest: I({ name: 'Refined Iron Chest', vi: 'Giáp ngực sắt tinh luyện', cat: 'armor', icon: 'armor', c1: '#71c3c6', c2: '#e4f4f4', w: 6.5, max: 1, desc: 'Body armour of refined iron. Every hit hurts 36% less. The heaviest body armour you can craft: 6.5 kg.', slot: 'body', armor: 0.36 }),
   refined_iron_legs: I({ name: 'Refined Iron Legs', vi: 'Giáp chân sắt tinh luyện', cat: 'armor', icon: 'armor', c1: '#71c3c6', c2: '#b8d8d8', w: 4, max: 1, desc: 'Leg armour. -10% damage; a blow knocks you back and staggers you 45% less.', slot: 'legs', armor: 0.1, steady: 0.45 }),
   refined_iron_boots: I({ name: 'Refined Iron Boots', vi: 'Giày sắt tinh luyện', cat: 'armor', icon: 'armor', c1: '#71c3c6', c2: '#98b8b8', w: 2.4, max: 1, desc: 'Foot armour. -6% damage; fire, lava and pools underfoot hurt 50% less.', slot: 'feet', armor: 0.06, ground: 0.5 }),
   green_card: I({ name: 'Green Card', vi: 'Thẻ xanh lá', cat: 'misc', icon: 'card', c1: '#2a7a3a', c2: '#a0f0b0', w: 0.05, max: 5, desc: 'Access card with a fixed number of scans. One is kept in a card case at Kestrel; it opens the Academy records room on Veyra.' }),
@@ -180,11 +180,11 @@ export const ITEMS: Record<string, ItemDef> = {
   arrow: I({ name: 'Arrow', cat: 'res', icon: 'arrow', c1: '#8a5a32', c2: '#c0c0c8', w: 0.05, max: 60, desc: 'Ammunition for bows.' }),
   torch: I({ name: 'Torch', cat: 'tool', icon: 'torch', c1: '#7a5a32', c2: '#ffb040', w: 0.4, max: 10, desc: 'Light in the dark. Weak weapon; can ignite.', dmg: 6, reach: 18, arc: 1.2, swing: 320, dur: 120, light: 72 }),
   // armor
-  leather_armor: I({ name: 'Leather Jerkin', cat: 'armor', icon: 'armor', c1: '#6a4226', c2: '#a8764a', w: 2, max: 1, desc: '-20% damage.', slot: 'body', armor: 0.2, cold: 4 }),
+  leather_armor: I({ name: 'Leather Jerkin', cat: 'armor', icon: 'armor', c1: '#6a4226', c2: '#a8764a', w: 2, max: 1, desc: 'Body armour of cured hide. Every hit hurts 20% less, and it keeps out some of the cold.', slot: 'body', armor: 0.2, cold: 4 }),
   chitin_armor: I({ name: 'Chitin Plate', cat: 'armor', icon: 'armor', c1: '#3a2a2a', c2: '#c0503a', w: 3, max: 1, desc: '-35% damage. Resists heat.', slot: 'body', armor: 0.35 }),
   fur_cloak: I({ name: 'Fur Cloak', cat: 'armor', icon: 'cloak', c1: '#8e95a0', c2: '#e1e6ee', w: 1.2, max: 1, desc: 'Keeps the cold out.', slot: 'back', cold: 18 }),
   gas_mask: I({ name: 'Filter Mask', cat: 'armor', icon: 'mask', c1: '#4a5a4a', c2: '#a0b0a0', w: 0.8, max: 1, desc: 'Blocks most radiation and toxic gas.', slot: 'head', mask: true }),
-  scrap_helm: I({ name: 'Scrap Helm', cat: 'armor', icon: 'helm', c1: '#6f7378', c2: '#c0a07a', w: 1, max: 1, desc: '-10% damage.', slot: 'head', armor: 0.1 }),
+  scrap_helm: I({ name: 'Scrap Helm', cat: 'armor', icon: 'helm', c1: '#6f7378', c2: '#c0a07a', w: 1, max: 1, desc: 'Head armour beaten out of scrap. Every hit hurts 10% less.', slot: 'head', armor: 0.1 }),
   // cores (charged; usable immediately without recipe — LOCKED_CANON)
   core_fire: I({ name: 'Ember Core', cat: 'core', icon: 'core', c1: '#c0381e', c2: '#ffd070', w: 0.3, max: 1, desc: 'Hurls a fireball that ignites trees and grass. Charge spent on release.', core: 'fire', charge: 3 }),
   core_earth: I({ name: 'Quake Core', cat: 'core', icon: 'core', c1: '#7a5a32', c2: '#e0c080', w: 0.3, max: 1, desc: 'Raises a spike line that shatters rocks into yield.', core: 'earth', charge: 3 }),
@@ -192,10 +192,10 @@ export const ITEMS: Record<string, ItemDef> = {
   core_frost: I({ name: 'Rime Core', cat: 'core', icon: 'core', c1: '#2a8ab0', c2: '#e0ffff', w: 0.3, max: 1, desc: 'Frost nova; freezes shallow water into walkable ice for a while.', core: 'frost', charge: 3 }),
   // knowledge
   blueprint: I({ name: 'Blueprint', cat: 'bp', icon: 'scroll', c1: '#3a5a8a', c2: '#e0e8f0', w: 0.05, max: 1, desc: 'Use to learn the recipe it describes. Consumed once.' }),
-  wolf_fang: I({ name: 'Wolf Fang (specimen)', cat: 'res', icon: 'fang', c1: '#d0c8b0', c2: '#fff', w: 0.1, max: 10, desc: 'Study at a research table.', specimen: 'fur_cloak' }),
-  crawler_optic: I({ name: 'Crawler Optic (specimen)', cat: 'res', icon: 'gem', c1: '#a01e1e', c2: '#ff8a6a', w: 0.1, max: 10, desc: 'Study at a research table.', specimen: 'gas_mask' }),
-  boar_tusk: I({ name: 'Boar Tusk (specimen)', cat: 'res', icon: 'fang', c1: '#c0a070', c2: '#fff0d0', w: 0.1, max: 10, desc: 'Study at a research table.', specimen: 'machete' }),
-  beetle_horn: I({ name: 'Beetle Horn (specimen)', cat: 'res', icon: 'fang', c1: '#5a2a1e', c2: '#e06a3a', w: 0.1, max: 10, desc: 'Study at a research table.', specimen: 'chitin_armor' }),
+  wolf_fang: I({ name: 'Wolf Fang (specimen)', cat: 'res', icon: 'fang', c1: '#d0c8b0', c2: '#fff', w: 0.1, max: 10, desc: 'Dropped now and then by a Greyfang Wolf. Study one at a Research Table to learn the Fur Cloak recipe; the specimen is used up.', specimen: 'fur_cloak' }),
+  crawler_optic: I({ name: 'Crawler Optic (specimen)', cat: 'res', icon: 'gem', c1: '#a01e1e', c2: '#ff8a6a', w: 0.1, max: 10, desc: 'Dropped now and then by a Scrap Crawler. Study one at a Research Table to learn the Filter Mask recipe; the specimen is used up. Also an ingredient of Spirit Essence.', specimen: 'gas_mask' }),
+  boar_tusk: I({ name: 'Boar Tusk (specimen)', cat: 'res', icon: 'fang', c1: '#c0a070', c2: '#fff0d0', w: 0.1, max: 10, desc: 'Dropped now and then by a Bristleback Boar. Study one at a Research Table to learn the Machete recipe; the specimen is used up.', specimen: 'machete' }),
+  beetle_horn: I({ name: 'Beetle Horn (specimen)', cat: 'res', icon: 'fang', c1: '#5a2a1e', c2: '#e06a3a', w: 0.1, max: 10, desc: 'Dropped now and then by a Cinder Beetle. Study one at a Research Table to learn the Chitin Plate recipe; the specimen is used up.', specimen: 'chitin_armor' }),
   keycard: I({ name: 'Vault Keycard', cat: 'misc', icon: 'card', c1: '#2a6a5a', c2: '#a0f0d0', w: 0.05, max: 5, desc:'Retired with the final item set (round 2). Row kept only so old saves and frozen recipes still parse; nothing issues or consumes it.' }),
   // PA1 R1: only the RECIPE is retired. The item keeps `fuel: 60` — a canister is still what a
   // furnace, generator and motorbike burn, and `stationBurnable` / `isStationFuel` read this field.
@@ -406,15 +406,25 @@ export const DEPLOYABLE_TYPES = [
  * Those require a separate occupancy/multistorey engine contract.
  */
 export const PA1_BUILD_PAGES = {
-  Foundation:['floor_wood','floor_triangle_wood','ceiling_wood','ceiling_triangle_wood'],
-  Wall:['wall_wood','wall_window_wood','wall_doorframe_wood','door_wood','wall_half_wood','wall_pillar_wood','wall_triangle_wood','fence_wood'],
-  Roof:['roof_thatch','roof_slope_thatch','roof_corner_thatch'],
+  Foundation:['floor_wood'],
+  Wall:['wall_edge_wood','window_edge_wood','door_edge_wood','fence_edge_wood','door_fence_wood'],
+  Roof:['roof_thatch'],
 } as const;
 export const PA1_BASE_GEOMETRY = [
   ...PA1_BUILD_PAGES.Foundation,...PA1_BUILD_PAGES.Wall,...PA1_BUILD_PAGES.Roof
 ] as const;
 export const PA1_UPGRADE_ONLY_GEOMETRY = [
-  'floor_stone','wall_stone','door_iron','roof_tile'
+  'floor_stone','floor_iron','wall_edge_stone','wall_edge_iron','window_edge_stone','window_edge_iron',
+  'door_edge_stone','door_edge_iron','roof_tile','roof_iron',
+  // block pieces of the old kit: reached only by upgrading an old block piece that has not been converted
+  'wall_stone','door_iron',
+] as const;
+/** Block pieces of the kit before 29/11/2026: one whole tile each. The player can no longer place them: the build bar
+ *  offers the edge kit only, and a save made with them is converted when it loads (legacy-walls.ts). The engine still
+ *  knows them, because survivor camps are raised with them and a converted save must load. */
+export const LEGACY_BLOCK_GEOMETRY = [
+  'floor_triangle_wood','ceiling_wood','ceiling_triangle_wood','wall_wood','wall_window_wood','wall_doorframe_wood',
+  'door_wood','wall_half_wood','wall_pillar_wood','wall_triangle_wood','fence_wood','roof_slope_thatch','roof_corner_thatch',
 ] as const;
 /** Structures taken out of the game, and the live structure a saved one becomes on load.
  *  Creator ruling 2026-11-23: no Plank Wall or Iron-braced (brick) Wall. As in Last Island a base is built in wood
@@ -597,11 +607,16 @@ export const WORKBENCH_UPGRADE_III: { toLevel: 3; cost: [string, number][] } = {
 export const CORE_STUDY: Record<string, string> = { core_fire: 'core_fire', core_earth: 'core_earth', core_storm: 'core_storm', core_frost: 'core_frost', core_meteor: 'core_meteor', core_dragon: 'core_dragon', core_elsa: 'core_elsa', core_mjolnir: 'core_mjolnir', core_demon: 'core_demon' };
 
 // ---------- Structures (K6) ----------
-export interface StructDef { name: string; cost: [string, number][]; hp: number; need: 'claim' | 'any' | 'free'; block: boolean; layer: 'floor' | 'wall' | 'obj' | 'roof'; slots?: number; station?: 'campfire' | 'furnace' | 'workbench' | 'research' | 'refinery' | 'oil_pump'; light?: number; desc: string; item?: string; shelter?: boolean; warmth?: number;
+export interface StructDef { name: string; cost: [string, number][]; hp: number; need: 'claim' | 'any' | 'free'; block: boolean; layer: 'floor' | 'wall' | 'obj' | 'roof' | 'edge'; slots?: number; station?: 'campfire' | 'furnace' | 'workbench' | 'research' | 'refinery' | 'oil_pump'; light?: number; desc: string; item?: string; shelter?: boolean; warmth?: number;
   /** false for fences, half-walls and pillars: physical barriers, NOT sealed rooms. */
   sealsRoom?: boolean;
   /** Can see through this wall, but physical collision still blocks passage. */
   visionTransparent?: boolean;
+  /** Edge piece: stands on the border between two tiles (edges.ts). `layer` is then 'edge' and `block` is false:
+   *  the piece stops a body at the border, not on a tile. */
+  edge?: 'wall' | 'window' | 'door' | 'fence' | 'gate';
+  /** Material tier of a building piece: 1 wood, 2 stone, 3 iron. */
+  tier?: 1 | 2 | 3;
 }
 export const STRUCTS: Record<string, StructDef> = {
   claim: { name: 'Territory Cabinet', cost: [['wood', 10], ['stone', 5]], hp: 200, need: 'free', block: true, layer: 'obj', slots: 24, desc: 'Place on your foundation. 24 physical slots fund upkeep within 25 SOH tiles.' },
@@ -624,6 +639,22 @@ export const STRUCTS: Record<string, StructDef> = {
   roof_slope_thatch: { name:'Thatch Slope Roof', cost:[['wood',2],['fiber',5]], hp:80, need:'any', block:false, layer:'roof', shelter:true, desc:'Sloping roof silhouette. Does not provide a climbable ramp.' },
   roof_corner_thatch: { name:'Thatch Corner Roof', cost:[['wood',2],['fiber',5]], hp:80, need:'any', block:false, layer:'roof', shelter:true, desc:'Corner roof silhouette with cover, not independent roof physics.' },
   roof_tile: { name: 'Stone Tile Roof', cost: [['stone', 5]], hp: 200, need: 'any', block: false, layer: 'roof', desc: 'Durable roof.', shelter: true },
+  // ---- Building kit of 29/11/2026: floors by tile, everything upright on the BORDER of a floor tile, three tiers. ----
+  // SOH_PROVISIONAL numbers: the iron tier and the thin pieces have no owner-set cost; wood and stone keep the cost and
+  // health of the block pieces they replace.
+  floor_iron: { name: 'Iron Floor', cost: [['iron_ingot', 2], ['stone', 2]], hp: 520, need: 'any', block: false, layer: 'floor', tier: 3, desc: 'Iron-plated foundation. The last step of a floor: wood, then stone, then iron.' },
+  wall_edge_wood: { name: 'Wood Wall', cost: [['wood', 5]], hp: 160, need: 'any', block: false, layer: 'edge', edge: 'wall', tier: 1, desc: 'Thin wall on the edge of a floor tile. Stops walkers and sight, and closes a room. The floor beside it stays free.' },
+  wall_edge_stone: { name: 'Stone Wall', cost: [['stone', 8], ['wood', 1]], hp: 380, need: 'any', block: false, layer: 'edge', edge: 'wall', tier: 2, desc: 'Thin stone wall on the edge of a floor tile. More than twice as tough as wood.' },
+  wall_edge_iron: { name: 'Iron Wall', cost: [['iron_ingot', 3], ['stone', 2]], hp: 700, need: 'any', block: false, layer: 'edge', edge: 'wall', tier: 3, desc: 'Thin iron-plated wall on the edge of a floor tile. The toughest wall you can raise.' },
+  window_edge_wood: { name: 'Wood Window', cost: [['wood', 5]], hp: 160, need: 'any', block: false, layer: 'edge', edge: 'window', tier: 1, visionTransparent: true, desc: 'Wall with an opening: closes the room and stops walkers, but you see through it.' },
+  window_edge_stone: { name: 'Stone Window', cost: [['stone', 8], ['wood', 1]], hp: 380, need: 'any', block: false, layer: 'edge', edge: 'window', tier: 2, visionTransparent: true, desc: 'Stone wall with an opening: closes the room and stops walkers, but you see through it.' },
+  window_edge_iron: { name: 'Iron Window', cost: [['iron_ingot', 3], ['stone', 2]], hp: 700, need: 'any', block: false, layer: 'edge', edge: 'window', tier: 3, visionTransparent: true, desc: 'Iron wall with a barred opening: closes the room and stops walkers, but you see through it.' },
+  door_edge_wood: { name: 'Wood Door', cost: [['wood', 6], ['rope', 1]], hp: 140, need: 'any', block: false, layer: 'edge', edge: 'door', tier: 1, desc: 'Door and frame in one piece, on the edge of a floor tile. E opens and closes it. Creatures cannot open doors.' },
+  door_edge_stone: { name: 'Stone-framed Door', cost: [['wood', 4], ['stone', 6], ['rope', 1]], hp: 300, need: 'any', block: false, layer: 'edge', edge: 'door', tier: 2, desc: 'Heavy plank door in a stone frame. E opens and closes it.' },
+  door_edge_iron: { name: 'Iron Door', cost: [['iron_ingot', 4]], hp: 420, need: 'any', block: false, layer: 'edge', edge: 'door', tier: 3, desc: 'Iron door in an iron frame. E opens and closes it.' },
+  fence_edge_wood: { name: 'Wood Fence', cost: [['wood', 2]], hp: 100, need: 'any', block: false, layer: 'edge', edge: 'fence', tier: 1, sealsRoom: false, visionTransparent: true, desc: 'Fence on the edge of a tile. Needs no floor: use it to pen animals. Stops walkers, not sight, and never closes a room.' },
+  door_fence_wood: { name: 'Fence Gate', cost: [['wood', 3], ['rope', 1]], hp: 100, need: 'any', block: false, layer: 'edge', edge: 'gate', tier: 1, sealsRoom: false, visionTransparent: true, desc: 'Gate for a fence. E opens and closes it. An open gate lets penned animals out.' },
+  roof_iron: { name: 'Iron Sheet Roof', cost: [['iron_ingot', 2]], hp: 420, need: 'any', block: false, layer: 'roof', tier: 3, shelter: true, desc: 'Riveted iron roof. The last step of a roof: thatch, then stone tile, then iron.' },
   bed_straw: { name: 'Straw Bed', cost: [['fiber', 10], ['wood', 2]], hp: 60, need: 'any', block: false, layer: 'obj', desc: 'Respawn point within this run.' },
   chest_small: { name: 'Wood Chest', cost: [['wood', 8]], hp: 100, need: 'any', block: true, layer: 'obj', slots: 12, desc: '12-slot storage.' },
   chest_large: { name: 'Iron-bound Chest', cost: [['wood', 12], ['iron_ingot', 2]], hp: 220, need: 'any', block: true, layer: 'obj', slots: 24, desc: '24-slot storage.' },
@@ -700,8 +731,12 @@ for (const type of DEPLOYABLE_TYPES) {
 // Steel and iron wall-tier material costs are NOT specified by the owner. The
 // stone→brick historical path is frozen; do not pretend that brick is steel.
 export const STRUCTURE_UPGRADES: Record<string, string> = {
-  floor_wood:'floor_stone',wall_wood:'wall_stone',door_wood:'door_iron',
-  roof_thatch:'roof_tile',chest_small:'chest_large'
+  floor_wood:'floor_stone',floor_stone:'floor_iron',
+  wall_edge_wood:'wall_edge_stone',wall_edge_stone:'wall_edge_iron',
+  window_edge_wood:'window_edge_stone',window_edge_stone:'window_edge_iron',
+  door_edge_wood:'door_edge_stone',door_edge_stone:'door_edge_iron',
+  roof_thatch:'roof_tile',roof_tile:'roof_iron',
+  wall_wood:'wall_stone',door_wood:'door_iron',chest_small:'chest_large'
 };
 export const BUILD_ORDER = [...PA1_BASE_GEOMETRY, 'claim','bed_straw','chest_small','chest_large','campfire','furnace','refinery','oil_pump','workbench','research','garden','barrel','feed_trough','farm_controller','base_generator','power_cable','power_switch','pressure_switch','ir_sensor','bear_trap','arrow_turret','spikes','barricade','torch_post','escrow','large_furnace','ladder_wood','ladder_steel','door_powered'];
 
@@ -725,7 +760,7 @@ export const LADDER_CLIMB_SPEED = 0.45;
 /** Large Furnace: job progress per second of fire, and output stacks. SOH_PROVISIONAL (no LI numbers in the source set). */
 export const LARGE_FURNACE = { speed: 2, outSlots: 12 } as const;
 /** A Powered Door is installed into an owned door of one of these types; it is never a free-standing wall. */
-export const POWERED_DOOR_HOSTS: readonly string[] = ['door_wood', 'door_iron'];
+export const POWERED_DOOR_HOSTS: readonly string[] = ['door_wood', 'door_iron', 'door_edge_wood', 'door_edge_stone', 'door_edge_iron'];
 export const modulePending = (type: string) => MODULE_PENDING_STRUCTURES.includes(type);
 
 /** Item set v2 r2: retired with Salvaged Oil. Kept at 0 so historical audit modules still compile. */

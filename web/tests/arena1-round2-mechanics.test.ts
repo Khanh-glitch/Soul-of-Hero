@@ -187,15 +187,16 @@ describe('Powered Door: a lock module fitted into a door you own', () => {
     const gs = veyraRun(); const r = gs.run!; const [tx, ty] = openRow(gs, 5); put(gs, tx + 1, ty);
     for (const [k, q] of STRUCTS.door_powered.cost) give(gs, k, q);
     expect(STRUCTS.door_powered.cost.some(([k]) => k === 'electric_resistor')).toBe(true);
-    expect(buildReason(gs, 'door_powered', tx + 3, ty)).toMatch(/Wooden or Iron Door/);
-    for (const [k, q] of STRUCTS.door_wood.cost) give(gs, k, q);
-    for (const [k, q] of STRUCTS.wall_doorframe_wood.cost) give(gs, k, q);
-    const dw = act(gs, 'build', { struct: 'door_wood', tx: tx + 3, ty }); expect(dw.ok, JSON.stringify(dw)).toBe(true);
-    const door = Object.values(r.entities).find(x => x.type === 'door_wood')!; door.hp = Math.floor(door.maxHp! / 2);
+    expect(buildReason(gs, 'door_powered', tx + 3, ty)).toMatch(/into a door you own/);
+    // the door of the edge kit: a thin door on the west border of a floor tile
+    for (const k of ['floor_wood', 'door_edge_wood']) for (const [item, q] of STRUCTS[k].cost) give(gs, item, q);
+    expect(act(gs, 'build', { struct: 'floor_wood', tx: tx + 3, ty }).ok).toBe(true);
+    const dw = act(gs, 'build', { struct: 'door_edge_wood', tx: tx + 3, ty, side: 'w' }); expect(dw.ok, JSON.stringify(dw)).toBe(true);
+    const door = Object.values(r.entities).find(x => x.type === 'door_edge_wood')!; door.hp = Math.floor(door.maxHp! / 2);
     const n0 = Object.keys(r.entities).length;
-    const rc = act(gs, 'build', { struct: 'door_powered', tx: tx + 3, ty }); expect(rc.ok, JSON.stringify(rc)).toBe(true);
+    const rc = act(gs, 'build', { struct: 'door_powered', tx: tx + 3, ty, side: 'w' }); expect(rc.ok, JSON.stringify(rc)).toBe(true);
     expect(Object.keys(r.entities).length).toBe(n0);                                  // same entity, no second wall
-    expect(door.type).toBe('door_powered'); expect(door.poweredHost).toBe('door_wood');
+    expect(door.type).toBe('door_powered'); expect(door.poweredHost).toBe('door_edge_wood'); expect(door.edge).toBe('w');
     expect(door.electricDoor!.interior).toEqual([1, 0]);                              // fitted from the west: the east side is inside
     expect(door.hp! / door.maxHp!).toBeCloseTo(0.5, 1);
     expect(inv(gs, 'electric_resistor')).toBe(0);
@@ -203,7 +204,7 @@ describe('Powered Door: a lock module fitted into a door you own', () => {
     // outside, with no generator: refused. This is the mechanic the item exists for.
     const open = act(gs, 'door', { eid: door.id }); expect(open.ok).toBe(false); expect(open.ok ? open.msg : open.reason).toMatch(/power/i);
     const out = act(gs, 'reclaim', { eid: door.id }); expect(out.ok, JSON.stringify(out)).toBe(true);
-    expect(door.type).toBe('door_wood'); expect(door.electricDoor).toBeUndefined(); expect(r.entities[door.id]).toBe(door);
+    expect(door.type).toBe('door_edge_wood'); expect(door.edge).toBe('w'); expect(door.electricDoor).toBeUndefined(); expect(r.entities[door.id]).toBe(door);
     expect(inv(gs, 'electric_resistor')).toBe(Math.floor(2 * BAL.economy.reclaimRefund));
   });
 });

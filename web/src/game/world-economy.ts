@@ -106,7 +106,10 @@ function placementRates(biome:Biome,cold:boolean,warm:boolean,moist:number,nearR
     if(industrial){rates.scrap=(rates.scrap||0)+.035;rates.wreck=(rates.wreck||0)+.012;}
  const out=Object.entries(rates).map(([key,p])=>[key,p,stableHash(key)] as const);rateTables.set(signature,out);return out;
 }
-export function compileEconomy(m: EconomyMap, rules: 3 | 4 = 3): EconomyPlacement {
+/** Rules 5: the share of free roadside tiles that get an extra salvage pile. Tuned on the start region to about one pile
+ *  for every 12 road tiles after the contest and the access check (see tests/roadside-salvage.test.ts). */
+const ROADSIDE_EXTRA_RATE=.42;
+export function compileEconomy(m: EconomyMap, rules: 3 | 4 | 5 = 3): EconomyPlacement {
   const errors=validateEconomyMap(m); const n=m.width*m.height; if(errors.length) return {sources:[],errors};
   for(const s of m.starts)if(!m.walkable[s.y*m.width+s.x])errors.push(`start ${s.id} is not walkable`);
   const reached=reachableUnion(m);
@@ -122,8 +125,8 @@ export function compileEconomy(m: EconomyMap, rules: 3 | 4 = 3): EconomyPlacemen
     const gx=x+(m.origin?.x??0),gy=y+(m.origin?.y??0);
     for(const [key,p,keyHash] of rates){ const u=Math.max(hash2(gx,gy,salt ^ keyHash),1e-9);const score=-Math.log(u)/p;if(score<best){best=score;choice=key;} }
     if(best<1) out[i]=choice;
-    if(rules===4 && out[i]==='wreck') fromWreck[i]=1;
-    if(rules===4 && (out[i]==='scrap'||out[i]==='wreck')){
+    if(rules>=4 && out[i]==='wreck') fromWreck[i]=1;
+    if(rules>=4 && (out[i]==='scrap'||out[i]==='wreck')){
       // The new archetypes are solid: only stand them where all eight neighbours are open ground, so one can never plug a one-tile gap.
       let open=true; for(let dy=-1;dy<=1&&open;dy++)for(let dx=-1;dx<=1;dx++){ if(!m.walkable[(y+dy)*m.width+x+dx]||m.road[(y+dy)*m.width+x+dx]&&false){open=false;break;} }
       out[i]=open?pickWeighted(G1A_ROADSIDE_WEIGHTS,hash2(gx,gy,salt ^ 0x61a4)):null;
@@ -136,7 +139,23 @@ export function compileEconomy(m: EconomyMap, rules: 3 | 4 = 3): EconomyPlacemen
   //     draw the Wreck had, so the outcome for the mineral is what it was before G1A.
   // Only timber, the most abundant node by far, always yields to salvage.
   const contested=new Uint8Array(n);
-  if(rules===4){const mineral=(k:string|null|undefined)=>!!k&&!isIndustrialSalvage(k)&&!!SOURCES[k]?.block&&!G1A_YIELDING_TREES.has(k);
+  // Rules 5 (play test 29/11/2026: one salvage pile for about 38 road tiles read as an empty road). More salvage along
+  // the roads, added so that no mineral, plant or other node of rules 4 is lost: only on a free tile one to three tiles
+  // from a road, only where all eight neighbours are open ground, never beside a solid node other than a tree, and
+  // never beside another new pile. Like the salvage of rules 4 it keeps its tile against a tree beside it (timber is
+  // the most abundant node; about one tree in a hundred gives way).
+  if(rules===5){const add:number[]=[];
+    for(let y=1;y<m.height-1;y++)for(let x=1;x<m.width-1;x++){
+      const i=y*m.width+x,biome=m.biome[i];if(out[i]||!m.walkable[i]||!reached[i]||m.protected[i]||m.road[i]||['water','road','floor','wall','lava'].includes(biome)||m.slope[i]>.6)continue;
+      const roadDist=roadDistances[i];if(!(roadDist>=1&&roadDist<=3))continue;
+      const gx=x+(m.origin?.x??0),gy=y+(m.origin?.y??0);if(hash2(gx,gy,salt ^ 0x5c2a)>=ROADSIDE_EXTRA_RATE)continue;
+      let open=true;for(let dy=-1;dy<=1&&open;dy++)for(let dx=-1;dx<=1;dx++){const j=(y+dy)*m.width+x+dx,k=out[j];if(!m.walkable[j]||(k&&SOURCES[k]?.block&&!G1A_YIELDING_TREES.has(k))){open=false;break;}}
+      if(open)add.push(i);}
+    // Two candidates that touch, corners included: the one with the lower draw stays. Which one is read first never matters.
+    const draw=(i:number)=>hash2((i%m.width)+(m.origin?.x??0),Math.floor(i/m.width)+(m.origin?.y??0),salt ^ 0x5c2a),cand=new Uint8Array(n);for(const i of add)cand[i]=1;
+    const keep=add.filter(i=>{for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const j=i+dy*m.width+dx;if(j!==i&&cand[j]&&(draw(j)<draw(i)||(draw(j)===draw(i)&&j<i)))return false;}return true;});
+    for(const i of keep){out[i]=pickWeighted(G1A_ROADSIDE_WEIGHTS,hash2((i%m.width)+(m.origin?.x??0),Math.floor(i/m.width)+(m.origin?.y??0),salt ^ 0x61a4));}}
+  if(rules>=4){const mineral=(k:string|null|undefined)=>!!k&&!isIndustrialSalvage(k)&&!!SOURCES[k]?.block&&!G1A_YIELDING_TREES.has(k);
     const drop:number[]=[];for(let i=0;i<n;i++){if(!isIndustrialSalvage(out[i]))continue;const x=i%m.width,y=Math.floor(i/m.width);
       if(!OFFSETS.some(([dx,dy])=>{const nx=x+dx,ny=y+dy;return nx>=0&&ny>=0&&nx<m.width&&ny<m.height&&mineral(out[ny*m.width+nx]);}))continue;
       if(fromWreck[i])contested[i]=1;else drop.push(i);}
@@ -145,7 +164,7 @@ export function compileEconomy(m: EconomyMap, rules: 3 | 4 = 3): EconomyPlacemen
   // prevents touching solid nodes from forming artificial one-tile walls.
   const blockers:number[]=[];for(let i=0;i<n;i++)if(out[i]&&SOURCES[out[i]!]?.block)blockers.push(i);
   const ox=m.origin?.x??0,oy=m.origin?.y??0;
-  const priorities=new Float64Array(n);for(const a of blockers)priorities[a]=hash2(ox+(a%m.width),oy+Math.floor(a/m.width),salt ^ 0x275e)-(rules===4&&isIndustrialSalvage(out[a])&&!contested[a]?1:0); // G1A: salvage keeps its cell, so the Parts share is not thinned away by neighbouring trees
+  const priorities=new Float64Array(n);for(const a of blockers)priorities[a]=hash2(ox+(a%m.width),oy+Math.floor(a/m.width),salt ^ 0x275e)-(rules>=4&&isIndustrialSalvage(out[a])&&!contested[a]?1:0); // G1A: salvage keeps its cell, so the Parts share is not thinned away by neighbouring trees
   blockers.sort((a,b)=>priorities[a]-priorities[b]||a-b);
   const accepted=new Uint8Array(n);for(const i of blockers){const x=i%m.width,y=Math.floor(i/m.width);if(OFFSETS.some(([dx,dy])=>accepted[(y+dy)*m.width+x+dx]))out[i]=null;else accepted[i]=1;}
   // Remove candidates which became physically isolated by the combined source

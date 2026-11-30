@@ -4,6 +4,7 @@ import {DEPLOYABLE_TYPES,PA1_BASE_GEOMETRY,PA1_BUILD_PAGES,PA1_UPGRADE_ONLY_GEOM
   ITEMS,RECIPES,STRUCTS,BUILD_ORDER,STRUCTURE_UPGRADES} from '../src/game/catalog';
 import {newGame,dispatch,addItem,countItem,C,buildReason,markDirty,blockedAt,clearWallLine,roofAt} from '../src/game/engine';
 import {getWorld,getActiveLayout,setActiveLayout} from '../src/game/world';
+import {edgeAt,edgeBlocksStep} from '../src/game/edges';
 import {structurePreparation} from '../src/game/action-readiness';
 import {serializeSnapshot,selectSnapshots,validate} from '../src/game/persist';
 
@@ -46,11 +47,13 @@ describe('PA1 building geometry vs physical device custody',()=>{
       expect(RECIPES[id].ins).toEqual(d.cost);
       expect(RECIPES[id].base).toBe(true);
     }
-    expect(PA1_BASE_GEOMETRY).toHaveLength(15);
-    expect(PA1_BUILD_PAGES.Foundation).toHaveLength(4);
-    expect(PA1_BUILD_PAGES.Wall).toHaveLength(8);
-    expect(PA1_BUILD_PAGES.Roof).toHaveLength(3);
-    expect(new Set(PA1_BASE_GEOMETRY).size).toBe(15);
+    // Edge kit (Creator ruling 29/11/2026): wood only on the bar; stone and iron are reached by upgrading in place.
+    expect(PA1_BASE_GEOMETRY).toHaveLength(7);
+    expect(PA1_BUILD_PAGES.Foundation).toEqual(['floor_wood']);
+    expect(PA1_BUILD_PAGES.Wall).toEqual(['wall_edge_wood','window_edge_wood','door_edge_wood','fence_edge_wood','door_fence_wood']);
+    expect(PA1_BUILD_PAGES.Roof).toEqual(['roof_thatch']);
+    for(const key of PA1_BASE_GEOMETRY)expect(STRUCTS[key].cost.every(([item])=>['wood','fiber','rope'].includes(item)),key).toBe(true);
+    expect(new Set(PA1_BASE_GEOMETRY).size).toBe(7);
     for(const key of PA1_BASE_GEOMETRY){
       expect(STRUCTS[key]).toBeDefined();
       expect(STRUCTS[key].item).toBeUndefined();
@@ -63,42 +66,42 @@ describe('PA1 building geometry vs physical device custody',()=>{
     expect(STRUCTURE_UPGRADES.wall_stone).toBeUndefined(); // brick must never impersonate steel
   });
 
-  it('builds and removes every wooden shape through real intents, with physical collisions, sight and roof cover',()=>{
+  it('builds and removes every piece of the bar through real intents, with border collisions, sight and roof cover',()=>{
     const o=setup();
     expect(addItem(o.r,'inv','wood',240)).toBe(0);
     expect(addItem(o.r,'inv','fiber',120)).toBe(0);
     expect(addItem(o.r,'inv','rope',8)).toBe(0);
     const px=o.r.player.x,py=o.r.player.y;
+    // Thin pieces stand on a border. Walls, windows and doors need the floor; fences and gates do not.
+    expect(buildReason(o.g,'wall_edge_wood',o.x,o.y,'w')).toMatch(/Lay a floor first/);
+    expect(o.build('floor_wood').ok).toBe(true);
+    const fl=Object.values(o.r.entities).find(v=>v.type==='floor_wood'&&v.tx===o.x&&v.ty===o.y)!;
     for(const key of PA1_BUILD_PAGES.Wall){
-      expect(buildReason(o.g,key,o.x,o.y),key).toBeNull();
-      const result=o.build(key);
+      expect(buildReason(o.g,key,o.x,o.y),key).toMatch(/edge of a tile/);           // a thin piece needs a side
+      expect(buildReason(o.g,key,o.x,o.y,'e'),key).toBeNull();
+      const result=act(o.g,'build',{struct:key,tx:o.x,ty:o.y,side:'e'});
       expect(result.ok,key+':'+JSON.stringify(result)).toBe(true);
-      const e=Object.values(o.r.entities).find(v=>v.kind==='struct'&&v.type===key&&v.tx===o.x&&v.ty===o.y);
-      expect(e,key+' entity').toBeTruthy();
-      expect(blockedAt(o.r,o.x,o.y),key+' collision').toBe(STRUCTS[key].block);
+      const e=edgeAt(o.r,o.x,o.y,'e');
+      expect(e?.type,key+' entity').toBe(key);
+      expect(blockedAt(o.r,o.x,o.y),key+' leaves its tile free').toBe(false);
+      expect(blockedAt(o.r,o.x+1,o.y),key+' leaves the next tile free').toBe(false);
+      expect(edgeBlocksStep(o.r,o.x,o.y,1,0),key+' stops a walker at the border').toBe(true);
       o.r.player.x=(o.x-2)*TILE+8;o.r.player.y=o.y*TILE+8;markDirty();
       const visible=clearWallLine(o.r,o.r.player,{x:(o.x+2)*TILE+8,y:o.y*TILE+8});
-      const expectedTransparent=STRUCTS[key].visionTransparent===true||STRUCTS[key].sealsRoom===false;
-      expect(visible,key+' LOS').toBe(expectedTransparent);
+      expect(visible,key+' LOS').toBe(STRUCTS[key].visionTransparent===true);
       o.r.player.x=px;o.r.player.y=py;markDirty();
       expect(act(o.g,'reclaim',{eid:e!.id}).ok,key+' reclaim').toBe(true);
       expect(o.r.entities[e!.id]).toBeUndefined();
+      expect(edgeBlocksStep(o.r,o.x,o.y,1,0)).toBe(false);
     }
-    expect(o.build('floor_wood').ok).toBe(true);
-    const fl=Object.values(o.r.entities).find(v=>v.type==='floor_wood'&&v.tx===o.x&&v.ty===o.y)!;
-    for(const roof of [...PA1_BUILD_PAGES.Roof,'ceiling_wood','ceiling_triangle_wood']){
+    for(const roof of PA1_BUILD_PAGES.Roof){
       expect(o.build(roof).ok,roof+' place').toBe(true);
       expect(roofAt(o.r,o.x,o.y)).toBe(true);
       const e=Object.values(o.r.entities).find(v=>v.type===roof&&v.tx===o.x&&v.ty===o.y)!;
       expect(act(o.g,'reclaim',{eid:e.id}).ok,roof+' reclaim').toBe(true);
     }
+    expect(blockedAt(o.r,o.x,o.y)).toBe(false);
     expect(act(o.g,'reclaim',{eid:fl.id}).ok).toBe(true);
-    for(const floor of ['floor_wood','floor_triangle_wood']){
-      expect(o.build(floor).ok,floor).toBe(true);
-      const e=Object.values(o.r.entities).find(v=>v.type===floor&&v.tx===o.x&&v.ty===o.y)!;
-      expect(blockedAt(o.r,o.x,o.y)).toBe(false);
-      expect(act(o.g,'reclaim',{eid:e.id}).ok).toBe(true);
-    }
     expect(validate(selectSnapshots([serializeSnapshot(o.g),null]).gs!)).not.toBeNull();
   },120000);
 

@@ -43,8 +43,8 @@
    "industrial_pick",
    "industrial_pick_geared"
   ],
-  "graph_nodes": 696,
-  "graph_edges": 2410,
+  "graph_nodes": 709,
+  "graph_edges": 2530,
   "by_reachability": {
    "SHIPPING_AND_VEYRA": 133,
    "SHIPPING_ONLY": 13,
@@ -769,7 +769,7 @@
    "level": "L0",
    "domain": "BUILDING",
    "source": "CORE_CAST_OUTPUT; HARVEST_YIELD; LOOT_STATIC_FIXED(shipping only)",
-   "consumer": "46 target(s): make:arrow make:bow make:cart_kit make:charcoal make:iron_axe make:plank …; 23 upkeep use(s)",
+   "consumer": "54 target(s): make:arrow make:bow make:cart_kit make:charcoal make:iron_axe make:plank …; 23 upkeep use(s)",
    "action": "fuel",
    "role": "NATURAL",
    "LI_reference": "wood",
@@ -809,7 +809,7 @@
    "level": "L0",
    "domain": "BUILDING",
    "source": "CREATURE_DROP(veyra only); HARVEST_BONUS; HARVEST_YIELD",
-   "consumer": "14 target(s): make:arrow make:energy_basic make:glass make:large_furnace make:stone_axe station:furnace_lined …; 7 upkeep use(s)",
+   "consumer": "20 target(s): make:arrow make:energy_basic make:glass make:large_furnace make:stone_axe station:furnace_lined …; 7 upkeep use(s)",
    "action": "ingredient",
    "role": "NATURAL",
    "LI_reference": "none",
@@ -1089,7 +1089,7 @@
    "level": "L1",
    "domain": "INDUSTRY",
    "source": "craft[iron_ingot]; AIRDROP_DROP(shipping only); CREATURE_DROP(veyra only); DISMANTLE_SALVAGE; LOOT_STATIC_FIXED; RECYCLE_OUTPUT",
-   "consumer": "41 target(s): make:cart_kit make:cleaver make:core_blast make:core_demon make:core_dragon make:core_earth …; 17 upkeep use(s)",
+   "consumer": "46 target(s): make:cart_kit make:cleaver make:core_blast make:core_demon make:core_dragon make:core_earth …; 17 upkeep use(s)",
    "action": "ingredient",
    "role": "METAL",
    "LI_reference": "iron_ingot",
@@ -1109,7 +1109,7 @@
    "level": "L1",
    "domain": "BUILDING",
    "source": "craft[rope]; LOOT_STATIC_FIXED",
-   "consumer": "13 target(s): make:bow make:cart_kit make:fur_cloak make:lead_rope make:leather_armor make:trail_pack …; 3 upkeep use(s)",
+   "consumer": "16 target(s): make:bow make:cart_kit make:fur_cloak make:lead_rope make:leather_armor make:trail_pack …; 3 upkeep use(s)",
    "action": "ingredient",
    "role": "PROCESSED",
    "LI_reference": "rope",
@@ -4305,7 +4305,7 @@
    "name": "Fire Essence",
    "cat": "res",
    "item_class": "ENERGY",
-   "desc": "Fire Signature loading material.",
+   "desc": "Loads the Signature strike (E) of a Fire Core: one essence and one Refined Energy for each charge, up to 4.",
    "weight": 0.1,
    "stack_max": 30,
    "generated_deployable": false,
@@ -4404,7 +4404,7 @@
    "name": "Nature Essence",
    "cat": "res",
    "item_class": "ENERGY",
-   "desc": "Nature Signature loading material.",
+   "desc": "Loads the Signature strike (E) of a Nature Core: one essence and one Refined Energy for each charge, up to 4.",
    "weight": 0.1,
    "stack_max": 30,
    "generated_deployable": false,
@@ -4484,7 +4484,7 @@
    "name": "Water Essence",
    "cat": "res",
    "item_class": "ENERGY",
-   "desc": "Water Signature loading material.",
+   "desc": "Loads the Signature strike (E) of a Water Core: one essence and one Refined Energy for each charge, up to 4.",
    "weight": 0.1,
    "stack_max": 30,
    "generated_deployable": false,
@@ -4569,7 +4569,7 @@
    "name": "Spirit Essence",
    "cat": "res",
    "item_class": "ENERGY",
-   "desc": "Spirit Signature loading material.",
+   "desc": "Loads the Signature strike (E) of a Spirit Core: one essence and one Refined Energy for each charge, up to 4.",
    "weight": 0.1,
    "stack_max": 30,
    "generated_deployable": false,
@@ -6769,6 +6769,33 @@
     },
     {
      "kind": "RECLAIM_REFUND",
+     "from": "structure:door_edge_stone",
+     "layer": "BOTH",
+     "qty": 2,
+     "probability": null,
+     "gates": [],
+     "count": 1
+    },
+    {
+     "kind": "RECLAIM_REFUND",
+     "from": "structure:door_edge_wood",
+     "layer": "BOTH",
+     "qty": 3,
+     "probability": null,
+     "gates": [],
+     "count": 1
+    },
+    {
+     "kind": "RECLAIM_REFUND",
+     "from": "structure:door_fence_wood",
+     "layer": "BOTH",
+     "qty": 1,
+     "probability": null,
+     "gates": [],
+     "count": 1
+    },
+    {
+     "kind": "RECLAIM_REFUND",
      "from": "structure:door_wood",
      "layer": "BOTH",
      "qty": 3,
@@ -6790,6 +6817,15 @@
      "from": "structure:feed_trough",
      "layer": "BOTH",
      "qty": 3,
+     "probability": null,
+     "gates": [],
+     "count": 1
+    },
+    {
+     "kind": "RECLAIM_REFUND",
+     "from": "structure:fence_edge_wood",
+     "layer": "BOTH",
+     "qty": 1,
      "probability": null,
      "gates": [],
      "count": 1
@@ -6913,6 +6949,15 @@
     },
     {
      "kind": "RECLAIM_REFUND",
+     "from": "structure:wall_edge_wood",
+     "layer": "BOTH",
+     "qty": 2,
+     "probability": null,
+     "gates": [],
+     "count": 1
+    },
+    {
+     "kind": "RECLAIM_REFUND",
      "from": "structure:wall_half_wood",
      "layer": "BOTH",
      "qty": 2,
@@ -6950,6 +6995,15 @@
     {
      "kind": "RECLAIM_REFUND",
      "from": "structure:wall_wood",
+     "layer": "BOTH",
+     "qty": 2,
+     "probability": null,
+     "gates": [],
+     "count": 1
+    },
+    {
+     "kind": "RECLAIM_REFUND",
+     "from": "structure:window_edge_wood",
      "layer": "BOTH",
      "qty": 2,
      "probability": null,
@@ -7040,6 +7094,27 @@
     },
     {
      "kind": "BUILD_COST",
+     "to": "structure:door_edge_stone",
+     "layer": "BOTH",
+     "qty": 4,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
+     "to": "structure:door_edge_wood",
+     "layer": "BOTH",
+     "qty": 6,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
+     "to": "structure:door_fence_wood",
+     "layer": "BOTH",
+     "qty": 3,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
      "to": "structure:door_wood",
      "layer": "BOTH",
      "qty": 6,
@@ -7057,6 +7132,13 @@
      "to": "structure:feed_trough",
      "layer": "BOTH",
      "qty": 6,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
+     "to": "structure:fence_edge_wood",
+     "layer": "BOTH",
+     "qty": 2,
      "count": 1
     },
     {
@@ -7152,6 +7234,20 @@
     },
     {
      "kind": "BUILD_COST",
+     "to": "structure:wall_edge_stone",
+     "layer": "BOTH",
+     "qty": 1,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
+     "to": "structure:wall_edge_wood",
+     "layer": "BOTH",
+     "qty": 5,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
      "to": "structure:wall_half_wood",
      "layer": "BOTH",
      "qty": 5,
@@ -7188,6 +7284,20 @@
     {
      "kind": "BUILD_COST",
      "to": "structure:wall_wood",
+     "layer": "BOTH",
+     "qty": 5,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
+     "to": "structure:window_edge_stone",
+     "layer": "BOTH",
+     "qty": 1,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
+     "to": "structure:window_edge_wood",
      "layer": "BOTH",
      "qty": 5,
      "count": 1
@@ -7635,7 +7745,28 @@
     },
     {
      "kind": "UPGRADE_COST",
+     "to": "structure:door_edge_stone",
+     "layer": "BOTH",
+     "qty": 4,
+     "count": 1
+    },
+    {
+     "kind": "UPGRADE_COST",
+     "to": "structure:wall_edge_stone",
+     "layer": "BOTH",
+     "qty": 1,
+     "count": 1
+    },
+    {
+     "kind": "UPGRADE_COST",
      "to": "structure:wall_stone",
+     "layer": "BOTH",
+     "qty": 1,
+     "count": 1
+    },
+    {
+     "kind": "UPGRADE_COST",
+     "to": "structure:window_edge_stone",
      "layer": "BOTH",
      "qty": 1,
      "count": 1
@@ -7647,14 +7778,14 @@
      "to": "sink:structure_reclaim_loss",
      "layer": "BOTH",
      "qty": null,
-     "count": 33
+     "count": 41
     },
     {
      "kind": "TERRITORY_UPKEEP_PER_24H",
      "to": "sink:territory_upkeep_24h",
      "layer": "BOTH",
      "qty": null,
-     "count": 33
+     "count": 41
     },
     {
      "kind": "TERRITORY_UPKEEP_PER_24H",
@@ -7728,6 +7859,27 @@
     },
     {
      "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:door_edge_stone",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:door_edge_wood",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:door_fence_wood",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
      "to": "structure:door_wood",
      "layer": "BOTH",
      "qty": null,
@@ -7743,6 +7895,13 @@
     {
      "kind": "TERRITORY_UPKEEP_PER_24H",
      "to": "structure:feed_trough",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:fence_edge_wood",
      "layer": "BOTH",
      "qty": null,
      "count": 1
@@ -7840,6 +7999,20 @@
     },
     {
      "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:wall_edge_stone",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:wall_edge_wood",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
      "to": "structure:wall_half_wood",
      "layer": "BOTH",
      "qty": null,
@@ -7876,6 +8049,20 @@
     {
      "kind": "TERRITORY_UPKEEP_PER_24H",
      "to": "structure:wall_wood",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:window_edge_stone",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:window_edge_wood",
      "layer": "BOTH",
      "qty": null,
      "count": 1
@@ -7945,9 +8132,13 @@
     "structure:chest_large",
     "structure:chest_small",
     "structure:claim",
+    "structure:door_edge_stone",
+    "structure:door_edge_wood",
+    "structure:door_fence_wood",
     "structure:door_wood",
     "structure:farm_controller",
     "structure:feed_trough",
+    "structure:fence_edge_wood",
     "structure:fence_wood",
     "structure:floor_triangle_wood",
     "structure:floor_wood",
@@ -7961,12 +8152,16 @@
     "structure:spikes",
     "structure:torch_post",
     "structure:wall_doorframe_wood",
+    "structure:wall_edge_stone",
+    "structure:wall_edge_wood",
     "structure:wall_half_wood",
     "structure:wall_pillar_wood",
     "structure:wall_stone",
     "structure:wall_triangle_wood",
     "structure:wall_window_wood",
     "structure:wall_wood",
+    "structure:window_edge_stone",
+    "structure:window_edge_wood",
     "structure:workbench"
    ],
    "maintenance_targets": [
@@ -8228,7 +8423,25 @@
     },
     {
      "kind": "RECLAIM_REFUND",
+     "from": "structure:door_edge_stone",
+     "layer": "BOTH",
+     "qty": 3,
+     "probability": null,
+     "gates": [],
+     "count": 1
+    },
+    {
+     "kind": "RECLAIM_REFUND",
      "from": "structure:feed_trough",
+     "layer": "BOTH",
+     "qty": 1,
+     "probability": null,
+     "gates": [],
+     "count": 1
+    },
+    {
+     "kind": "RECLAIM_REFUND",
+     "from": "structure:floor_iron",
      "layer": "BOTH",
      "qty": 1,
      "probability": null,
@@ -8264,7 +8477,43 @@
     },
     {
      "kind": "RECLAIM_REFUND",
+     "from": "structure:wall_edge_iron",
+     "layer": "BOTH",
+     "qty": 1,
+     "probability": null,
+     "gates": [],
+     "count": 1
+    },
+    {
+     "kind": "RECLAIM_REFUND",
+     "from": "structure:wall_edge_stone",
+     "layer": "BOTH",
+     "qty": 4,
+     "probability": null,
+     "gates": [],
+     "count": 1
+    },
+    {
+     "kind": "RECLAIM_REFUND",
      "from": "structure:wall_stone",
+     "layer": "BOTH",
+     "qty": 4,
+     "probability": null,
+     "gates": [],
+     "count": 1
+    },
+    {
+     "kind": "RECLAIM_REFUND",
+     "from": "structure:window_edge_iron",
+     "layer": "BOTH",
+     "qty": 1,
+     "probability": null,
+     "gates": [],
+     "count": 1
+    },
+    {
+     "kind": "RECLAIM_REFUND",
+     "from": "structure:window_edge_stone",
      "layer": "BOTH",
      "qty": 4,
      "probability": null,
@@ -8299,7 +8548,21 @@
     },
     {
      "kind": "BUILD_COST",
+     "to": "structure:door_edge_stone",
+     "layer": "BOTH",
+     "qty": 6,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
      "to": "structure:feed_trough",
+     "layer": "BOTH",
+     "qty": 2,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
+     "to": "structure:floor_iron",
      "layer": "BOTH",
      "qty": 2,
      "count": 1
@@ -8327,7 +8590,35 @@
     },
     {
      "kind": "BUILD_COST",
+     "to": "structure:wall_edge_iron",
+     "layer": "BOTH",
+     "qty": 2,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
+     "to": "structure:wall_edge_stone",
+     "layer": "BOTH",
+     "qty": 8,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
      "to": "structure:wall_stone",
+     "layer": "BOTH",
+     "qty": 8,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
+     "to": "structure:window_edge_iron",
+     "layer": "BOTH",
+     "qty": 2,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
+     "to": "structure:window_edge_stone",
      "layer": "BOTH",
      "qty": 8,
      "count": 1
@@ -8481,6 +8772,20 @@
     },
     {
      "kind": "UPGRADE_COST",
+     "to": "structure:door_edge_stone",
+     "layer": "BOTH",
+     "qty": 6,
+     "count": 1
+    },
+    {
+     "kind": "UPGRADE_COST",
+     "to": "structure:floor_iron",
+     "layer": "BOTH",
+     "qty": 2,
+     "count": 1
+    },
+    {
+     "kind": "UPGRADE_COST",
      "to": "structure:floor_stone",
      "layer": "BOTH",
      "qty": 6,
@@ -8495,7 +8800,35 @@
     },
     {
      "kind": "UPGRADE_COST",
+     "to": "structure:wall_edge_iron",
+     "layer": "BOTH",
+     "qty": 2,
+     "count": 1
+    },
+    {
+     "kind": "UPGRADE_COST",
+     "to": "structure:wall_edge_stone",
+     "layer": "BOTH",
+     "qty": 8,
+     "count": 1
+    },
+    {
+     "kind": "UPGRADE_COST",
      "to": "structure:wall_stone",
+     "layer": "BOTH",
+     "qty": 8,
+     "count": 1
+    },
+    {
+     "kind": "UPGRADE_COST",
+     "to": "structure:window_edge_iron",
+     "layer": "BOTH",
+     "qty": 2,
+     "count": 1
+    },
+    {
+     "kind": "UPGRADE_COST",
+     "to": "structure:window_edge_stone",
      "layer": "BOTH",
      "qty": 8,
      "count": 1
@@ -8507,14 +8840,14 @@
      "to": "sink:structure_reclaim_loss",
      "layer": "BOTH",
      "qty": null,
-     "count": 8
+     "count": 14
     },
     {
      "kind": "TERRITORY_UPKEEP_PER_24H",
      "to": "sink:territory_upkeep_24h",
      "layer": "BOTH",
      "qty": null,
-     "count": 8
+     "count": 14
     },
     {
      "kind": "TERRITORY_UPKEEP_PER_24H",
@@ -8532,7 +8865,21 @@
     },
     {
      "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:door_edge_stone",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
      "to": "structure:feed_trough",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:floor_iron",
      "layer": "BOTH",
      "qty": null,
      "count": 1
@@ -8560,7 +8907,35 @@
     },
     {
      "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:wall_edge_iron",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:wall_edge_stone",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
      "to": "structure:wall_stone",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:window_edge_iron",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:window_edge_stone",
      "layer": "BOTH",
      "qty": null,
      "count": 1
@@ -8597,11 +8972,17 @@
     "station:furnace_lined",
     "structure:campfire",
     "structure:claim",
+    "structure:door_edge_stone",
     "structure:feed_trough",
+    "structure:floor_iron",
     "structure:floor_stone",
     "structure:furnace",
     "structure:roof_tile",
+    "structure:wall_edge_iron",
+    "structure:wall_edge_stone",
     "structure:wall_stone",
+    "structure:window_edge_iron",
+    "structure:window_edge_stone",
     "structure:workbench"
    ],
    "maintenance_targets": [
@@ -13305,20 +13686,13 @@
     {
      "kind": "RECLAIM_REFUND",
      "to": "sink:structure_reclaim_loss",
-     "layer": "VEYRA",
+     "layer": "BOTH",
      "qty": null,
-     "count": 1
+     "count": 7
     },
     {
      "kind": "RECLAIM_REFUND",
      "to": "sink:structure_reclaim_loss",
-     "layer": "BOTH",
-     "qty": null,
-     "count": 7
-    },
-    {
-     "kind": "TERRITORY_UPKEEP_PER_24H",
-     "to": "sink:territory_upkeep_24h",
      "layer": "VEYRA",
      "qty": null,
      "count": 1
@@ -13329,6 +13703,13 @@
      "layer": "BOTH",
      "qty": null,
      "count": 7
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "sink:territory_upkeep_24h",
+     "layer": "VEYRA",
+     "qty": null,
+     "count": 1
     },
     {
      "kind": "TERRITORY_UPKEEP_PER_24H",
@@ -13847,6 +14228,15 @@
     },
     {
      "kind": "RECLAIM_REFUND",
+     "from": "structure:door_edge_iron",
+     "layer": "BOTH",
+     "qty": 2,
+     "probability": null,
+     "gates": [],
+     "count": 1
+    },
+    {
+     "kind": "RECLAIM_REFUND",
      "from": "structure:door_iron",
      "layer": "BOTH",
      "qty": 2,
@@ -13866,6 +14256,15 @@
     {
      "kind": "RECLAIM_REFUND",
      "from": "structure:farm_controller",
+     "layer": "BOTH",
+     "qty": 1,
+     "probability": null,
+     "gates": [],
+     "count": 1
+    },
+    {
+     "kind": "RECLAIM_REFUND",
+     "from": "structure:floor_iron",
      "layer": "BOTH",
      "qty": 1,
      "probability": null,
@@ -13895,6 +14294,33 @@
      "from": "structure:refinery",
      "layer": "BOTH",
      "qty": 4,
+     "probability": null,
+     "gates": [],
+     "count": 1
+    },
+    {
+     "kind": "RECLAIM_REFUND",
+     "from": "structure:roof_iron",
+     "layer": "BOTH",
+     "qty": 1,
+     "probability": null,
+     "gates": [],
+     "count": 1
+    },
+    {
+     "kind": "RECLAIM_REFUND",
+     "from": "structure:wall_edge_iron",
+     "layer": "BOTH",
+     "qty": 1,
+     "probability": null,
+     "gates": [],
+     "count": 1
+    },
+    {
+     "kind": "RECLAIM_REFUND",
+     "from": "structure:window_edge_iron",
+     "layer": "BOTH",
+     "qty": 1,
      "probability": null,
      "gates": [],
      "count": 1
@@ -13932,6 +14358,13 @@
     },
     {
      "kind": "BUILD_COST",
+     "to": "structure:door_edge_iron",
+     "layer": "BOTH",
+     "qty": 4,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
      "to": "structure:door_iron",
      "layer": "BOTH",
      "qty": 4,
@@ -13947,6 +14380,13 @@
     {
      "kind": "BUILD_COST",
      "to": "structure:farm_controller",
+     "layer": "BOTH",
+     "qty": 2,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
+     "to": "structure:floor_iron",
      "layer": "BOTH",
      "qty": 2,
      "count": 1
@@ -13998,6 +14438,27 @@
      "to": "structure:research",
      "layer": "BOTH",
      "qty": 1,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
+     "to": "structure:roof_iron",
+     "layer": "BOTH",
+     "qty": 2,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
+     "to": "structure:wall_edge_iron",
+     "layer": "BOTH",
+     "qty": 3,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
+     "to": "structure:window_edge_iron",
+     "layer": "BOTH",
+     "qty": 3,
      "count": 1
     },
     {
@@ -14408,9 +14869,44 @@
     },
     {
      "kind": "UPGRADE_COST",
+     "to": "structure:door_edge_iron",
+     "layer": "BOTH",
+     "qty": 4,
+     "count": 1
+    },
+    {
+     "kind": "UPGRADE_COST",
      "to": "structure:door_iron",
      "layer": "BOTH",
      "qty": 4,
+     "count": 1
+    },
+    {
+     "kind": "UPGRADE_COST",
+     "to": "structure:floor_iron",
+     "layer": "BOTH",
+     "qty": 2,
+     "count": 1
+    },
+    {
+     "kind": "UPGRADE_COST",
+     "to": "structure:roof_iron",
+     "layer": "BOTH",
+     "qty": 2,
+     "count": 1
+    },
+    {
+     "kind": "UPGRADE_COST",
+     "to": "structure:wall_edge_iron",
+     "layer": "BOTH",
+     "qty": 3,
+     "count": 1
+    },
+    {
+     "kind": "UPGRADE_COST",
+     "to": "structure:window_edge_iron",
+     "layer": "BOTH",
+     "qty": 3,
      "count": 1
     }
    ],
@@ -14420,7 +14916,7 @@
      "to": "sink:structure_reclaim_loss",
      "layer": "BOTH",
      "qty": null,
-     "count": 13
+     "count": 18
     },
     {
      "kind": "RECLAIM_REFUND",
@@ -14434,7 +14930,7 @@
      "to": "sink:territory_upkeep_24h",
      "layer": "BOTH",
      "qty": null,
-     "count": 13
+     "count": 18
     },
     {
      "kind": "TERRITORY_UPKEEP_PER_24H",
@@ -14473,6 +14969,13 @@
     },
     {
      "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:door_edge_iron",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
      "to": "structure:door_iron",
      "layer": "BOTH",
      "qty": null,
@@ -14488,6 +14991,13 @@
     {
      "kind": "TERRITORY_UPKEEP_PER_24H",
      "to": "structure:farm_controller",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:floor_iron",
      "layer": "BOTH",
      "qty": null,
      "count": 1
@@ -14537,6 +15047,27 @@
     {
      "kind": "TERRITORY_UPKEEP_PER_24H",
      "to": "structure:research",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:roof_iron",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:wall_edge_iron",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:window_edge_iron",
      "layer": "BOTH",
      "qty": null,
      "count": 1
@@ -14614,16 +15145,21 @@
     "structure:base_generator",
     "structure:bear_trap",
     "structure:chest_large",
+    "structure:door_edge_iron",
     "structure:door_iron",
     "structure:door_powered",
     "structure:farm_controller",
+    "structure:floor_iron",
     "structure:ir_sensor",
     "structure:oil_pump",
     "structure:power_cable",
     "structure:power_switch",
     "structure:pressure_switch",
     "structure:refinery",
-    "structure:research"
+    "structure:research",
+    "structure:roof_iron",
+    "structure:wall_edge_iron",
+    "structure:window_edge_iron"
    ],
    "maintenance_targets": [
     "REPAIR_INPUT:item:cleaver",
@@ -14909,6 +15445,27 @@
     },
     {
      "kind": "BUILD_COST",
+     "to": "structure:door_edge_stone",
+     "layer": "BOTH",
+     "qty": 1,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
+     "to": "structure:door_edge_wood",
+     "layer": "BOTH",
+     "qty": 1,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
+     "to": "structure:door_fence_wood",
+     "layer": "BOTH",
+     "qty": 1,
+     "count": 1
+    },
+    {
+     "kind": "BUILD_COST",
      "to": "structure:door_wood",
      "layer": "BOTH",
      "qty": 1,
@@ -15025,6 +15582,13 @@
      "layer": "BOTH",
      "qty": 1,
      "count": 1
+    },
+    {
+     "kind": "UPGRADE_COST",
+     "to": "structure:door_edge_stone",
+     "layer": "BOTH",
+     "qty": 1,
+     "count": 1
     }
    ],
    "derived_sinks": [
@@ -15033,14 +15597,14 @@
      "to": "sink:structure_reclaim_loss",
      "layer": "BOTH",
      "qty": null,
-     "count": 4
+     "count": 7
     },
     {
      "kind": "TERRITORY_UPKEEP_PER_24H",
      "to": "sink:territory_upkeep_24h",
      "layer": "BOTH",
      "qty": null,
-     "count": 4
+     "count": 7
     },
     {
      "kind": "TERRITORY_UPKEEP_PER_24H",
@@ -15052,6 +15616,27 @@
     {
      "kind": "TERRITORY_UPKEEP_PER_24H",
      "to": "structure:barrel",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:door_edge_stone",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:door_edge_wood",
+     "layer": "BOTH",
+     "qty": null,
+     "count": 1
+    },
+    {
+     "kind": "TERRITORY_UPKEEP_PER_24H",
+     "to": "structure:door_fence_wood",
      "layer": "BOTH",
      "qty": null,
      "count": 1
@@ -15100,6 +15685,9 @@
     "make:wooden_ladder",
     "structure:arrow_turret",
     "structure:barrel",
+    "structure:door_edge_stone",
+    "structure:door_edge_wood",
+    "structure:door_fence_wood",
     "structure:door_wood",
     "structure:feed_trough"
    ],
@@ -18920,7 +19508,7 @@
    "name": "Iron Plate Helmet",
    "cat": "armor",
    "item_class": "ARMOR",
-   "desc": "-14% damage.",
+   "desc": "Head armour of hammered iron plate. Every hit hurts 14% less.",
    "weight": 1.8,
    "stack_max": 1,
    "generated_deployable": false,
@@ -18988,7 +19576,7 @@
    "name": "Iron Plate Chest",
    "cat": "armor",
    "item_class": "ARMOR",
-   "desc": "-28% damage. Heavy.",
+   "desc": "Body armour of iron plate. Every hit hurts 28% less. Heavy: it takes 5.5 kg of what you can carry.",
    "weight": 5.5,
    "stack_max": 1,
    "generated_deployable": false,
@@ -19192,7 +19780,7 @@
    "name": "Refined Iron Helmet",
    "cat": "armor",
    "item_class": "ARMOR",
-   "desc": "-20% damage.",
+   "desc": "Head armour of refined iron. Every hit hurts 20% less.",
    "weight": 2.2,
    "stack_max": 1,
    "generated_deployable": false,
@@ -19259,7 +19847,7 @@
    "name": "Refined Iron Chest",
    "cat": "armor",
    "item_class": "ARMOR",
-   "desc": "-36% damage. The heaviest crafted body armour.",
+   "desc": "Body armour of refined iron. Every hit hurts 36% less. The heaviest body armour you can craft: 6.5 kg.",
    "weight": 6.5,
    "stack_max": 1,
    "generated_deployable": false,
@@ -23505,7 +24093,7 @@
    "name": "Leather Jerkin",
    "cat": "armor",
    "item_class": "ARMOR",
-   "desc": "-20% damage.",
+   "desc": "Body armour of cured hide. Every hit hurts 20% less, and it keeps out some of the cold.",
    "weight": 2,
    "stack_max": 1,
    "generated_deployable": false,
@@ -23780,7 +24368,7 @@
    "name": "Scrap Helm",
    "cat": "armor",
    "item_class": "ARMOR",
-   "desc": "-10% damage.",
+   "desc": "Head armour beaten out of scrap. Every hit hurts 10% less.",
    "weight": 1,
    "stack_max": 1,
    "generated_deployable": false,
@@ -25072,7 +25660,7 @@
    "name": "Wolf Fang (specimen)",
    "cat": "res",
    "item_class": "SPECIMEN",
-   "desc": "Study at a research table.",
+   "desc": "Dropped now and then by a Greyfang Wolf. Study one at a Research Table to learn the Fur Cloak recipe; the specimen is used up.",
    "weight": 0.1,
    "stack_max": 10,
    "generated_deployable": false,
@@ -25148,7 +25736,7 @@
    "name": "Crawler Optic (specimen)",
    "cat": "res",
    "item_class": "SPECIMEN",
-   "desc": "Study at a research table.",
+   "desc": "Dropped now and then by a Scrap Crawler. Study one at a Research Table to learn the Filter Mask recipe; the specimen is used up. Also an ingredient of Spirit Essence.",
    "weight": 0.1,
    "stack_max": 10,
    "generated_deployable": false,
@@ -25246,7 +25834,7 @@
    "name": "Boar Tusk (specimen)",
    "cat": "res",
    "item_class": "SPECIMEN",
-   "desc": "Study at a research table.",
+   "desc": "Dropped now and then by a Bristleback Boar. Study one at a Research Table to learn the Machete recipe; the specimen is used up.",
    "weight": 0.1,
    "stack_max": 10,
    "generated_deployable": false,
@@ -25331,7 +25919,7 @@
    "name": "Beetle Horn (specimen)",
    "cat": "res",
    "item_class": "SPECIMEN",
-   "desc": "Study at a research table.",
+   "desc": "Dropped now and then by a Cinder Beetle. Study one at a Research Table to learn the Chitin Plate recipe; the specimen is used up.",
    "weight": 0.1,
    "stack_max": 10,
    "generated_deployable": false,
@@ -27012,16 +27600,16 @@
     {
      "kind": "RECLAIM_REFUND",
      "to": "sink:structure_reclaim_loss",
-     "layer": "VEYRA",
+     "layer": "BOTH",
      "qty": null,
-     "count": 1
+     "count": 4
     },
     {
      "kind": "RECLAIM_REFUND",
      "to": "sink:structure_reclaim_loss",
-     "layer": "BOTH",
+     "layer": "VEYRA",
      "qty": null,
-     "count": 4
+     "count": 1
     }
    ],
    "produced_by": [

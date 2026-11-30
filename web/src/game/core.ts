@@ -123,6 +123,8 @@ export interface Entity {
   id: string; kind: 'drop' | 'struct' | 'bag' | 'cart' | 'vehicle' | 'loot' | 'cash' | 'vendor' | 'evac' | 'door' | 'gen' | 'recycler' | 'airdrop';
   x: number; y: number; // px for drops/carts, tile*16+8 for structures
   tx?: number; ty?: number; type?: string; hp?: number; maxHp?: number;
+  /** Edge piece (thin wall, window, door, fence, gate): stands on the north or the west border of tile (tx, ty). See edges.ts. */
+  edge?: 'n' | 'w';
   /** A door installed into a paid wooden frame retains frame material ancestry.
    * Refund uses both paid contributions; not an inventory door-frame item. */
   framePaid?: true;
@@ -255,7 +257,7 @@ export interface RunState {
   /** Run-pinned additive source overlay; absent legacy runs keep v1 placements. */
   sourceLayoutVersion?: 2 | 3;
   /** Source map identity is mandatory for v3; older runs retain their own layout. */
-  sourceMap?: { id: string; revision: number; seed: number; /** 3 = legacy placement (scrap/wreck); 4 = G1A Veyra placement (three industrial salvage sources + POI slots). */ rules: 3 | 4; digest: string; mapDigest?: string; veyra?: import('./veyra/projection').VeyraViewIdentity };
+  sourceMap?: { id: string; revision: number; seed: number; /** 3 = legacy placement (scrap/wreck); 4 = G1A Veyra placement (three industrial salvage sources + POI slots); 5 = 4 with denser roadside salvage (play test 29/11/2026). */ rules: 3 | 4 | 5; digest: string; mapDigest?: string; veyra?: import('./veyra/projection').VeyraViewIdentity };
   /** Additive, pinned when a run is created or first resumed/saved. */
   airdrops?: {version:'airdrop-v1'; mapDigest:string; seed:number; runId:string; startedAt:number; nextIndex:number};
   wreckEconomy?: 'direct-v1' | 'recycler-v1';
@@ -318,7 +320,9 @@ export interface RunState {
   tech?: { families: string[]; recipeRev: number };
   /** PA1 R1 (additive): count of knowledge entries removed by an explicit save migration,
    *  so the load note can tell the player what changed. Never a material grant. */
-  migrated?: { retiredRecipes?: number; retiredNoticeShown?: true; /** Item set v2: stacks converted from a retired id on load (durable evidence). */ retiredItems?: number; /** not yet reported to the player; cleared by the load receipt */ retiredItemsUnseen?: number };
+  /** Building kit stamp (legacy-walls.ts). Absent = written before thin walls; block walls are converted once on load. */
+  buildKit?: number;
+  migrated?: { retiredRecipes?: number; retiredNoticeShown?: true; /** Item set v2: stacks converted from a retired id on load (durable evidence). */ retiredItems?: number; /** not yet reported to the player; cleared by the load receipt */ retiredItemsUnseen?: number; /** block walls turned into thin walls on load (legacy-walls.ts) */ thinWalls?: number; /** not yet reported to the player; cleared by the load receipt */ thinWallsUnseen?: number };
   /** Final item set stamp (final-item-set.ts). Absent = written before the cutover; converted once on load. */
   itemSetVersion?: number;
   traces: Trace[];
@@ -365,3 +369,6 @@ export function dirFromAngle(a: number): Dir {
   if (Math.abs(c) > Math.abs(s)) return c > 0 ? 2 : 1;
   return s > 0 ? 0 : 3;
 }
+
+/** The source placement a run was created under. A run never changes it: old runs keep 3 or 4, new Veyra runs are 5. */
+export const sourceRulesOf = (m: { rules?: number } | null | undefined): 3 | 4 | 5 => m?.rules === 5 ? 5 : m?.rules === 4 ? 4 : 3;

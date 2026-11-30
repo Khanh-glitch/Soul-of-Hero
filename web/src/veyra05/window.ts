@@ -15,7 +15,7 @@ import {countWorldWork} from '../game/world-work';
  *   - Pre-filters spawnEligible by freshwater reachability so Gameplay's
  *     unmodified chooseLegalSpawn() succeeds fast on every playable region.
  */
-import { T, TILE, WW, WH } from '../game/core';
+import { T, TILE, WW, WH, sourceRulesOf } from '../game/core';
 import type { World, Place } from '../game/world';
 import { compileEconomy, reachableUnion, type Biome, type EconomyMap } from '../game/world-economy';
 import { mapDigest } from '../game/map-package';
@@ -75,13 +75,13 @@ function reader() {
  * A run pins its rules in `sourceMap.rules`; the window cache is keyed by (layout, rules) so an old
  * save and a new run never share a compiled source layer.
  * ------------------------------------------------------------------------------------------- */
-export type VeyraPlacementRules = 3 | 4;
-let placementRules: VeyraPlacementRules = 4;
+export type VeyraPlacementRules = 3 | 4 | 5;
+let placementRules: VeyraPlacementRules = 5;
 export const getVeyraPlacementRules = (): VeyraPlacementRules => placementRules;
-export function setVeyraPlacementRules(v: VeyraPlacementRules) { placementRules = v === 3 ? 3 : 4; }
+export function setVeyraPlacementRules(v: VeyraPlacementRules) { placementRules = v === 3 ? 3 : v === 4 ? 4 : 5; }
 /** Point the window builder at the placement a run was created under. Cheap; call wherever a run becomes the active one. */
 export function syncVeyraPlacement(r: { layoutId?: string; sourceMap?: { rules: number } } | null | undefined) {
-  if (r && r.layoutId && isVeyra05Layout(r.layoutId) && r.sourceMap) placementRules = r.sourceMap.rules === 4 ? 4 : 3;
+  if (r && r.layoutId && isVeyra05Layout(r.layoutId) && r.sourceMap) placementRules = r.sourceMap.rules === 5 ? 5 : sourceRulesOf(r.sourceMap);
 }
 
 /** POI context: which archetypes fit which existing site archetype (weights). Sites not listed get none. */
@@ -383,7 +383,7 @@ function compileCanonicalGeometryRegion(layoutId:string,rules:VeyraPlacementRule
 
   const input={win,world:{tiles,zone,economyMap,sourceV3,buildings:poiSlice.buildings,statics:poiSlice.statics},poiIds:poiSlice.poiIds,landmarks:poiSlice.landmarks,floors:null as unknown as FloorStack};
   input.floors=buildFloorStack(input);
-  if(rules===4 && economyMap.starts.length){placePoiSalvage(input,poiAt);unplugSalvage(input);}
+  if(rules>=4 && economyMap.starts.length){placePoiSalvage(input,poiAt);unplugSalvage(input);}
   return {win,scene,t0,n,rd,poiSlice,poiAt,tiles,fresh,zone,economyMap,sourceV3,floors:input.floors};
 });}
 

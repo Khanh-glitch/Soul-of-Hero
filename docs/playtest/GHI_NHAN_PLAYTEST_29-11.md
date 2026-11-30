@@ -6,12 +6,12 @@ Các quyết định của Creator trong ngày 29/11 được ghi ở cuối và
 | # | Vấn đề | Trạng thái |
 |---|---|---|
 | 1a | Rương đứng yên, hiện giờ hồi, mỗi chỗ luôn một loại | **Đã sửa** (ván mới) |
-| 1b | Mật độ phế liệu ven đường thấp | Đã đo, **chưa sửa** (cần luật đặt nguồn mới, xem dưới) |
+| 1b | Mật độ phế liệu ven đường thấp | **Đã sửa** ở lượt 2 (ván mới, gấp khoảng 3 lần) |
 | 2 | Thú đi lùi, giật | **Đã sửa** |
 | 3 | Thú theo dấu chân | **Đã sửa** phần thú; quái giữ theo Bible |
-| 4 | Xây dựng kỳ, tường đặt trên đất trống, tường là cả khối | **Thiết kế xong, chờ duyệt và bộ hình** (`THIET_KE_XAY_DUNG.md`) |
-| 5 | Nhiều món chưa có hình riêng | Đã liệt kê (6 món), chờ hình |
-| 6 | Mô tả chung chung, chỉ thay tên | **Đã sửa** (24 món đóng gói) |
+| 4 | Xây dựng kỳ, tường đặt trên đất trống, tường là cả khối | **Đã làm** ở lượt 2: tường mỏng trên cạnh ô nền, 3 bậc, xây nhanh, 6 mẫu nhà (`THIET_KE_XAY_DUNG.md`) |
+| 5 | Nhiều món chưa có hình riêng | **Đã sửa** ở lượt 2: 6 viên đá nguyên tố có hình riêng |
+| 6 | Mô tả chung chung, chỉ thay tên | **Đã sửa** (24 món đóng gói; lượt 2 viết lại thêm 14 mô tả quá ngắn) |
 | 7 | Rìu đá cần dây thừng, hỏng giữa chừng là kẹt | **Đã sửa** |
 | 8 | Trườn qua vật cản khi lăn, và nhanh hơn | **Đã sửa** |
 | 9 | Ô dung nham đẹp nhưng lag | **Đã sửa**, hình giữ nguyên |
@@ -36,15 +36,28 @@ Hạng (hỏng / thấp / vừa / cao) **không đổi**, nên khu nào giàu v�
 
 Kiểm thử: `web/tests/playtest-chest-rotation.test.ts` (9 bài).
 
-## 1b. Phế liệu ven đường — chưa sửa
+## 1b. Phế liệu ven đường — đã sửa ở lượt 2
 
-**Đo:** vùng xuất phát có 917 ô đường nhưng chỉ **24 đống phế liệu** (20 kiện phế liệu, 4 xác trạm), trong tổng 5.408 nguồn. Tức khoảng 38 ô đường mới có một đống.
+**Đo (luật cũ):** vùng xuất phát có 941 ô đường nhưng chỉ **25 đống phế liệu**: khoảng 38 ô đường mới có một đống.
 
-**Vì sao thưa:** phế liệu chỉ được đặt ở ô cách đường 2–3 ô, tỷ lệ gốc 9%, sau đó bị loại nếu 8 ô xung quanh không trống hết, nếu chạm khoáng sản, hoặc nếu làm mất một ô đi được.
+**Vì sao thưa:** phế liệu chỉ được đặt ở ô cách đường 2–3 ô, tỷ lệ gốc 9%, sau đó bị loại nếu 8 ô xung quanh không trống hết (mà gần như ô ven đường nào cũng có cây đứng cạnh), nếu chạm khoáng sản, hoặc nếu làm mất một ô đi được.
 
-**Vì sao chưa sửa ngay:** vị trí nguồn được ghim theo "luật đặt nguồn" của từng ván (`sourceMap.rules`, hiện là 3 hoặc 4) và được kiểm bằng mã tóm tắt trong bản lưu. Tăng mật độ nghĩa là thêm **luật 5** cho ván mới, đụng khoảng 20 chỗ trong mã (bản lưu, dựng vùng nền, NPC tìm nguồn). Làm được, nhưng nên là một lượt riêng có kiểm thử bản lưu cũ.
+**Sửa:** thêm **luật đặt nguồn 5** cho ván mới. Luật 5 = luật 4 + các đống phế liệu ven đường bổ sung:
 
-**Đề xuất:** luật 5 = luật 4 + nhận cả ô cách đường 1 ô + tỷ lệ gấp đôi, mục tiêu khoảng **1 đống / 12 ô đường** (gấp 3 hiện tại). Chỉ áp dụng ván mới.
+- ô cách đường 1–3 ô, đất bằng, trống, đi tới được, không nằm trong vùng bảo vệ;
+- được phép đứng **cạnh cây** (đống phế liệu giữ ô của nó; nếu chặn mất lối thì cái cây bên cạnh nhường), nhưng không đứng cạnh đá, khoáng sản hay công trình;
+- hai đống bổ sung không chạm nhau;
+- loại đống theo đúng tỷ lệ ven đường sẵn có (kiện phế liệu, giá nhiên liệu, xác trạm phát).
+
+| Vùng | Ô đường | Luật 4: số đống (ô đường / đống) | Luật 5: số đống (ô đường / đống) |
+|---|---|---|---|
+| Vùng xuất phát (hook) | 941 | 25 (37,6) | 73 (12,9) |
+| Veyra chính | 1.580 | 46 (34,3) | 151 (10,5) |
+| Greywater | 1.596 | 46 (34,7) | 152 (10,5) |
+
+Tức khoảng **1 đống cho mỗi 10–13 ô đường**, gấp 3 lần trước. Số cây mất đi vì nhường chỗ: khoảng 1–2% số cây của vùng.
+
+**Phạm vi:** chỉ ván **mới**. Ván đang chơi giữ nguyên luật 3 hoặc 4 của nó, nên không nguồn nào trong bản lưu cũ đổi chỗ. Không nguồn nào khác (đá, khoáng, bụi cây) bị dời; ở hai vùng, đúng 1 kiện phế liệu của luật 4 bị rút đi vì một đống mới mọc cách đó 2 ô.
 
 ## 2. Thú đi lùi, giật
 
@@ -74,19 +87,25 @@ Trong mã, thú **vốn không** lần theo dấu chân (hàm `encounteredTrace`
 
 **Quyết định của Creator:** giữ nguyên việc **quái** (ma cà rồng, orc, slime, crawler) lần dấu chân về nhà như Bible dòng 116 và K5. Không sửa Bible.
 
-## 4. Xây dựng
+## 4. Xây dựng — đã làm ở lượt 2
 
-Xem `THIET_KE_XAY_DUNG.md`. Creator đã chọn: **tường mỏng nằm trên cạnh ô nền**, và **xây nhanh bằng kéo chuột + mẫu nhà**. Đây là thay đổi lớn nên tách lượt riêng; tài liệu thiết kế có danh sách hình cần vẽ.
+Xem `THIET_KE_XAY_DUNG.md` (đã viết lại theo đúng những gì đã làm). Tóm tắt:
 
-## 5. Món chưa có hình riêng
+- **Tường mỏng nằm trên cạnh ô nền**, bắt buộc có nền; hàng rào và cổng rào đặt được trên đất trống để quây chuồng.
+- **Ba bậc** Gỗ → Đá → Sắt cho nền, tường, cửa sổ, cửa, mái; thanh xây chỉ có gỗ, bậc trên là nâng cấp tại chỗ.
+- **Cửa liền khung** là một mảnh.
+- **Xây nhanh:** kéo chuột cho nền / mái / dãy tường, **F** để bao quanh hoặc lợp cả nền, **6 mẫu nhà** xoay bằng **R**, phần chưa dựng được ở lại làm bản vẽ.
+- **Bản lưu cũ tự đổi** sang tường mỏng một lần, có thông báo số mảnh đã đổi.
 
-Bộ hình đã duyệt có 157 ô. Trong các món **đang dùng**, chỉ còn **6 món** không có ô riêng, và cả 6 dùng chung một hình "di vật":
+## 5. Món chưa có hình riêng — đã sửa ở lượt 2
 
-`stone_frost`, `stone_magma`, `stone_bog`, `stone_grove`, `stone_tide`, `stone_rust` (đá nguyên tố lấy từ 6 trùm).
+Bộ hình đã duyệt có 157 ô. Trong các món **đang dùng**, chỉ có **6 món** không có ô riêng và dùng chung một hình "di vật": 6 viên đá nguyên tố lấy từ 6 trùm (`stone_frost`, `stone_magma`, `stone_bog`, `stone_grove`, `stone_tide`, `stone_rust`).
+
+**Sửa:** mỗi viên giờ có hình riêng do mã vẽ, cùng một dáng đá dựng đứng nhưng khác màu và khác ký hiệu: băng (tinh thể tuyết), dung nham (ngọn lửa trên vết nứt), đầm lầy (giọt nước), rừng (cái cây), thủy triều (hai con sóng), gỉ sét (bánh răng). Tấm hình 157 ô của Creator không bị đụng tới.
 
 19 món khác cũng không có ô nhưng đều là món đã ngừng dùng (chỉ còn trong bản lưu cũ).
 
-**Cần từ Creator:** 6 ô 32×32 cho 6 viên đá, cùng kiểu với bộ 157. Nếu Creator thấy món **khác** đang dùng chung hình, xin gửi tên hoặc ảnh chụp — có thể đó là hai ô trong bộ 157 trông quá giống nhau, việc đó mã không tự phát hiện được.
+Nếu Creator thấy món **khác** đang dùng chung hình, xin gửi tên hoặc ảnh chụp — có thể đó là hai ô trong bộ 157 trông quá giống nhau, việc đó mã không tự phát hiện được.
 
 ## 6. Mô tả chung chung
 
@@ -96,7 +115,13 @@ Bộ hình đã duyệt có 157 ô. Trong các món **đang dùng**, chỉ còn 
 
 Ngoài ra đã dịch 5 đoạn tiếng Anh của món đã ngừng dùng.
 
-**Còn lại, cần Creator xem:** một số mô tả đúng nhưng quá ngắn ("Chứa được 12 ô.", "Sắt đã luyện.", 4 mũ giáp chỉ ghi "-14% sát thương"). Nếu muốn, lượt sau tôi viết lại toàn bộ 181 mô tả theo một khuôn: *là gì → dùng để làm gì → lấy ở đâu*.
+**Lượt 2 viết lại thêm 14 mô tả quá ngắn**, theo khuôn *là gì → dùng để làm gì → lấy ở đâu*:
+
+- 4 tinh chất (Lửa, Thiên nhiên, Nước, Linh hồn): trước chỉ ghi "Vật liệu nạp chiêu đặc trưng"; giờ nói rõ nạp chiêu **E** của Core hệ nào, mỗi lượt tốn gì, tối đa mấy lượt.
+- 6 món giáp chỉ ghi "-14% sát thương": giờ nói là giáp gì, làm bằng gì, giảm bao nhiêu, nặng bao nhiêu.
+- 4 mẫu vật (nanh sói, mắt Crawler, ngà lợn, sừng bọ): trước chỉ ghi "Nghiên cứu ở bàn nghiên cứu"; giờ nói con nào rơi ra, nghiên cứu thì học được công thức gì, và mẫu vật mất đi.
+
+**Còn lại:** các mô tả ngắn khác ("Chứa được 12 ô.", "Sắt đã luyện.") đúng nhưng vẫn ngắn. Nếu Creator muốn, tôi viết lại toàn bộ theo cùng khuôn ở một lượt riêng.
 
 ## 7. Rìu đá và độ bền đồ khai thác
 
@@ -178,6 +203,52 @@ Kiểm tra kiểu dữ liệu (`tsc`) sạch cho cả mã game và mã kiểm th
 
 **Chưa kiểm:** tôi chưa tự chơi một ván dài trên bản mới; cảm giác trườn qua vật cản và dáng thú cần Creator chơi thử. Bài `g1a-r1-play` vốn đang tắt nên phần sửa trong đó chưa chạy.
 
+## Kết quả kiểm thử lượt 2
+
+**Kiểm thử mới** (6 tệp, 54 bài, đều đạt; cộng tệp tiếng Việt sẵn có):
+
+| Tệp | Kiểm gì |
+|---|---|
+| `edge-walls` (11) | Luật của mảnh mỏng: cần nền, va chạm ở biên, phòng kín, đổi tường ↔ cửa, tầm nhìn, hàng rào không làm kín, tháo nền, nâng 3 bậc, lưu / đọc |
+| `legacy-walls` (6) | Bản lưu cũ tự đổi sang mảnh mỏng, giữ phòng và chỗ trú, chỉ đổi một lần |
+| `build-plan` (16) | Kéo hình chữ nhật, dãy tường, bao quanh, lợp cả nền, 6 mẫu nhà dựng xong là phòng kín |
+| `edge-hammer` (9) | Con trỏ → bản vẽ, dựng cả mẫu nhà theo lượt, công cụ sửa / tháo chọn đúng mảnh, chuồng rào, cửa mỏng, xe máy |
+| `edge-followups` (7) | Lợp mái từ ngoài tường, người sống sót bị mảnh mỏng chặn và đi vòng, bản vẽ giữ chỗ khi cửa sổ bản đồ dời, 6 viên đá nguyên tố mỗi viên một hình |
+| `roadside-salvage` (5) | Luật 5: mật độ, không nguồn nào khác bị dời, lưu / đọc, ván cũ giữ luật cũ |
+| `i18n-vi` (7, sẵn có) | 111 dòng tiếng Việt mới cho thanh xây, thông báo, mô tả |
+
+**Toàn bộ bộ kiểm thử:** chạy 299 trên 301 tệp (286 trong `tests/`, 13 trong `src/`). Lượt đầu 287 tệp đạt, 11 tệp hỏng, 1 tệp không chạy xong (xem dưới). Cả 11 tệp hỏng đã sửa và chạy lại đạt:
+
+| Tệp | Vì sao hỏng | Sửa |
+|---|---|---|
+| `pa1-building-ontology`, `pa1-recipe-migration` | Ghim danh sách 15 mảnh của bộ cũ | Ghim bộ mới (7 mảnh trên thanh xây) và thử dựng / tháo từng mảnh trên cạnh ô |
+| `arena1-round2-mechanics` | Lắp khóa điện vào cửa khối | Lắp vào cửa mỏng; đồng thời sửa mã để khóa điện nhận đúng cửa nằm trên cạnh và xác định đúng phía trong / ngoài |
+| `b1-storage` | Bản lưu cũ sau khi đọc có thêm dấu "đã kiểm bộ xây" | Thêm dấu đó vào kết quả mong đợi |
+| `g1a-industrial-salvage`, `collision-phantom-walls`, `region-prebuild` | Ghim "ván mới = luật 4" | Ván mới = luật 5 |
+| `npc-natural-cook` | Ghim đúng một đầu bếp có nguyên liệu sau 1 phút; bản đồ luật 5 khác nên có ba | Giữ luật gốc: mọi món có nguyên liệu đều phải có một lần giao hàng thật trong sổ |
+| `item-ontology-v2`, `item-crafting-master` | Bảng sinh tự động lệch vì thêm mảnh mới | Sinh lại bảng |
+| `npc-runtime-throughput` | Quá 90 giây khi chạy chung hai luồng | Chạy riêng đạt (81,7 giây; bản trước lượt này cũng 81,6 giây, tức không chậm đi) |
+
+**Không chạy tới kết thúc** (ba tệp tua hàng trăm giờ game, Creator đã loại khỏi điều kiện nghiệm thu từ 21/11): `tests/economic-network-m2` (dừng sau 25 phút; bản trước lượt này cũng không xong trong 25 phút), `src/veyra05/audit-closure`, `src/veyra05/review-r2-acceptance`.
+
+Kiểm tra kiểu dữ liệu (`tsc`) sạch cho cả mã game và mã kiểm thử.
+
+**Bấm thử trong trình duyệt** (bản QA, Chromium không màn hình):
+
+- Tiếng Việt: mở thanh xây, kéo nền 4×3, **F** bao quanh, đổi một đoạn tường thành cửa, lợp cả nền, mở trang Nhà mẫu, ba công cụ nâng / sửa / tháo. Dòng trạng thái và thông báo đều ra tiếng Việt; game lưu được (không bị từ chối lưu) sau khi dựng.
+- Dựng trọn cả 6 mẫu nhà (nhà gỗ 38 mảnh, hai phòng 72, xưởng 94, nhà có sân 74, chuồng 39, pháo đài 98) bằng cách đi vòng quanh cho bản vẽ tự dựng: không sót mảnh, không lỗi. Thử thêm bậc đá và bậc sắt để xem hình.
+- 6 viên đá nguyên tố hiện 6 hình khác nhau trong túi đồ.
+
+**Ba lỗi tìm ra khi kiểm và đã sửa:**
+
+1. Đứng ngoài một phòng đã kín thì không lợp được mái ("có tường chắn lối tới ô đó"), phải mở cửa vào trong. Nay mái lợp được từ cả hai phía tường; tầm với 4 ô giữ nguyên.
+2. Người sống sót cần tới một ô nằm sau hàng rào thì đứng yên ở phía bên này và coi như đã tới. Nay "đứng cạnh đích" chỉ tính khi không có mảnh mỏng chắn giữa; họ đi vòng.
+3. Đổi tường thành cửa, hoặc nâng bậc, làm mất phần lẻ của độ bền, nên mảnh vừa dựng hiện "139/140". Nay giữ đúng tỷ lệ.
+
+**Điều thấy được nhưng chưa sửa:** ở một số ván (2 trong 8 hạt giống thử), điểm xuất phát nằm trong vùng bản đồ cấm xây ("giữ lối vào và đường đi thông thoáng"), nên trong vòng 4 ô quanh người chơi chỉ có 5 đến 8 ô đặt được nền. Luật này có từ trước lượt sửa (bản luật 4 cho kết quả y hệt); người chơi phải đi ra xa vài ô mới xây được. Game có báo lý do, nhưng người mới dễ tưởng thanh xây hỏng.
+
+**Chưa kiểm:** tôi chưa tự chơi một ván dài có quái đập tường mỏng và thú trong chuồng rào; hai việc đó mới chỉ có kiểm thử theo luật (đường đi, va chạm), chưa có ai nhìn bằng mắt.
+
 ---
 
 ## Quyết định của Creator ngày 29/11
@@ -187,3 +258,5 @@ Kiểm tra kiểu dữ liệu (`tsc`) sạch cho cả mã game và mã kiểm th
 3. Rìu đá: sửa trọn gói.
 4. Tường: mỏng, nằm trên cạnh ô nền, bắt buộc có nền.
 5. Xây nhanh: kéo chuột đặt hàng loạt và có mẫu nhà.
+
+Trả lời thêm sau báo cáo lượt 1 (đã làm ở lượt 2): giữ **3 bậc** Gỗ → Đá → Sắt; bản lưu cũ **tự đổi** sang tường mỏng; cửa **gộp khung và cánh**; không cần tường thấp, **hàng rào là đủ**; thêm mẫu nhà (hiện có 6); mã **tự vẽ** hình bộ mới và 6 viên đá; làm luôn **luật 5** cho phế liệu ven đường; viết lại các mô tả quá ngắn.

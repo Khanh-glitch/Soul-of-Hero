@@ -3,6 +3,7 @@ import { BAL, TILE, type Entity, type RunState } from './core';
 import { getWorld, type PoiDoorContract, type World } from './world';
 import { cardItemForClass, isAccessCard } from './final-item-set';
 import { ITEMS } from './catalog';
+import { edgeRect } from './edges';
 
 /** Binds a run to this gameplay adapter's geometry interpretation, independently of Map's digest. */
 export function poiContractDigest(w:World):string|undefined {
@@ -31,7 +32,9 @@ export function interiorRelease(r:RunState,e:Entity,d:PoiDoorContract):boolean {
 /** An aperture must not close on any physical player, cart, bike or living creature. */
 export function doorwayOccupied(r:RunState,e:Entity):boolean {
   if(r.entities[e.id]!==e || ((e as any).floor??0)!==(r.veyraFloor??0)) return false;
-  const inDoor=(o:{x:number;y:number})=>Math.abs(o.x-e.x)<TILE*.75&&Math.abs(o.y-e.y)<TILE*.75;
+  // A thin door (edges.ts) is a strip on a border: only a body that overlaps the strip keeps it open.
+  const strip=e.edge&&e.tx!==undefined&&e.ty!==undefined?edgeRect(e.tx,e.ty,e.edge):null;
+  const inDoor=(o:{x:number;y:number})=>strip?o.x+5>strip[0]&&o.x-5<strip[2]&&o.y+5>strip[1]&&o.y-5<strip[3]:Math.abs(o.x-e.x)<TILE*.75&&Math.abs(o.y-e.y)<TILE*.75;
   const [ox,oy] = r.sourceMap?.veyra?.originAu ? [Math.round(r.sourceMap.veyra.originAu[0] / 0.5), Math.round(r.sourceMap.veyra.originAu[1] / 0.5)] : [0,0];
   const humans = Object.values((r as any).humanWorld?.people ?? {}) as {gx:number;gy:number;floor:number;state:string}[];
   const humanInDoor = humans.some(h => h.state !== 'DEAD' && h.state !== 'EVACUATED' && h.floor === (r.veyraFloor ?? 0) && Math.abs((h.gx-ox+0.5)*TILE-e.x)<TILE*.75 && Math.abs((h.gy-oy+0.5)*TILE-e.y)<TILE*.75);
@@ -49,7 +52,7 @@ export function advancePoiAccess(r:RunState,now:number):{closed:string[];expired
   return {closed,expired};
 }
 export function poiDoorLabel(r:RunState,e:Entity,now:number):string {
-  const d=poiDoorContract(r,e);if(!d)return e.locked?'Access metadata missing':e.open?'Close door':'Open door';
+  const d=poiDoorContract(r,e);if(!d)return e.locked?'Access metadata missing':e.type==='door_fence_wood'?(e.open?'Close gate':'Open gate'):e.open?'Close door':'Open door';
   if(e.open)return (e.poiDoor?.closeAt??now)<=now&&doorwayOccupied(r,e)?'Door open · aperture occupied':`Close door · auto-close ${Math.max(0,Math.ceil(((e.poiDoor?.closeAt??now)-now)/1000))}s`;
   if(interiorRelease(r,e,d))return 'Interior exit handle';
   if(d.requirement==='keycard'){const want=cardItemForClass(d.cardClass),name=ITEMS[want].name,cards=r.custody.inv?.slots.filter(s=>s&&isAccessCard(s.key))||[], card=cards.find(s=>s!.key===want&&(s!.charge===undefined||s!.charge>0));return card?`${name} · ${card.charge??1} uses`:cards.length?`Wrong colour or exhausted · ${name} required`:`${name} required`;}

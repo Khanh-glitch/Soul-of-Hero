@@ -1,5 +1,6 @@
 import { beginNpcReceipt, endNpcReceipt } from './handbook';
 import {groveCells,spiritDestination,inHaz,solidFor,propArtInRect} from './core-sites';
+import { hasEdges, edgeBoxHit, edgeBlocksMove, edgeBlocksStep, edgeBetween } from './edges';
 import {propArtGrid} from './engine';
 import {boxHasPoint} from '../veyra05/prop-collision';
 import {slideMove, slideRoll,type SlideMemory} from './slide';
@@ -77,9 +78,13 @@ function moveBody(r: RunState, o: { x: number; y: number }, dx: number, dy: numb
   // The player on foot is stopped by a prop's art, which is narrower than a tile: the strip the leading edge sweeps this
   // step must hold none of it. Walls and other whole-tile obstacles are the two corner probes, as before.
   const art = who === 'player';
-  const nx = o.x + dx; if (!solidFor(r, nx + Math.sign(dx) * rad, o.y - rad + 1, who) && !solidFor(r, nx + Math.sign(dx) * rad, o.y + rad - 1, who)
+  // Thin walls (edges.ts) are 3 px strips on tile borders: the whole body box is tested, so the body cannot slip into
+  // the end of a wall between its two corner probes. A body that already stands in a strip may always move out.
+  const thin = hasEdges(r), stuck = thin && edgeBoxHit(r, o.x - rad, o.y - rad + 1, o.x + rad, o.y + rad - 1);
+  const edgeFree = (x: number, y: number) => !thin || stuck || !edgeBoxHit(r, x - rad, y - rad + 1, x + rad, y + rad - 1);
+  const nx = o.x + dx; if (!solidFor(r, nx + Math.sign(dx) * rad, o.y - rad + 1, who) && !solidFor(r, nx + Math.sign(dx) * rad, o.y + rad - 1, who) && edgeFree(nx, o.y)
     && !(art && dx && propArtInRect(r, Math.min(o.x, nx) + Math.sign(dx) * rad, o.y - rad + 1, Math.max(o.x, nx) + Math.sign(dx) * rad, o.y + rad - 1))) o.x = nx; else if (dx) hit = true;
-  const ny = o.y + dy; if (!solidFor(r, o.x - rad + 1, ny + Math.sign(dy) * rad, who) && !solidFor(r, o.x + rad - 1, ny + Math.sign(dy) * rad, who)
+  const ny = o.y + dy; if (!solidFor(r, o.x - rad + 1, ny + Math.sign(dy) * rad, who) && !solidFor(r, o.x + rad - 1, ny + Math.sign(dy) * rad, who) && edgeFree(o.x, ny)
     && !(art && dy && propArtInRect(r, o.x - rad + 1, Math.min(o.y, ny) + Math.sign(dy) * rad, o.x + rad - 1, Math.max(o.y, ny) + Math.sign(dy) * rad))) o.y = ny; else if (dy) hit = true;
   return hit;
 }
@@ -93,7 +98,10 @@ function observePlayer(r: RunState, m: Creature, now: number, range: number, eli
   else if (m.knows?.kind === 'sight' && now - m.knows.at > 4000) m.knows = null;
   return seen;
 }
-export function rayLen(r: RunState, x: number, y: number, a: number, max: number) { const g = blockGrid(r); for (let d = 8; d < max; d += 4) { const tx=tileOf(x+Math.cos(a)*d),ty=tileOf(y+Math.sin(a)*d); if(tx<0||ty<0||tx>=WW||ty>=WH)return d; const b=g[ty*WW+tx]; if (b === 1 || b === 2 || b === 3 || b === 5) return d; } return max; }
+export function rayLen(r: RunState, x: number, y: number, a: number, max: number) { const g = blockGrid(r), thin = hasEdges(r); let px = tileOf(x), py = tileOf(y);
+  for (let d = thin ? 4 : 8; d < max; d += 4) { const tx=tileOf(x+Math.cos(a)*d),ty=tileOf(y+Math.sin(a)*d); if(tx<0||ty<0||tx>=WW||ty>=WH)return d;
+    if (thin && (tx !== px || ty !== py)) { if (edgeBlocksMove(r, px, py, tx, ty)) return d; px = tx; py = ty; }   // a thin wall on the border just crossed
+    if (d < 8) continue; const b=g[ty*WW+tx]; if (b === 1 || b === 2 || b === 3 || b === 5) return d; } return max; }
 
 // ---------- player damage ----------
 export function hurtPlayer(gs: GameState, dmg: number, fx0: number, fy0: number, cause: string, now: number, kb = 140, groundHit = cause === 'fire' || cause === 'lava') {
@@ -624,12 +632,13 @@ function wearTool(gs: GameState, slot: number, now: number) {
 
 // ---------- creatures ----------
 function astar(r: RunState, sx: number, sy: number, gx: number, gy: number, limit = 700): number[] | null {
-  const g = blockGrid(r); const open: [number, number][] = [[0, sy * WW + sx]]; const came = new Map<number, number>(); const cost = new Map<number, number>([[sy * WW + sx, 0]]); const goal = gy * WW + gx; let n = 0;
+  const g = blockGrid(r), thin = hasEdges(r); const open: [number, number][] = [[0, sy * WW + sx]]; const came = new Map<number, number>(); const cost = new Map<number, number>([[sy * WW + sx, 0]]); const goal = gy * WW + gx; let n = 0;
   while (open.length && n++ < limit) {
     let bi = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i; const [, cur] = open.splice(bi, 1)[0];
     if (cur === goal) { const path = [cur]; let c = cur; while (came.has(c)) { c = came.get(c)!; path.push(c); } return path.reverse(); }
     const cx = cur % WW, cy = (cur / WW) | 0;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= WW || ny >= WH) continue; const j = ny * WW + nx; const b = g[j]; if ((b !== 0 && b !== 4) && j !== goal) continue;
+      if (thin && edgeBlocksStep(r, cx, cy, dx, dy)) continue;   // a thin wall, fence or closed door on the border between the two tiles
       const nc = cost.get(cur)! + (b === 4 ? 3 : 1); if (nc < (cost.get(j) ?? 1e9)) { cost.set(j, nc); came.set(j, cur); open.push([nc + Math.abs(nx - gx) + Math.abs(ny - gy), j]); } }
   }
   return null;
@@ -655,6 +664,21 @@ function steer(gs: GameState, m: Creature, tx: number, ty: number, sp: number, d
   const hit = moveBody(r, m, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt, 4, 'creature');
   if (hit) bashAhead(gs, m, a, now);
 }
+/** The closed edge piece a creature at tile (mx, my), heading `a`, is pushing on: the border it faces first, then the
+ *  border beside it when it is sliding along a corner. */
+function thinBarrier(r: RunState, m: { x: number; y: number }, a: number, mx: number, my: number): Entity | undefined {
+  if (!hasEdges(r)) return undefined;
+  const dx = Math.cos(a), dy = Math.sin(a), sx = dx >= 0 ? 1 : -1, sy = dy >= 0 ? 1 : -1;
+  const order: [number, number][] = Math.abs(dx) >= Math.abs(dy) ? [[sx, 0], [0, sy]] : [[0, sy], [sx, 0]];
+  for (const [ox, oy] of order) {
+    if (!edgeBlocksStep(r, mx, my, ox, oy)) continue;
+    // Only a border the body is actually up against (within its radius + the strip), not one across the tile.
+    const gap = ox ? (ox > 0 ? (mx + 1) * TILE - m.x : m.x - mx * TILE) : (oy > 0 ? (my + 1) * TILE - m.y : m.y - my * TILE);
+    if (gap > 9) continue;
+    const e = edgeBetween(r, mx, my, mx + ox, my + oy); if (e) return e;
+  }
+  return undefined;
+}
 let offlineImpacts: Map<string, { name: string; before: number; after: number; destroyed: boolean }> | null = null;
 let offlineStructureChange = 0;
 function bashAhead(gs: GameState, m: Creature, a: number, now: number) {
@@ -662,7 +686,9 @@ function bashAhead(gs: GameState, m: Creature, a: number, now: number) {
   // and committed charges may hit it. Wandering and ordinary melee cannot.
   const canBash = m.elder ? !!m.knows : CREATURES[m.type]?.style === 'charge' && (m.state === 'attack' || m.knows?.kind === 'trace');
   const r = gs.run!; if (!canBash || (m.cd > 0 && m.state !== 'attack')) return; const tx = tileOf(m.x + Math.cos(a) * 10), ty = tileOf(m.y + Math.sin(a) * 10);
-  const e = entsAt(r, tx, ty).find(e => e.kind === 'struct' && (STRUCTS[e.type!].block)); if (!e) return;
+  // A block structure on the tile ahead, or the thin wall, fence or closed door on the border the creature is pressed against.
+  const mx = tileOf(m.x), my = tileOf(m.y);
+  const e = entsAt(r, tx, ty).find(e => e.kind === 'struct' && !e.edge && (STRUCTS[e.type!].block)) ?? thinBarrier(r, m, a, mx, my); if (!e) return;
   const dmg = m.elder ? (lookupElderDef(m.elder.key)?.dmg ?? 28) * 2 : CREATURES[m.type].dmg; const before = e.hp!; e.hp! = Math.max(0, before - dmg); m.cd = 900;
   if (offlineImpacts && (e.owner === undefined || e.owner === 'player')) { const prior = offlineImpacts.get(e.id); offlineImpacts.set(e.id, { name: STRUCTS[e.type!].name, before: prior?.before ?? before, after: e.hp!, destroyed: e.hp! <= 0 }); }
   (m as any).prov = true; // R5 law: battering a structure is hostility to the home — same eligibility source as being damaged.

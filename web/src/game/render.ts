@@ -42,6 +42,7 @@ import { HERO_FRAMES } from './hero-art';
 import { drawAdventurer, drawAdventurerEquipment } from './avatar-presentation';
 import { gradeWorld, bloomStrength, shakeScale, flashScale } from '../visual/direction';
 import { invWeight, carryLimit } from './engine';
+import { canonEdge, edgePos } from './edges';
 
 const CH = 16; const chunkCache = new Map<number, HTMLCanvasElement>();
 let creatureAtlasesBooted = false;
@@ -240,7 +241,10 @@ export function getMapCanvas(run?: RunState) {
   g.putImageData(img, 0, 0); return mapCanvas;
 }
 
-export interface RenderOpts { buildType: string | null; reclaim: boolean; mouseX: number; mouseY: number; target: { x: number; y: number } | null; time: number; working?: boolean }
+/** One piece of a build plan drawn as a ghost: green can be built now, amber waits (for a floor, for materials, for the
+ *  player to come closer), red cannot stand there. `edge` highlights a placed piece the upgrade / repair / dismantle tool points at. */
+export interface BuildGhost { type: string; tx: number; ty: number; side?: 'n' | 'e' | 's' | 'w'; tone: 'ok' | 'wait' | 'no' | 'pick' }
+export interface RenderOpts { buildType: string | null; reclaim: boolean; mouseX: number; mouseY: number; target: { x: number; y: number } | null; time: number; working?: boolean; ghosts?: BuildGhost[]; ghostOnly?: boolean }
 // ---------- main draw ----------
 export function draw(g: CanvasRenderingContext2D, gs: GameState, now: number, dtMs: number, o: RenderOpts) {
   const r = gs.run!; const A = getArt(); const w = getWorld(); const p = r.player; const time = o.time;
@@ -306,7 +310,7 @@ export function draw(g: CanvasRenderingContext2D, gs: GameState, now: number, dt
   for (let ty = vy0; ty <= vy1 + 1 && ty < WH; ty++) for (let tx = vx0; tx <= vx1; tx++) {
     const s = sourceAt(r, tx, ty, now); if (!s) continue; if (life.undergroundHides(r, tx * 16 + 8, ty * 16 + 8)) continue; if (s.stock <= 0 && entsAt(r, tx, ty).length) continue; list.push({ y: ty * 16 + 14, f: () => drawSource(g, r, s, tx, ty, time, p) });
   }
-  for (const e of ents) { if (e.x < cx - 40 || e.x > cx + viewW + 40 || e.y < cy - 20 || e.y > cy + viewH + 60) continue; if (e.kind === 'struct' && ['floor', 'roof'].includes(STRUCTS[e.type!].layer)) continue; if (e.type === 'garden' || e.type === 'spikes') continue; list.push({ y: e.y + (e.kind === 'drop' ? -2 : 6), f: () => drawEntity(g, r, e, time, now) }); }
+  for (const e of ents) { if (e.x < cx - 40 || e.x > cx + viewW + 40 || e.y < cy - 20 || e.y > cy + viewH + 60) continue; if (e.kind === 'struct' && ['floor', 'roof'].includes(STRUCTS[e.type!].layer)) continue; if (e.type === 'garden' || e.type === 'spikes') continue; list.push({ y: e.y + (e.kind === 'drop' ? -2 : e.edge === 'n' ? 3 : 6), f: () => drawEntity(g, r, e, time, now) }); }
   for(const q of r.natureTrees||[]){const x=q.tx*TILE,y=q.ty*TILE;if(!life.undergroundHides(r,x+8,y+8)&&x>=cx-32&&x<cx+viewW+32&&y>=cy-32&&y<cy+viewH+32)list.push({y:y+14,f:()=>{const ta=LIVING_TREES.oak[(q.tx+q.ty)%LIVING_TREES.oak.length];life.drawLivingTree(g,ta,x+8,y+16,q.tx*7+q.ty,1,false);}});}
   for (const m of r.creatures) { if (((m as any).floor ?? 0) !== activeFloor(r)) continue; if (life.undergroundHides(r, m.x, m.y)) continue; if (m.x < cx - 40 || m.x > cx + viewW + 40 || m.y < cy - 40 || m.y > cy + viewH + 60) continue; list.push({ y: m.y + 4, f: () => drawCreature(g, r, m, time, now) }); }
   // Humans — projected from the authoritative HumanWorld ledger, drawn once per actor.
@@ -375,7 +379,8 @@ export function draw(g: CanvasRenderingContext2D, gs: GameState, now: number, dt
   drawFx(g, dtMs, time);
   life.drawAir(g);
   // build ghost / target
-  if (o.buildType || o.reclaim) { const tx = Math.floor(o.mouseX / 16), ty = Math.floor(o.mouseY / 16);
+  if (o.ghosts?.length) drawBuildGhosts(g, o.ghosts);
+  if ((o.buildType || o.reclaim) && !o.ghostOnly) { const tx = Math.floor(o.mouseX / 16), ty = Math.floor(o.mouseY / 16);
     if (o.buildType) { const why = buildReason(gs, o.buildType, tx, ty); const spr = o.buildType === 'farm_controller' ? A.st.gen : A.st[o.buildType]; g.globalAlpha = 0.65; if (spr) g.drawImage(spr, tx * 16 + 8 - spr.width / 2, ty * 16 + 16 - spr.height + (STRUCTS[o.buildType].layer === 'roof' ? -2 : 0)); g.globalAlpha = 1; g.strokeStyle = why ? '#ff4a3a' : '#7aff6a'; g.lineWidth = 1; g.strokeRect(tx * 16 + 0.5, ty * 16 + 0.5, 15, 15); }
     else { g.strokeStyle = '#ffb040'; g.setLineDash([2, 2]); g.strokeRect(tx * 16 + 0.5, ty * 16 + 0.5, 15, 15); g.setLineDash([]); } }
   if (o.target) { const bob = Math.round(Math.sin(time / 160) * 1.5); g.fillStyle = '#ffe27a'; const X = Math.round(o.target.x), Y = Math.round(o.target.y) - 20 + bob; g.fillRect(X - 2, Y, 5, 1); g.fillRect(X - 1, Y + 1, 3, 1); g.fillRect(X, Y + 2, 1, 1); }
@@ -426,6 +431,47 @@ function drawSource(g: CanvasRenderingContext2D, r: RunState, s: NonNullable<Ret
   shadow(g, X + 8, Y + 13, 6); g.drawImage(spr, X + jx, Y);
 }
 
+/** Sprite of an edge piece (edges.ts): `_h` on a north border, `_v` on a west border; doors and gates have an open form.
+ *  A lock module is drawn as the door it was fitted into. */
+function edgeSprite(type: string, side: 'n' | 'w', open: boolean, host?: string) {
+  const A = getArt(), base = type === 'door_powered' ? (host && A.st[host] ? host : 'door_edge_iron') : type;
+  return A.st[base + (side === 'w' ? '_v' : '') + (open ? '_open' : '')] ?? A.st[base + (side === 'w' ? '_v' : '')] ?? A.st[base];
+}
+/** Where the sprite of an edge piece goes, from the pixel centre of its border. East-west pieces stand 16 px (fences 10)
+ *  above the border and reach 2 px below it; north-south pieces are 4 px wide, centred on the border, and end 2 px
+ *  below the south end of it. */
+function edgeSpriteAt(spr: HTMLCanvasElement, side: 'n' | 'w', X: number, Y: number): [number, number] {
+  return side === 'n' ? [X - 8, Y + 2 - spr.height] : [X - 2, Y + 10 - spr.height];
+}
+function drawEdgePiece(g: CanvasRenderingContext2D, e: Entity) {
+  const A = getArt(), X = Math.round(e.x), Y = Math.round(e.y), side = e.edge!;
+  const spr = edgeSprite(e.type!, side, !!e.open, e.poweredHost); if (!spr) return;
+  const [dx, dy] = edgeSpriteAt(spr, side, X, Y); g.drawImage(spr, dx, dy);
+  const frac = e.maxHp ? (e.hp ?? 0) / e.maxHp : 1, kind = STRUCTS[e.type!]?.edge;
+  if (side === 'n' && frac < 0.67 && (kind === 'wall' || kind === 'window')) g.drawImage(frac < 0.34 ? A.st.edge_crack_2 : A.st.edge_crack_1, X - 8, Y - 12);
+  if (e.electricDoor) { g.fillStyle = '#e2bf52'; if (side === 'n') g.fillRect(X + 3, Y - 9, 3, 3); else g.fillRect(X - 1, Y - 2, 3, 3); }
+  if (frac < 0.9) { g.fillStyle = '#140c14'; g.fillRect(X - 6, Y + 4, 12, 3); g.fillStyle = '#ffb04a'; g.fillRect(X - 5, Y + 5, Math.round(10 * frac), 1); }
+}
+/** The ghosts of a build plan, over everything on the ground. */
+function drawBuildGhosts(g: CanvasRenderingContext2D, ghosts: BuildGhost[]) {
+  const A = getArt(), TONE = { ok: '#7aff6a', wait: '#ffd24a', no: '#ff4a3a', pick: '#ffb040' } as const;
+  for (const gh of ghosts) {
+    const d = STRUCTS[gh.type]; if (!d) continue; const col = TONE[gh.tone];
+    if (d.layer === 'edge' && gh.side) {
+      const k = canonEdge(gh.tx, gh.ty, gh.side), pos = edgePos(k.tx, k.ty, k.side), spr = edgeSprite(gh.type, k.side, false);
+      if (spr && gh.tone !== 'pick') { const [dx, dy] = edgeSpriteAt(spr, k.side, pos.x, pos.y); g.globalAlpha = gh.tone === 'ok' ? 0.7 : 0.4; g.drawImage(spr, dx, dy); g.globalAlpha = 1; }
+      g.fillStyle = col; g.globalAlpha = gh.tone === 'ok' || gh.tone === 'pick' ? 0.9 : 0.6;
+      if (k.side === 'n') g.fillRect(pos.x - 8, pos.y - 1, 16, 2); else g.fillRect(pos.x - 1, pos.y - 8, 2, 16);
+      g.globalAlpha = 1; continue;
+    }
+    const spr = gh.type === 'farm_controller' ? A.st.gen : A.st[gh.type];
+    if (spr && gh.tone !== 'pick') { g.globalAlpha = gh.tone === 'ok' ? 0.6 : 0.35; g.drawImage(spr, gh.tx * 16 + 8 - spr.width / 2, gh.ty * 16 + 16 - spr.height + (d.layer === 'roof' ? -10 : 0)); g.globalAlpha = 1; }
+    g.strokeStyle = col; g.lineWidth = 1; g.globalAlpha = gh.tone === 'ok' || gh.tone === 'pick' ? 1 : 0.7;
+    if (d.layer === 'roof') { g.setLineDash([2, 2]); g.strokeRect(gh.tx * 16 + 0.5, gh.ty * 16 - 9.5, 15, 15); g.setLineDash([]); }
+    else g.strokeRect(gh.tx * 16 + 0.5, gh.ty * 16 + 0.5, 15, 15);
+    g.globalAlpha = 1;
+  }
+}
 function drawEntity(g: CanvasRenderingContext2D, r: RunState, e: Entity, time: number, now: number) {
   const A = getArt(); const X = Math.round(e.x), Y = Math.round(e.y);
   switch (e.kind) {
@@ -548,6 +594,7 @@ function drawEntity(g: CanvasRenderingContext2D, r: RunState, e: Entity, time: n
     case 'evac': { g.drawImage(A.st.evac, X - 8, Y - 34); if (Math.floor(time / 500) % 2) { g.fillStyle = '#ff5a3a'; g.fillRect(X - 1, Y - 32, 3, 2); } return; }
     case 'door': { g.drawImage(e.open ? A.st.poi_door_open : A.st.poi_door, X - 8, Y - 16); return; }
     case 'struct': {
+      if (e.edge) { drawEdgePiece(g, e); return; }
       const d = STRUCTS[e.type!]; let spr = A.st[e.type!];
       if (e.type==='power_cable'||e.type==='power_switch'||e.type==='pressure_switch') {
         g.fillStyle='#302b2a';g.fillRect(X-7,Y+2,14,4);g.fillStyle='#d99a38';g.fillRect(X-7,Y+3,14,2);g.fillRect(X-1,Y-4,2,11);

@@ -360,6 +360,63 @@ export function buildStructs() {
     R(g,7,0,2,16,'#8b602d');R(g,0,7,16,2,'#8b602d');
   },null);
   S.roof_tile = mk(16, 16, g => { for (let y = 0; y < 16; y += 4) for (let x = (y % 8 ? 0 : 2); x < 16; x += 4) { R(g, x, y, 4, 4, '#a84a32'); R(g, x, y + 3, 4, 1, '#6a2a1e'); P(g, x + 1, y, '#d07a5a'); } }, null);
+  // ---- Edge kit (29/11/2026): thin pieces that stand on the border between two tiles, three tiers. ----
+  // Same palettes and the same plank / course / plate marks as the block walls above. A piece is 14 px tall and 4 px
+  // thick. `_h` runs east-west: 16 x 18, a 4 px top and a 14 px face. `_v` runs north-south: 4 x 34, a 20 px top seen
+  // from above and the 14 px face of its south end. No outline: the pieces must join without a seam.
+  const TIER = {
+    wood: { top: '#b08050', topD: '#8a5e36', face: '#7a5230', line: '#4a2e1a', hi: '#c89a60', leaf: '#9a6a3e', band: '#4a4e56' },
+    stone: { top: '#c0c0c8', topD: '#9a9aa2', face: '#7a7a82', line: '#55555e', hi: '#d8d8de', leaf: '#6e4a2c', band: '#3a3e46' },
+    iron: { top: '#9aa4b2', topD: '#6a7280', face: '#525a66', line: '#3a3e46', hi: '#c9d1d8', leaf: '#6a7280', band: '#2c3038' },
+  } as const;
+  type TierKey = keyof typeof TIER;
+  /** The 14 px face of a wall, rows y0..y0+13, in the tier's own masonry. */
+  const face = (g: G, t: TierKey, x: number, y0: number, w: number) => {
+    const c = TIER[t]; R(g, x, y0, w, 14, c.face);
+    if (t === 'wood') { for (let k = x; k < x + w; k += 4) { R(g, k, y0, 1, 14, c.line); if (k + 2 < x + w) P(g, k + 2, y0 + 2 + (k % 8 ? 5 : 0), c.hi); } R(g, x, y0 + 6, w, 1, c.line); }
+    if (t === 'stone') for (let y = 0; y < 14; y += 4) { R(g, x, y0 + y, w, 1, c.line); for (let k = x + (y % 8 ? 0 : 4); k < x + w; k += 8) R(g, k, y0 + y, 1, 4, c.line); if (w > 6) P(g, x + 2 + (y % 8 ? 4 : 0), y0 + y + 2, c.hi); }
+    if (t === 'iron') { R(g, x, y0, w, 1, c.topD); R(g, x, y0 + 7, w, 1, c.line); for (let k = x; k < x + w; k += 8) { R(g, k, y0, 1, 14, c.line); for (const ry of [2, 5, 9, 12]) if (k + 2 < x + w) P(g, k + 2, y0 + ry, c.hi); } }
+    R(g, x, y0 + 13, w, 1, c.line);
+  };
+  /** The top of an east-west piece: 16 x 4. */
+  const topH = (g: G, t: TierKey) => { const c = TIER[t]; R(g, 0, 0, 16, 4, c.topD); R(g, 0, 0, 16, 1, c.top); if (t !== 'iron') for (let x = 3; x < 16; x += 4) P(g, x, 2, c.line); else for (let x = 2; x < 16; x += 4) P(g, x, 2, c.hi); R(g, 0, 3, 16, 1, 'rgba(0,0,0,0.35)'); };
+  /** The top of a north-south piece: 4 x 20, lit from the west. */
+  const topV = (g: G, t: TierKey, y0 = 0, len = 20) => { const c = TIER[t]; R(g, 0, y0, 4, len, c.topD); R(g, 0, y0, 1, len, c.top); R(g, 3, y0, 1, len, c.line); for (let y = y0 + 3; y < y0 + len; y += 4) P(g, t === 'iron' ? 2 : 1, y, t === 'iron' ? c.hi : c.line); };
+  const GLASS = '#3d5a66', SHINE = '#9fd0dc';
+  for (const t of ['wood', 'stone', 'iron'] as const) {
+    const c = TIER[t];
+    S[`wall_edge_${t}`] = mk(16, 18, g => { topH(g, t); face(g, t, 0, 4, 16); }, null);
+    S[`wall_edge_${t}_v`] = mk(4, 34, g => { topV(g, t); face(g, t, 0, 20, 4); }, null);
+    S[`window_edge_${t}`] = mk(16, 18, g => {
+      topH(g, t); face(g, t, 0, 4, 16);
+      R(g, 3, 7, 10, 8, c.line); R(g, 4, 8, 8, 6, GLASS); R(g, 4, 8, 8, 1, c.hi);
+      if (t === 'iron') for (const x of [5, 7, 9, 11]) R(g, x, 8, 1, 6, c.top);            // bars
+      else { R(g, 7, 8, 2, 6, c.topD); R(g, 4, 11, 8, 1, c.topD); P(g, 5, 9, SHINE); P(g, 10, 12, SHINE); }
+    }, null);
+    S[`window_edge_${t}_v`] = mk(4, 34, g => { topV(g, t); face(g, t, 0, 20, 4); R(g, 0, 6, 4, 8, c.line); R(g, 1, 7, 2, 6, GLASS); P(g, 1, 8, SHINE); if (t === 'iron') { P(g, 1, 10, c.top); P(g, 2, 10, c.top); } }, null);
+    // Door and frame in one piece. Closed: the leaf fills the frame. Open: the frame stays and the leaf stands swung aside.
+    const leafH = (g: G) => { R(g, 2, 4, 12, 14, c.leaf); R(g, 2, 7, 12, 1, c.band); R(g, 2, 14, 12, 1, c.band); R(g, 7, 4, 1, 14, 'rgba(0,0,0,0.28)'); P(g, 11, 11, '#e0c060'); if (t === 'iron') for (const [x, y] of [[3, 5], [12, 5], [3, 16], [12, 16]]) P(g, x, y, c.hi); R(g, 2, 17, 12, 1, c.line); };
+    const frameH = (g: G) => { topH(g, t); face(g, t, 0, 4, 2); face(g, t, 14, 4, 2); R(g, 0, 0, 16, 1, c.hi); };
+    S[`door_edge_${t}`] = mk(16, 18, g => { frameH(g); leafH(g); }, null);
+    S[`door_edge_${t}_open`] = mk(16, 18, g => { frameH(g); R(g, 2, 4, 2, 14, c.leaf); R(g, 3, 4, 1, 14, c.band); R(g, 2, 17, 2, 1, c.line); }, null);
+    S[`door_edge_${t}_v`] = mk(4, 34, g => { topV(g, t); R(g, 0, 4, 4, 12, c.leaf); R(g, 0, 4, 4, 1, c.band); R(g, 0, 15, 4, 1, c.band); R(g, 0, 4, 1, 12, c.hi); P(g, 2, 10, '#e0c060'); face(g, t, 0, 20, 4); }, null);
+    S[`door_edge_${t}_v_open`] = mk(14, 34, g => { topV(g, t, 0, 4); topV(g, t, 16, 4); R(g, 0, 4, 1, 12, c.top); R(g, 3, 4, 1, 12, c.line);   // the lintel over the opening
+      R(g, 4, 2, 10, 2, c.leaf); R(g, 4, 3, 10, 1, c.band); P(g, 12, 2, '#e0c060'); face(g, t, 0, 20, 4); }, null);
+  }
+  // Fence and gate: 8 px tall, so a walker is seen over them. `_h` is 16 x 12, `_v` is 4 x 28.
+  const POST = '#8e5e35', CAP = '#c39355', RAIL = '#b48449', RAILD = '#6b492b', GATE = '#c9a064';
+  const postH = (g: G, x: number) => { R(g, x, 1, 2, 11, POST); R(g, x, 1, 2, 1, CAP); R(g, x, 11, 2, 1, RAILD); };
+  S.fence_edge_wood = mk(16, 12, g => { R(g, 0, 4, 16, 2, RAIL); R(g, 0, 8, 16, 2, RAILD); R(g, 0, 4, 16, 1, CAP); for (const x of [0, 7, 14]) postH(g, x); }, null);
+  S.fence_edge_wood_v = mk(4, 28, g => { R(g, 1, 0, 2, 20, RAIL); R(g, 2, 0, 1, 20, RAILD); R(g, 0, 0, 4, 3, POST); R(g, 0, 0, 4, 1, CAP); R(g, 0, 3, 4, 8, POST); R(g, 3, 3, 1, 8, RAILD); R(g, 0, 20, 4, 8, POST); R(g, 0, 20, 4, 1, CAP); R(g, 0, 27, 4, 1, RAILD); }, null);
+  S.door_fence_wood = mk(16, 12, g => { R(g, 2, 3, 12, 2, GATE); R(g, 2, 8, 12, 2, GATE); R(g, 2, 9, 12, 1, RAILD); for (let k = 0; k < 6; k++) { P(g, 3 + k * 2, 4 + k, RAIL); P(g, 4 + k * 2, 4 + k, RAIL); } R(g, 12, 6, 1, 2, '#4a4e56'); postH(g, 0); postH(g, 14); }, null);
+  S.door_fence_wood_open = mk(16, 12, g => { postH(g, 0); postH(g, 14); R(g, 2, 3, 1, 8, GATE); R(g, 3, 3, 1, 8, RAILD); }, null);
+  S.door_fence_wood_v = mk(4, 28, g => { R(g, 1, 3, 2, 17, GATE); R(g, 2, 3, 1, 17, RAILD); for (const y of [6, 10, 14]) P(g, 1, y, RAIL); R(g, 0, 0, 4, 3, POST); R(g, 0, 0, 4, 1, CAP); R(g, 0, 3, 4, 8, POST); R(g, 3, 3, 1, 8, RAILD); R(g, 0, 20, 4, 8, POST); R(g, 0, 20, 4, 1, CAP); R(g, 0, 27, 4, 1, RAILD); }, null);
+  S.door_fence_wood_v_open = mk(14, 28, g => { R(g, 0, 0, 4, 3, POST); R(g, 0, 0, 4, 1, CAP); R(g, 0, 3, 4, 8, POST); R(g, 3, 3, 1, 8, RAILD); R(g, 0, 20, 4, 8, POST); R(g, 0, 20, 4, 1, CAP); R(g, 0, 27, 4, 1, RAILD); R(g, 4, 1, 10, 2, GATE); R(g, 4, 2, 10, 1, RAILD); }, null);
+  // Damage: two crack overlays for the 14 px face of any wall.
+  S.edge_crack_1 = mk(16, 14, g => { for (const [x, y] of [[4, 1], [4, 2], [5, 3], [5, 4], [6, 5], [11, 7], [11, 8], [12, 9], [12, 10]]) P(g, x, y, 'rgba(20,12,20,0.75)'); }, null);
+  S.edge_crack_2 = mk(16, 14, g => { for (const [x, y] of [[4, 1], [4, 2], [5, 3], [5, 4], [6, 5], [7, 6], [6, 7], [5, 8], [5, 9], [11, 2], [10, 3], [11, 4], [11, 7], [11, 8], [12, 9], [12, 10], [13, 11], [9, 10], [8, 11], [8, 12], [2, 11], [3, 12]]) P(g, x, y, 'rgba(20,12,20,0.8)'); P(g, 6, 6, '#140c14'); P(g, 12, 8, '#140c14'); }, null);
+  S.floor_iron = mk(16, 16, g => { R(g, 0, 0, 16, 16, '#6a7280'); for (const [x, y] of [[0, 0], [8, 0], [0, 8], [8, 8]]) { R(g, x, y, 8, 1, '#9aa4b2'); R(g, x, y + 7, 8, 1, '#3a3e46'); R(g, x + 7, y, 1, 8, '#4a505a'); P(g, x + 1, y + 2, '#c9d1d8'); P(g, x + 5, y + 2, '#c9d1d8'); P(g, x + 1, y + 5, '#c9d1d8'); P(g, x + 5, y + 5, '#c9d1d8'); } for (let k = 0; k < 6; k++) P(g, 2 + k * 2, 3 + ((k * 5) % 9), '#5a626e'); }, null);
+  S.roof_iron = mk(16, 16, g => { for (let x = 0; x < 16; x += 4) { R(g, x, 0, 4, 16, '#7a8696'); R(g, x, 0, 1, 16, '#c9d1d8'); R(g, x + 3, 0, 1, 16, '#4a505a'); } R(g, 0, 7, 16, 1, '#3a3e46'); R(g, 0, 15, 16, 1, '#3a3e46'); for (let x = 1; x < 16; x += 4) { P(g, x, 6, '#e6edf2'); P(g, x, 14, '#e6edf2'); } }, null);
   S.roof_tin = mk(16, 16, g => { R(g, 0, 0, 16, 16, '#7a8288'); for (let x = 0; x < 16; x += 3) R(g, x, 0, 1, 16, '#5a6268'); for (let k = 0; k < 6; k++) P(g, hash2(k, 1, 3) * 16 | 0, hash2(k, 2, 3) * 16 | 0, '#a0602a'); }, null);
   S.roof_wood = mk(16, 16, g => { for (let y = 0; y < 16; y += 2) R(g, 0, y, 16, 2, y % 4 ? '#7a5230' : '#6a4426'); for (let x = 0; x < 16; x += 5) R(g, x, 0, 1, 16, '#4a2e1a'); }, null);
   S.roof_hull = mk(16, 16, g => { for (let y = 0; y < 16; y += 3) R(g, 0, y, 16, 3, y % 6 ? '#5a3e2a' : '#4a3020'); for (let k = 0; k < 4; k++) P(g, hash2(k, 5, 3) * 16 | 0, hash2(k, 6, 3) * 16 | 0, '#2a6a6a'); }, null);

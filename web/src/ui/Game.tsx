@@ -7,7 +7,7 @@ import * as vfxDirector from '../game/vfx/director';
 import { VFX_TEST_KIT } from '../game/vfx/testkit';
 import { vfxTestSummonBoss } from '../veyra05/ecosystem';
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { BAL, TILE, WW, VIEW_W, VIEW_H, HOUR, type GameState } from '../game/core';
+import { BAL, TILE, WW, WH, VIEW_W, VIEW_H, HOUR, type GameState, type Entity } from '../game/core';
 import { setViewSize, viewInsetX, viewInsetY, viewW, viewH } from '../game/viewport';
 import { ITEMS, STRUCTS, ELDERS, CREATURES, STRUCTURE_UPGRADES } from '../game/catalog';
 import { TAMING_SPECIES, deterministicAnimalSex } from '../game/husbandry';
@@ -60,7 +60,12 @@ import { triggerQaEvent, qaCycleBikeState, type QaPresetId } from '../game/qa-sa
 import { ElderBossHUD, RagnarokStrip, CoreReserveStrip, AirdropCard, DeathRecoveryOverlay, QaSandboxDrawer } from './EventExperiences';
 import { ExperienceStage, FieldPickupLayer, EventFeed, type FieldPickup, type FeedLine } from './ExperienceStage';
 import { SurvivorScreen } from './SurvivorScreen';
-import { BuildBar, BUILD_KIT, BUILD_PAGES, type BuildTool, placeHint } from './BuildBar';
+import { BuildBar, BUILD_KIT, BUILD_PAGES, type BuildTool, placeHint, waitHint } from './BuildBar';
+import { edgeAt, nearestEdge } from '../game/edges';
+import { hammerPlan, ghostsOf, summarize, raisePlan, pickPlaced, isTemplateTool, shiftPlan } from './build-hammer';
+import { checkPlan, normalizePlan, type PlanPiece, type PlanCheck } from '../game/build-plan';
+import { HOUSE_TEMPLATES } from '../game/build-templates';
+import type { BuildGhost } from '../game/render';
 import { clearSlotInteraction, getHoverSlot, getKeyboardPick, DragGhost } from './dragSlots';
 import { loadJourney, flushJourney, ingestJourney, resolveTrack, rerollDaily, recordWorldMoment, markChronicleSeen, lessonState, type JourneyStore, type JourneyEvent, type TrackRef, type QuickJumpTarget } from '../game/journey';
 import { directCues, standingIssues, ragnarokCinematic, eldersWakeCinematic, type Flare, type Cinematic, type Issue } from '../game/attention';
@@ -109,10 +114,15 @@ export default function Game({
   const [fieldPickups, setFieldPickups] = useState<FieldPickup[]>([]);
   const [feed, setFeed] = useState<FeedLine[]>([]);
   const [buildMode, setBuildMode] = useState(false);
-  const [buildTool, setBuildTool] = useState<BuildTool>('wall_wood');
+  const [buildTool, setBuildTool] = useState<BuildTool>('floor_wood');
   const buildToolRef=useRef<BuildTool>(buildTool); buildToolRef.current=buildTool;
   const buildModeRef = useRef(buildMode); buildModeRef.current = buildMode;
-  const lastPieceRef = useRef<BuildTool>('wall_wood');
+  const lastPieceRef = useRef<BuildTool>('floor_wood');
+  // The build hammer (ui/build-hammer.ts): fill mode, template turn, the drag in progress, and the blueprint, which is
+  // the part of a plan that waits for the player to come closer or to bring materials. None of it is saved.
+  const hammer = useRef<{ fill: boolean; turns: number; drag: { wx: number; wy: number } | null; blueprint: PlanPiece[]; bpAt: number; bpGhosts: BuildGhost[]; key: string; at: number; checks: PlanCheck[]; ghosts: BuildGhost[]; pick?: Entity; bpLeft?: PlanCheck[]; refused?: PlanCheck[]; origin?: [number, number, number] }>({ fill: false, turns: 0, drag: null, blueprint: [], bpAt: 0, bpGhosts: [], key: '', at: 0, checks: [], ghosts: [] });
+  const [hammerFill, setHammerFill] = useState(false); const [blueprintCount, setBlueprintCount] = useState(0);
+  const editLayerRef = useRef('auto');
   const feedbackSeen = useRef<Map<string, number>>(new Map());
   const fieldMerge = useRef<Map<string, { id: string; t: number }>>(new Map());
   const seenCores = useRef<Set<string>>(new Set());
@@ -246,12 +256,13 @@ export default function Game({
   }, []);
   useEffect(() => { const t = window.setInterval(() => { const n = Date.now(); setFeed(cur => cur.some(l => n - l.at > 4200) ? cur.filter(l => n - l.at <= 4200) : cur); }, 500); return () => window.clearInterval(t); }, []);
   const applyTool = useCallback((t: BuildTool) => {
-    setBuildTool(t); if ((BUILD_KIT as readonly string[]).includes(t)) lastPieceRef.current = t;
+    setBuildTool(t); if ((BUILD_KIT as readonly string[]).includes(t) || isTemplateTool(t)) lastPieceRef.current = t;
+    hammer.current.drag = null; hammer.current.key = '';
     setUpgradeMode(t === 'upgrade'); setRepairMode(t === 'repair'); setReclaim(t === 'reclaim');
     setBuildType((BUILD_KIT as readonly string[]).includes(t) ? t : null);
   }, []);
   const enterBuild = useCallback((t?: BuildTool) => { setPanel(null); setBuildMode(true); applyTool(t ?? lastPieceRef.current); }, [applyTool]);
-  const exitBuild = useCallback(() => { setBuildMode(false); setBuildType(null); setReclaim(false); setRepairMode(false); setUpgradeMode(false); }, []);
+  const exitBuild = useCallback(() => { hammer.current.drag = null; setBuildMode(false); setBuildType(null); setReclaim(false); setRepairMode(false); setUpgradeMode(false); }, []);
   const dismissExperience = useCallback((id: string) => setExperiences(current => current.filter(v => v.id !== id)), []);
   useEffect(() => {
     if (!initialBanner) return;
@@ -309,7 +320,43 @@ export default function Game({
     else if (!(res as any).dup) { toast((res as any).reason, 'bad'); playAll(refusalRoute(type, String((res as any).reason ?? ''))); }
     rerender(); return res;
   }, [gs, floatItem]);
-  const api: Api = { gs, now: () => Date.now(), act, toast, open: (p) => { setPanel(p); setSel(null); }, panel, sel, setSel, setBuild: setBuildType, buildType, reclaim, setReclaim, repairMode, setRepairMode, setUpgradeMode, sfx: (t) => sfx({ type: t }), rerender };
+  /** One intent of a batch (a dragged plan, the blueprint): no toast and no sound of its own; the batch speaks once. */
+  const quiet = (type: string, payload: Record<string, any>): boolean => {
+    const now = Date.now(); if (!syncWorld(gs, now)) return false;
+    const res = dispatch(gs, mkIntent(type, payload), now);
+    if (res.ok && res.receipt) sfxSpoken.current.add(res.receipt);
+    return res.ok;
+  };
+  /** Once a frame while the build bar is open: raise what the blueprint can raise, and work out the ghosts to draw. */
+  const hammerFrame = (now: number, wx: number, wy: number): BuildGhost[] => {
+    const h = hammer.current, r = gs.run!, tool = buildToolRef.current; h.pick = undefined;
+    // The blueprint is written in the tile numbers of the window the player is in. When the window moves the numbers
+    // move with it; on another storey the blueprint is dropped.
+    { const [ox, oy] = r.layoutId?.startsWith('veyra05-') ? windowOrigin(r) : [0, 0], fl = activeFloor(r), o = h.origin;
+      if (o && (o[0] !== ox || o[1] !== oy || o[2] !== fl)) {
+        h.blueprint = o[2] !== fl ? [] : shiftPlan(h.blueprint, ox - o[0], oy - o[1], WW, WH);
+        h.bpGhosts = []; h.bpAt = 0; h.drag = null; h.key = ''; setBlueprintCount(h.blueprint.length);
+      }
+      h.origin = [ox, oy, fl]; }
+    if (h.blueprint.length && now - h.bpAt > 300) {
+      h.bpAt = now;
+      const res = raisePlan(gs, h.blueprint, p => quiet('build', { struct: p.type, tx: p.tx, ty: p.ty, side: p.side }));
+      h.blueprint = res.left.map(c => ({ type: c.type, tx: c.tx, ty: c.ty, side: c.side })); h.bpGhosts = ghostsOf(res.left); h.bpLeft = res.left;
+      if (res.built) { sfx({ type: 'build' }); scheduleSave(); h.key = ''; }
+      if (res.refused.length) { h.refused = [...(h.refused ?? []), ...res.refused].slice(-40); toast(`${res.refused.length} cannot stand there · ${placeHint(res.refused[0].reason ?? '')}`, 'bad'); }
+      if (res.built || res.refused.length) { setBlueprintCount(h.blueprint.length); if (!h.blueprint.length && !res.refused.length) toast('Blueprint finished', 'ok'); }
+    } else if (!h.blueprint.length && h.bpGhosts.length) h.bpGhosts = [];
+    if ((BUILD_KIT as readonly string[]).includes(tool) || isTemplateTool(tool)) {
+      const plan = hammerPlan(r, tool, h.fill, h.turns, { wx, wy }, isTemplateTool(tool) ? null : h.drag);
+      const a = plan[0], b = plan[plan.length - 1], key = plan.length ? `${tool}|${plan.length}|${a.tx},${a.ty},${a.side}|${b.tx},${b.ty},${b.side}` : tool;
+      if (key !== h.key || now - h.at > 250) { h.key = key; h.at = now; h.checks = checkPlan(gs, plan); h.ghosts = ghostsOf(h.checks); }
+      return h.bpGhosts.length ? [...h.bpGhosts, ...h.ghosts] : h.ghosts;
+    }
+    h.checks = []; h.ghosts = [];
+    const hit = pickPlaced(r, wx, wy, editLayerRef.current, tool === 'upgrade'); h.pick = hit;
+    return hit?.edge ? [...h.bpGhosts, { type: hit.type!, tx: hit.tx!, ty: hit.ty!, side: hit.edge, tone: 'pick' }] : h.bpGhosts;
+  };
+  const api: Api = { gs, now: () => Date.now(), act, toast, open: (p) => { setPanel(p); setSel(null); }, panel, sel, setSel, setBuild: (k) => { if (k && (BUILD_KIT as readonly string[]).includes(k)) enterBuild(k as BuildTool); else setBuildType(k); }, buildType, reclaim, setReclaim, repairMode, setRepairMode, setUpgradeMode, sfx: (t) => sfx({ type: t }), rerender };
   const handleJump = useCallback((target: QuickJumpTarget) => {
     if (target === 'build') { enterBuild(); return; }
     if (buildModeRef.current) exitBuild();
@@ -448,6 +495,12 @@ export default function Game({
         setQaOpen(v => !v); sfx({ type: 'ui' }); return;
       }
       if (e.repeat) return;
+      if (buildModeRef.current && !panelRef.current && (e.code === 'KeyF' || e.code === 'KeyR')) {
+        // Build hammer: F toggles "wall it in" / "roof the whole floor"; R turns a house template a quarter turn.
+        if (e.code === 'KeyF') { hammer.current.fill = !hammer.current.fill; setHammerFill(hammer.current.fill); }
+        else hammer.current.turns = (hammer.current.turns + 1) & 3;
+        hammer.current.key = ''; sfx({ type: 'ui' }); e.preventDefault(); return;
+      }
       switch (e.code) {
         case 'Space': if (!panelRef.current) inp.current.roll = true; e.preventDefault(); break;
         case 'KeyQ': case 'KeyE': {
@@ -471,7 +524,7 @@ export default function Game({
           break;
         }
         case 'KeyB': if (buildModeRef.current) exitBuild(); else enterBuild(); break;
-        case 'KeyG': setEditLayer(v => { const a=['auto','wall','obj','roof','floor']; return a[(a.indexOf(v)+1)%a.length]; }); break;
+        case 'KeyG': setEditLayer(v => { const a=['auto','edge','obj','roof','floor']; return a[(a.indexOf(v)+1)%a.length]; }); break;
         case 'KeyU': enterBuild('upgrade'); break;
         case 'KeyX': enterBuild('reclaim'); break;
         case 'KeyV': enterBuild('repair'); break;
@@ -482,6 +535,7 @@ export default function Game({
           const n = +dm[1];
           if (buildModeRef.current) {
             const i=n===0?9:n-1;
+            if(isTemplateTool(buildToolRef.current)){if(HOUSE_TEMPLATES[i])applyTool(`tpl:${HOUSE_TEMPLATES[i].id}`);break;}
             const page=Object.values(BUILD_PAGES).find(parts=>
               (parts as readonly string[]).includes(buildToolRef.current)) ?? BUILD_PAGES.Foundation;
             if(page[i])applyTool(page[i] as BuildTool);
@@ -605,7 +659,8 @@ export default function Game({
       pfx.update(simDt,now);vfxDirector.update(simDt);pfx.tickStats(dt);
       consumeFX(e => { if(!vfxDirector.onEvent(e,gs)) pfxFromSimEvent(e); sfx(e); if(e.type==='spiritDepart'){spiritTarget.current=null;setToasts(t=>t.filter(v=>!v.text.startsWith('Destination set.')));toast('Departed. The cart stays behind.');} else if(e.type==='spiritArrive'){setToasts(t=>t.filter(v=>!v.text.startsWith('Destination set.')&&!v.text.startsWith('Departed.')));toast('Arrived — Signature charge spent.','ok');scheduleSave();} else if (e.type === 'toast') toast(e.text); else if (e.type === 'hitstop') hitstop.current = Math.max(hitstop.current, e.ms); else if (e.type === 'banner') setBanner({ text: e.text, sub: e.sub, id: now }); else if (e.type === 'discover') setBanner({ text: e.name, sub: 'Discovered', id: now }); else if (e.type === 'region') setBanner(b => (b && now - b.id < 2500 ? b : { text: e.name, id: now })); else if (e.type === 'pickup') { fieldActionsRef.current.add('harvested'); scheduleSave(); } else if (e.type === 'struct.destroyed') scheduleSave(); });
       keepCrisp();
-      if (!playerAtSea(gs.run)) draw(g, gs, now, dt, { buildType: buildRef.current, reclaim: reclaimRef.current || repairRef.current || upgradeRef.current, mouseX: i.mx, mouseY: i.my, target: target.current, time: t, working: panelRef.current?.kind === 'container' });
+      const ghosts = buildModeRef.current && !panelRef.current && !playerAtSea(gs.run) ? hammerFrame(now, i.mx, i.my) : undefined;
+      if (!playerAtSea(gs.run)) draw(g, gs, now, dt, { buildType: buildRef.current, reclaim: reclaimRef.current || repairRef.current || upgradeRef.current, mouseX: i.mx, mouseY: i.my, target: target.current, time: t, working: panelRef.current?.kind === 'container', ghosts, ghostOnly: buildModeRef.current && (!!buildRef.current || isTemplateTool(buildToolRef.current) || !!hammer.current.pick?.edge) });
       // close container panels when walking away
       const P = panelRef.current; if (P?.eid && gs.run.entities[P.eid]) { const e = gs.run.entities[P.eid]; if ((Math.hypot(e.x - gs.run.player.x, e.y - gs.run.player.y) > 3.4 * TILE || (e.kind === 'struct' && !clearWallLine(gs.run, gs.run.player, e)))) setPanel(null); } else if (P?.eid && !gs.run.entities[P.eid]) setPanel(null);
       // VISUAL ARENA audio: listener follows the camera; music is scheduled at
@@ -643,17 +698,28 @@ export default function Game({
   const onMouseDown = (e: React.MouseEvent) => {
     const shiftHeld = e.shiftKey; // B01: Shift+click in repair mode reinforces a wall/door with one Iron Plate
     initAudio(); const r = gs.run; if (!r || playerAtSea(r)) return; onMouseMove(e);
-    if (e.button === 2) { setBuildMode(false); coreAimRef.current=null;setCoreAim(null);inp.current.skill=undefined;inp.current.cancel = true; setBuildType(null); setReclaim(false); setRepairMode(false); setUpgradeMode(false); return; }
+    if (e.button === 2) { hammer.current.drag = null; setBuildMode(false); coreAimRef.current=null;setCoreAim(null);inp.current.skill=undefined;inp.current.cancel = true; setBuildType(null); setReclaim(false); setRepairMode(false); setUpgradeMode(false); return; }
     if (e.button !== 0) return;
     if ((e as any).nativeEvent) touchAim.current = null; // a real click or tap aims by itself; only the Hit button keeps the stick aim
     if (panel || coreAimRef.current) return;
     const wx = mouse.current.x + Math.round(cam.x), wy = mouse.current.y + Math.round(cam.y); const tx = Math.floor(wx / 16), ty = Math.floor(wy / 16);
-    if (buildType) { const res = act('build', { struct: buildType, tx, ty }); if (res.ok && buildType === 'escrow') setBuildType(null); return; }
+    // Build hammer: the button going down starts a drag; the plan goes up when it is released (onMouseUp).
+    if (buildMode && (buildType || isTemplateTool(buildTool))) { hammer.current.drag = { wx, wy }; hammer.current.key = ''; return; }
+    if (buildType) {
+      // The lock module goes into a door, and a thin door stands on a border: aim at the border nearest the pointer.
+      const edge = buildType === 'door_powered' ? nearestEdge(wx, wy) : null, onEdge = edge && edgeAt(r, edge.tx, edge.ty, edge.side) ? edge : null;
+      const res = act('build', onEdge ? { struct: buildType, tx: onEdge.tx, ty: onEdge.ty, side: onEdge.side } : { struct: buildType, tx, ty });
+      if (res.ok && buildType === 'escrow') setBuildType(null); return;
+    }
     if (upgradeMode || repairMode || reclaim) {
-      const order = ['wall', 'obj', 'roof', 'floor'];
-      const ents = entsAt(r, tx, ty).filter(x => x.kind === 'struct' && (editLayer === 'auto' || STRUCTS[x.type!].layer === editLayer) && (!upgradeMode || !!STRUCTURE_UPGRADES[x.type!]));
-      ents.sort((a,b)=>order.indexOf(STRUCTS[a.type!].layer)-order.indexOf(STRUCTS[b.type!].layer));
-      if (ents[0]) act(upgradeMode ? 'upgradeStructure' : repairMode ? 'repairStructure' : 'reclaim', repairMode ? { eid: ents[0].id, material: shiftHeld ? 'iron_plate' : undefined } : { eid: ents[0].id });
+      const hit = pickPlaced(r, wx, wy, editLayer, upgradeMode); const ents = hit ? [hit] : [];
+      if (hit && upgradeMode && shiftHeld) {
+        // Every piece of this kind within reach, nearest first; each one is its own upgrade and pays its own cost.
+        const same = Object.values(r.entities).filter(x => x.kind === 'struct' && x.type === hit.type && onActiveFloor(r, x) && Math.hypot(x.x - r.player.x, x.y - r.player.y) <= 4.6 * TILE).sort((a, b) => Math.hypot(a.x - r.player.x, a.y - r.player.y) - Math.hypot(b.x - r.player.x, b.y - r.player.y));
+        let done = 0; for (const x of same) if (quiet('upgradeStructure', { eid: x.id })) done++;
+        if (done) { sfx({ type: 'build' }); scheduleSave(); toast(`Upgraded ${done} piece${done === 1 ? '' : 's'}`, 'ok'); rerender(); } else act('upgradeStructure', { eid: hit.id });
+      }
+      else if (ents[0]) act(upgradeMode ? 'upgradeStructure' : repairMode ? 'repairStructure' : 'reclaim', repairMode ? { eid: ents[0].id, material: shiftHeld ? 'iron_plate' : undefined } : { eid: ents[0].id });
       else if (reclaim && editLayer === 'auto') { const cart=Object.values(r.entities).find(x=>x.kind==='cart'&&Math.hypot(x.x-wx,x.y-wy)<12); if(cart) act('reclaim',{eid:cart.id}); else toast('No matching structure there.'); }
       else toast('No matching structure there. Use G to change layer.'); return;
     }
@@ -666,7 +732,25 @@ export default function Game({
     }
     inp.current.attackPressed = true; inp.current.attack = true;
   };
-  const onMouseUp = () => { inp.current.attack = false; };
+  const onMouseUp = () => {
+    inp.current.attack = false;
+    const h = hammer.current, r = gs.run; if (!h.drag || !r) return;
+    const drag = h.drag; h.drag = null; h.key = '';
+    const tool = buildToolRef.current; if (!buildModeRef.current || !((BUILD_KIT as readonly string[]).includes(tool) || isTemplateTool(tool))) return;
+    const at = { wx: mouse.current.x + Math.round(cam.x), wy: mouse.current.y + Math.round(cam.y) };
+    const plan = hammerPlan(r, tool, h.fill, h.turns, at, isTemplateTool(tool) ? null : drag);
+    if (!plan.length) { toast(h.fill ? 'Nothing to add here.' : 'Point at the ground.', 'bad'); return; }
+    if (plan.length === 1) { const p = plan[0]; act('build', { struct: p.type, tx: p.tx, ty: p.ty, side: p.side }); return; }
+    const res = raisePlan(gs, plan, p => quiet('build', { struct: p.type, tx: p.tx, ty: p.ty, side: p.side }));
+    if (res.left.length) { h.blueprint = normalizePlan([...h.blueprint, ...res.left.map(c => ({ type: c.type, tx: c.tx, ty: c.ty, side: c.side }))]); h.bpAt = 0; setBlueprintCount(h.blueprint.length); }
+    if (res.built) { sfx({ type: 'build' }); scheduleSave(); }
+    // One line, its parts joined by " · " so that each part is a phrase of the Vietnamese book.
+    const why = waitHint(res.left.find(c => c.state === 'short')?.reason ?? res.left.find(c => c.state === 'far')?.reason ?? '');
+    const parts = [res.built ? `Built ${res.built} piece${res.built === 1 ? '' : 's'}` : res.left.length ? 'Blueprint laid' : '', res.left.length ? `${res.left.length} wait as a blueprint` : '', res.left.length ? why : '', res.refused.length ? `${res.refused.length} cannot stand there` : ''].filter(Boolean);
+    if (res.built || res.left.length) toast(parts.join(' · '), res.built ? 'ok' : 'info');
+    else toast(res.refused[0]?.reason ?? 'Already built here.', 'bad');
+    rerender();
+  };
 
   // ---- touch: the stick and buttons fill the same Input and send the same key codes as mouse and keyboard ----
   const [sawTouch, setSawTouch] = useState(false);
@@ -770,6 +854,7 @@ export default function Game({
   // QA fixture passthrough: used ONLY by disclosed browser fixtures (pack filling, cart placement). Gameplay still goes through dispatch.
   if (import.meta.env.VITE_SOH_QA === '1') (window as any).__sohQA = { // QA builds only: fixture helpers (all mutations via engine rules)
     act: (type: string, payload: Record<string, any> = {}) => act(type, payload),
+    hammer: hammer.current,
     preparePack: () => qaPrepareFullPack(gs.run!), fillPack: () => qaFillPack(gs.run!), setSecuredCash: (n: number) => qaSetSecuredCash(gs, n),
   };
   (window as any).__sohJourney = () => journeyRef.current; // read-only QA view, no authority
@@ -842,8 +927,10 @@ export default function Game({
   const ts = tgt ? { x: tgt.x - Math.round(cam.x), y: tgt.y - Math.round(cam.y) } : nearStair ? { x: nearStair.x - Math.round(cam.x), y: nearStair.y - Math.round(cam.y) } : nearAnimal ? { x: nearAnimal.x - Math.round(cam.x), y: nearAnimal.y - Math.round(cam.y) } : null;
   const zone = veyraWw && activeFloor(r) !== 0 ? storeyLabel(veyraWw.floors, r) : (getWorld().zoneNames || ZONES)[getWorld().zone[Math.floor(p.y / 16) * WW + Math.floor(p.x / 16)]];
   const hoverX=Math.floor((mouse.current.x+Math.round(cam.x))/TILE), hoverY=Math.floor((mouse.current.y+Math.round(cam.y))/TILE);
-  const layers=['wall','obj','roof','floor']; const hover=entsAt(r,hoverX,hoverY).filter(e=>e.kind==='struct'&&(editLayer==='auto'||STRUCTS[e.type!].layer===editLayer)&&(!upgradeMode||!!STRUCTURE_UPGRADES[e.type!])).sort((a,b)=>layers.indexOf(STRUCTS[a.type!].layer)-layers.indexOf(STRUCTS[b.type!].layer))[0];
-  const placementReason=buildType?buildReason(gs,buildType,hoverX,hoverY):null;
+  editLayerRef.current = editLayer;
+  const hover = upgradeMode || repairMode || reclaim ? pickPlaced(r, mouse.current.x + Math.round(cam.x), mouse.current.y + Math.round(cam.y), editLayer, false) : undefined;
+  const lockEdge=buildType==='door_powered'&&r?nearestEdge(mouse.current.x+Math.round(cam.x),mouse.current.y+Math.round(cam.y)):null,lockOn=lockEdge&&edgeAt(r!,lockEdge.tx,lockEdge.ty,lockEdge.side)?lockEdge:null;
+  const placementReason=buildType?(lockOn?buildReason(gs,buildType,lockOn.tx,lockOn.ty,lockOn.side):buildReason(gs,buildType,hoverX,hoverY)):null;
   const heldCash = countItem(r, 'inv', 'rcash'); const surf = SPEED_KEY[effTile(r, Math.floor(p.x / 16), Math.floor(p.y / 16))] || '';
   // ---------------- HUD ARBITRATION ----------------
   // One question per moment: what does the player need RIGHT NOW? Everything else steps back.
@@ -889,7 +976,7 @@ export default function Game({
   // Why the skill being aimed cannot be cast (level, upgrade in progress, wear, cooldown, missing energy), or null. Same text the refusal toast gives on release.
   const coreAimStack = coreAim ? activeStack(r) : undefined;
   const coreAimWhy = coreAim && coreAimStack && coreAimStack.uid === coreAim.uid && ITEMS[coreAimStack.key]?.creatorCore ? coreCastBlock(r, coreAimStack, coreAim.mode, Date.now()) : null;
-  return <div style={{ position: 'fixed', inset: 0, cursor: buildType || reclaim || repairMode || upgradeMode ? 'cell' : 'crosshair' }} onMouseMove={onMouseMove} onMouseDown={onMouseDown} onMouseUp={onMouseUp} onContextMenu={e => e.preventDefault()}>
+  return <div style={{ position: 'fixed', inset: 0, cursor: buildMode || buildType || reclaim || repairMode || upgradeMode ? 'cell' : 'crosshair' }} onMouseMove={onMouseMove} onMouseDown={onMouseDown} onMouseUp={onMouseUp} onContextMenu={e => e.preventDefault()}>
     <div ref={stageRef} className={`stage ${touchOn ? 'stage--touch' : ''}`} data-view={`${view.w}x${view.h}`} style={{ width: view.w, height: view.h, transform: `translate(${off.x}px, ${off.y}px) scale(${scale})`, '--hud-zoom': resolveHudScale(scale, vp, touchOn) } as React.CSSProperties}>
       <canvas ref={cvRef} className="px" width={view.w} height={view.h} style={{ width: view.w, height: view.h, imageRendering: 'pixelated' }} />
       {voyage ? <VoyageView trip={voyage} at={r.clock.lastSimAt} onMenu={()=>setPanel({kind:'menu'})} /> : <>
@@ -989,7 +1076,7 @@ export default function Game({
       <div className="hud" style={{ left: '50%', transform: 'translateX(-50%)', bottom: 4, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, zIndex: 25 }} onMouseDown={e => e.stopPropagation()}>
         {!fullScreen && !!toasts.filter(t => now - t.t < 3200).length && <div className="toast-rail" style={{ pointerEvents: 'none' }}>{toasts.filter(t => now - t.t < 3200).map(t => <div key={t.id} className={`toast toastin ${t.tone === 'bad' ? 'bad' : t.tone === 'ok' ? 'ok' : ''}`}><span className="toast__mark">{t.tone === 'bad' ? '✕' : t.tone === 'ok' ? '✓' : '•'}</span><span>{t.text}</span></div>)}</div>}
         {!buildMode && !panel && coreAim && <CoreReserveStrip r={r} />}
-        {buildMode ? <BuildBar gs={gs} tool={buildTool} onPick={applyTool} hoverX={hoverX} hoverY={hoverY} />
+        {buildMode ? <BuildBar gs={gs} tool={buildTool} onPick={applyTool} checks={hammer.current.checks} summary={summarize(hammer.current.checks)} fill={hammerFill} onFill={() => { hammer.current.fill = !hammer.current.fill; hammer.current.key = ''; setHammerFill(hammer.current.fill); }} blueprint={blueprintCount} onClearBlueprint={() => { hammer.current.blueprint = []; hammer.current.bpGhosts = []; setBlueprintCount(0); }} hover={hover} />
           : !panel && !p.dead && <Hotbar r={r} onPick={i => { p.active = i; rerender(); /* the hotbar sound follows the change itself: sfx/director.ts watchFast */ }} onUse={i => act('useItem', { slot: i })} onOpenPack={() => { fieldActionsRef.current.add('survivor'); setPanel({ kind: 'inv' }); sfx({ type: 'ui' }); }} />}
       </div>
 

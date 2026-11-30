@@ -110,7 +110,7 @@ describe('no wall where the ground looks open', () => {
     const { r } = runAt(2112, 1280);
     expect(r.layoutId).toBe('veyra05-at-2112-1280');
     expect(mapDigest(getWorld())).toBe(r.sourceMap!.mapDigest);
-    expect(mapDigest(getWorld())).toBe('f6d24108');
+    expect(mapDigest(getWorld())).toBe('24129a66');   // placement rules 5 (new runs since 29/11/2026); it was f6d24108 under rules 4
   }, 300_000);
 
   it('an upper storey still ends at its edge, and the river below is not a way off it', () => {

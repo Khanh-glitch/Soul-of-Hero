@@ -1,3 +1,4 @@
+import { sourceRulesOf } from '../game/core';
 /**
  * Region prebuilding. Residents ask the world compiler about the ground around them; compiling one region takes a
  * few hundred milliseconds, and after a new game or a Continue over a hundred of them are asked for within minutes.
@@ -64,7 +65,7 @@ let keptBuild = '';
  * regions residents stand on or near and that are not among `have` (packs it is handed anyway). */
 export function keptRegionsWanted(r: RunState | null | undefined, have: readonly GeometryRegionPack[]): { build: string; wanted: [string, VeyraPlacementRules][] } | undefined {
   if (!keptBuild || !r?.layoutId || !isVeyra05Layout(r.layoutId) || !r.humanWorld) return undefined;
-  const rules: VeyraPlacementRules = r.sourceMap?.rules === 4 ? 4 : 3, skip = new Set(have.map(p => keyOf(p.layoutId, p.rules)));
+  const rules: VeyraPlacementRules = sourceRulesOf(r.sourceMap), skip = new Set(have.map(p => keyOf(p.layoutId, p.rules)));
   const { urgent, nearby } = regionsWanted(r), wanted: [string, VeyraPlacementRules][] = [];
   for (const lid of [...urgent, ...nearby]) if (!skip.has(keyOf(lid, rules))) wanted.push([lid, rules]);
   return { build: keptBuild, wanted };
@@ -125,7 +126,7 @@ function shutDown(): void {
 export function prebuildRegions(r: RunState, nowMs: number, framesLate = false): void {
   if (!r.layoutId || !isVeyra05Layout(r.layoutId) || !r.humanWorld) return;
   if (worker === null) return;
-  const rules: VeyraPlacementRules = r.sourceMap?.rules === 4 ? 4 : 3;
+  const rules: VeyraPlacementRules = sourceRulesOf(r.sourceMap);
   const want: [string, VeyraPlacementRules][] = [];
   const { urgent, nearby } = regionsWanted(r);
   // A floor region count is only known once a region is compiled; four per region is the usual size.

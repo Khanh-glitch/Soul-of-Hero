@@ -1,6 +1,6 @@
 /** Community rain storage uses the existing barrel, recipes, weather and custody.
  * The builder never places a filled barrel; only stepGardensBarrels can catch rain. */
-import {T,TILE,WW,WH,uid,type Entity,type RunState} from './core';
+import {T,TILE,WW,WH,uid,type Entity,type RunState, sourceRulesOf } from './core';
 import {RECIPES,STRUCTS} from './catalog';
 import {allRunEntities,findRunEntity,globalCellTileAndClass,mkStack,markDirty,receipt} from './engine';
 import {type Community,type HumanRecord,type HumanWorld} from './humanworld';
@@ -29,7 +29,7 @@ function lawful(r:RunState,hw:HumanWorld,c:Community,gx:number,gy:number,entitie
   if(!isVeyra05Layout(r.layoutId??'')||!c.storeTile)return false;
   const dist=Math.abs(gx-c.storeTile[0])+Math.abs(gy-c.storeTile[1]);if(dist<2||dist>8)return false;
   const [ox,oy]=windowOrigin(r),lx=gx-ox,ly=gy-oy,inside=lx>=0&&ly>=0&&lx<WW&&ly<WH;
-  const rules=r.sourceMap?.rules===4?4:3;
+  const rules=sourceRulesOf(r.sourceMap);
   const view=inside?getWindowWorld(r.layoutId!,rules):getWindowWorldForGlobalTile(gx,gy,rules);
   const layer=view.floors.ground,x=gx-view.win.originTx,y=gy-view.win.originTy,i=y*WW+x;
   if(!layer.buildable[i]||layer.protectedCells[i]||layer.sources[i]||view.world.accessCorridors?.mask[i])return false;

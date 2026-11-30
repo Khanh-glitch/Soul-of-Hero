@@ -126,7 +126,7 @@ describe('global human route and source execution (engineering fixtures, not bro
   r.veyraGlobalSources[y*FRAME_W+x].stock=1;expect(humanNavigation(r).enter(h,{tx:x,ty:y,floor:0},T0)).toBe(false);
  });
  it('never caches mutable remote stock, terrain or entity obstruction as base geometry',()=>{
-  const r=scene().run!,w=getWindowWorldForGlobalTile(1000,1000,r.sourceMap?.rules===4?4:3),layer=w.floors.ground;
+  const r=scene().run!,w=getWindowWorldForGlobalTile(1000,1000,r.sourceMap?.rules??3),layer=w.floors.ground;
   const i=layer.sources.findIndex((key,i)=>!!key&&key!=='wreck'&&!!SOURCES[key]?.block&&!!layer.walkable[i]&&!layer.solidProps[i]&&layer.tiles[i]!==T.PWALL);
   expect(i).toBeGreaterThanOrEqual(0);const x=w.win.originTx+i%200,y=w.win.originTy+Math.floor(i/200),gi=y*FRAME_W+x;
   const read=()=>globalCellTileAndClass(r,x,y,0,[],new Map());

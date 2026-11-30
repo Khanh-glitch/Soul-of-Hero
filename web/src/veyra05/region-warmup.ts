@@ -1,3 +1,4 @@
+import { sourceRulesOf } from '../game/core';
 /**
  * The regions a new game needs first, worked out before any run exists by opening a throwaway game. Used by the
  * prebuild worker while the title screen is up. In the order a new game asks for them:
@@ -25,7 +26,7 @@ export function newGameRegions(): [layoutId: string, rules: VeyraPlacementRules]
   setPrebuiltRegionSource((layoutId, rules) => { add(layoutId, rules); return undefined; });
   try { startRun(gs, 'female', Date.now(), null, 1); } finally { setPrebuiltRegionSource(null); }
   const r = gs.run; if (!r) return out;
-  const rules: VeyraPlacementRules = r.sourceMap?.rules === 4 ? 4 : 3;
+  const rules: VeyraPlacementRules = sourceRulesOf(r.sourceMap);
   const { urgent, nearby } = regionsWanted(r);
   for (const layoutId of urgent) add(layoutId, rules);
   for (const layoutId of nearby) add(layoutId, rules);

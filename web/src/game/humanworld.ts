@@ -34,7 +34,7 @@ import {countWorldWork} from './world-work';
  *  - Legacy runs without `humanWorld` remain solo-compatible; new runs seed finite source-authorized
  *    humans. No retroactive population/loot mint on old saves.
  */
-import { BAL, T, TILE, WW, WH, HOUR, clamp, uid, type RunState, type Stack, type Container, type Entity, type Dir, type Creature } from './core';
+import { BAL, T, TILE, WW, WH, HOUR, clamp, uid, type RunState, type Stack, type Container, type Entity, type Dir, type Creature, sourceRulesOf } from './core';
 import { SOURCES, STRUCTS, RECIPES, ITEMS, ARMOR_CAP, wornProtection, CREATURES, passiveWildlife, ELDERS, lookupElderDef, PRIMORDIAL_ELDERS } from './catalog';
 import {type CoreEffectCast} from './core-ray';
 import {materialPayment} from './material-payment';
@@ -2520,7 +2520,7 @@ const elderGround = (c: { tile: number; walkable: boolean }): boolean => c.walka
  *  is treated as NOT crossable, so nothing is fabricated. */
 export function elderCrossingOpen(r: RunState, fromGx: number, fromGy: number, toGx: number, toGy: number): boolean {
   if (!r.sourceMap || !isVeyra05Layout(r.layoutId || '')) return true;   // legacy island: no global geometry
-  const rules = r.sourceMap.rules === 4 ? 4 : 3;
+  const rules = sourceRulesOf(r.sourceMap);
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(toGx - fromGx), Math.abs(toGy - fromGy))));
   for (let i = 1; i < steps; i++) {
     const t = i / steps;
@@ -2541,7 +2541,7 @@ export const ELDER_ROUTE_BUDGET = 6000;
  *  search is capped, and exhaustion is a refusal, not an optimistic yes. */
 export function elderRouteExists(r: RunState, fromGx: number, fromGy: number, toGx: number, toGy: number, budget = ELDER_ROUTE_BUDGET, maxSteps = 160): boolean {
   if (!r.sourceMap || !isVeyra05Layout(r.layoutId || '')) return true;   // legacy island: no global geometry
-  const rules = r.sourceMap.rules === 4 ? 4 : 3;
+  const rules = sourceRulesOf(r.sourceMap);
   // Water does not stop an Elder (Creator decision 2026-11-21): it wades rivers and shallows and
   // swims deep water, exactly as on its march. Cliffs, walls, solid props and unknown geometry
   // still stop it.
@@ -3411,7 +3411,7 @@ function planPersonalForage(r:RunState,h:HumanRecord,now:number,occupied:Set<str
   const kind=h.hunger<40?'food':'water';
   if(humanPack(r,h).slots.some(s=>canServe(s,kind)))return false;
   const [ox,oy]=windowOrigin(r),inside=h.gx>=ox&&h.gx<ox+WW&&h.gy>=oy&&h.gy<oy+WH;
-  const candidates=globalSourceCandidates(h.gx,h.gy,h.floor,r.sourceMap?.rules===4?4:3,kind==='food'?wildFoodKeys:wildDrinkKeys,inside?r.layoutId:undefined);
+  const candidates=globalSourceCandidates(h.gx,h.gy,h.floor,sourceRulesOf(r.sourceMap),kind==='food'?wildFoodKeys:wildDrinkKeys,inside?r.layoutId:undefined);
   const nav=humanNavigation(r,occupied,true);
   for(const p of candidates){
     const s=globalSourceAt(r,p.gx,p.gy,h.floor,now);
@@ -3586,7 +3586,7 @@ function planAutonomousWork(r: RunState, hw: HumanWorld, h: HumanRecord, now: nu
   }
   countWorldWork('sourceIndexReads');
   const local=h.gx>=ox&&h.gy>=oy&&h.gx<ox+WW&&h.gy<oy+WH;
-  let candidates=globalSourceCandidates(h.gx,h.gy,h.floor,r.sourceMap?.rules===4?4:3,allowed,local?r.layoutId:undefined);
+  let candidates=globalSourceCandidates(h.gx,h.gy,h.floor,sourceRulesOf(r.sourceMap),allowed,local?r.layoutId:undefined);
   // Check the adjoining field catchments for professional inputs. Each
   // survey is a sparse geometry query, not a stock read or a player window load.
   // The live ledger, protection, reservation and route are checked below.
@@ -3596,12 +3596,12 @@ function planAutonomousWork(r: RunState, hw: HumanWorld, h: HumanRecord, now: nu
       const gx=h.gx+dx, gy=h.gy+dy;
       if (!inFrame(gx,gy)) continue;
       const inside=gx>=ox && gy>=oy && gx<ox+WW && gy<oy+WH;
-      candidates.push(...globalSourceCandidates(gx,gy,h.floor,r.sourceMap?.rules===4?4:3,ingredients,inside?r.layoutId:undefined)
+      candidates.push(...globalSourceCandidates(gx,gy,h.floor,sourceRulesOf(r.sourceMap),ingredients,inside?r.layoutId:undefined)
         .map(p=>({...p,distance:Math.abs(p.gx-h.gx)+Math.abs(p.gy-h.gy)})));
     }
   }
   if(h.occupation==='cook' && (!candidates.length || allowed===ordinarySources) && visitBoard())return;
-  if(!candidates.length&&allowed!==ordinarySources){h.lastWorkBlock='Preferred materials absent from the local catchment; looking for other shared sources.';candidates=globalSourceCandidates(h.gx,h.gy,h.floor,r.sourceMap?.rules===4?4:3,ordinarySources,local?r.layoutId:undefined);}
+  if(!candidates.length&&allowed!==ordinarySources){h.lastWorkBlock='Preferred materials absent from the local catchment; looking for other shared sources.';candidates=globalSourceCandidates(h.gx,h.gy,h.floor,sourceRulesOf(r.sourceMap),ordinarySources,local?r.layoutId:undefined);}
   if(h.occupation==='cook'&&!candidates.length)h.lastWorkBlock='No known harvestable recipe ingredient in the bounded catchment; no food or station was fabricated.';
   const reports=requestedSourceReports(r,hw,h).filter(p=>allowed.has(p.key)).map(p=>({...p,distance:Math.abs(p.gx-h.gx)+Math.abs(p.gy-h.gy)}));
   candidates=[...reports,...candidates].sort((a,b)=>Number(!SOURCES[a.key].yields.some(([k])=>wantedGoods.has(k)))-Number(!SOURCES[b.key].yields.some(([k])=>wantedGoods.has(k)))||a.distance-b.distance);

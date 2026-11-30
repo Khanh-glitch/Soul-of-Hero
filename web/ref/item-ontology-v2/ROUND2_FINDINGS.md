@@ -40,7 +40,7 @@ Totals over 0 live consumers — before: 0 iron / 0 scrap · M1: 0 / 0 · M2: 0 
 
 Removed walls: wall_plank (an old save loads it as wall_wood), wall_brick (an old save loads it as wall_stone).
 
-Plank: 2 wood → 1 @ workbench, 6s. Listed consumers: none. Creature drops: orc_2. Upgrade map: floor_wood → floor_stone, wall_wood → wall_stone, door_wood → door_iron, roof_thatch → roof_tile, chest_small → chest_large.
+Plank: 2 wood → 1 @ workbench, 6s. Listed consumers: none. Creature drops: orc_2. Upgrade map: floor_wood → floor_stone, floor_stone → floor_iron, wall_edge_wood → wall_edge_stone, wall_edge_stone → wall_edge_iron, window_edge_wood → window_edge_stone, window_edge_stone → window_edge_iron, door_edge_wood → door_edge_stone, door_edge_stone → door_edge_iron, roof_thatch → roof_tile, roof_tile → roof_iron, wall_wood → wall_stone, door_wood → door_iron, chest_small → chest_large.
 
 | Unobtainable structure | HP | Cost |
 | --- | --- | --- |

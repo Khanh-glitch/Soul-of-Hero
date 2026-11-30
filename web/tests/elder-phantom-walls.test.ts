@@ -23,7 +23,7 @@ import { FRAME_W } from '../src/veyra05/frame';
 
 let run: RunState | null = null;
 function world(): RunState { if (!run) { const gs = buildQaSandbox('fresh', 'female', 1_800_000_000_000).gs; run = gs.run!; } setActiveLayout(run.layoutId!); return run; }
-const cell = (r: RunState, x: number, y: number) => globalBaseGeometry(x, y, 0, r.sourceMap!.rules === 4 ? 4 : 3)!;
+const cell = (r: RunState, x: number, y: number) => globalBaseGeometry(x, y, 0, r.sourceMap!.rules)!;
 
 describe('Elder checks and the phantom wall rings', () => {
   it('the ground is as drawn above: a ring the mask calls a wall on open ground, and a real wall beside it', () => {

@@ -620,6 +620,9 @@ input::placeholder { color: #566872; }
 .buildbar__status .buildbar__reason { flex: 1 1 0; min-width: 0; display: block; white-space: normal; line-height: 1.15; }
 .buildbar__status span.ok { color: var(--good); } .buildbar__status span.no { color: var(--bad); }
 .buildbar__status .sep { width: 1px; height: 9px; background: var(--edge); }
+.buildbar__status .buildbar__keyhint { gap: 3px; color: var(--muted); }
+.buildbar__note { flex-wrap: wrap; row-gap: 1px; }
+.buildbar__note > span { white-space: normal; }
 .buildbar__status.no .buildbar__reason { color: var(--bad); } .buildbar__status.ok .buildbar__reason { color: var(--muted); }
 /* tabs and slots share one frame: the tab strip is the head of the slot row, not a bar of its own */
 .buildbar__frame { display:flex; flex-direction:column; align-items:stretch; }

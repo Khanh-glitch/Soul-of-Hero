@@ -499,7 +499,7 @@ export const BUILD_GROUPS: Record<string,string[]> = {
 };
 /** Oil Pump is locked until the run holds an authorized source with stock; the reason is shown on the entry. */
 export const buildLocked = (r: RunState, k: string) => k === 'oil_pump' && !anyAuthorizedOilSource(r);
-const BUILD_TAB_ICON: Record<string, string> = { Shell: 'st:wall_window_wood', Home: 'st:bed_straw', Work: 'st:workbench', Defense: 'st:arrow_turret' };
+const BUILD_TAB_ICON: Record<string, string> = { Shell: 'st:wall_edge_wood', Home: 'st:bed_straw', Work: 'st:workbench', Defense: 'st:arrow_turret' };
 /** PA1: raw inputs are consumed only by crafting a packed station/device.
  * Building a deployable then requires exactly one real packed item UID. */
 const costToPlace = (k:string):[string,number][] => {
