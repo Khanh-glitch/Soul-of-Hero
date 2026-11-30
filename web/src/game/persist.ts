@@ -1,6 +1,6 @@
 import {saveNavigation,loadNavigation} from './navigation-save';
 import { SNAPSHOT_FORMAT, snapshotChecksum as checksum, wrapSnapshot, type SaveWriteReply, type SaveWriteRequest } from './save-wire';
-import { G1B_VERSION, G1B_CHEST_SLOTS, G1B_SITES, G1B_FIXTURE_BY_ID, G1B_GATE_BY_ID, G1B_SOURCE_SITES, G1B_BASE_SOURCE_SITES, G1B_LAYOUT_REVISION, G1B_FIXTURES, g1bSeed, CORE_V2 } from './g1b';
+import { G1B_CHESTS, G1B_VERSION, G1B_CHEST_SLOTS, G1B_SITES, G1B_FIXTURE_BY_ID, G1B_GATE_BY_ID, G1B_SOURCE_SITES, G1B_BASE_SOURCE_SITES, G1B_LAYOUT_REVISION, G1B_FIXTURES, g1bSeed, CORE_V2 } from './g1b';
 import { G1B_BATCH2_ECOLOGY } from './g1b-ecology-batch2.frozen';
 import { G1B_BATCH3_ECOLOGY } from './g1b-ecology-batch3.frozen';
 import {supportsAirdrops, airdropTimes, airdropRewards, airdropStaticEligible} from './airdrop';
@@ -11,9 +11,12 @@ import { LOOT_ECOLOGY_VERSION, LOOT_GRAMMAR_CURRENT, isKnownLootGrammar, lootCla
 import { validLootSourceContract } from './loot-source-spec';
 import { creatorLootV1 } from './creator-loot';
 import { validIntel } from './expedition-intel';
+import { validIslandMemory, validRunLore } from './island-memory';
 // Local-first snapshots: one serialized profile + run + receipts per write.
 // Checksums detect accidental damage, not malicious edits or rollback of all copies.
 import { BAL, SAVE_VERSION, WW, WH, TILE, type GameState, type Stack } from './core';
+import { BUILD_KIT_VERSION, convertLegacyKit } from './legacy-walls';
+import { edgePos } from './edges';
 import { OIL_SEEP_AUTHORITY, SEEP_CELL } from './oil-seeps';
 const veyraRun = (r: any) => typeof r?.layoutId === 'string' && isVeyra05Layout(r.layoutId);
 /** G1B chest / card case / generator: a real approved source id at its resolved tile, one instance, coherent lifecycle. */
@@ -32,6 +35,7 @@ function g1bEntityOk(r: any, e: any, offscreen: boolean, seen: Set<string>): boo
   if (g.state !== 'opened' && filled) return false; // CLOSED is unrolled, EMPTY holds nothing
   if (g.roll !== undefined && (g.state !== 'opened' && g.state !== 'empty' || !isObj(g.roll) || typeof g.roll.rev !== 'string' || !Number.isSafeInteger(g.roll.seed) || !Number.isFinite(g.roll.at))) return false;
   if (g.kind === 'chest' && g.state === 'opened' && (!g.roll || g.roll.seed !== g1bSeed(r.id, g.sid, g.cycle))) return false;
+  if (g.variant !== undefined && (g.kind !== 'chest' || !G1B_CHESTS[g.variant] || G1B_CHESTS[g.variant].grade !== G1B_CHESTS[site!.variant]?.grade)) return false; // a rolled type is a real chest of the surveyed grade
   if (g.poweredUntil !== undefined && (g.kind !== 'gen' || !Number.isFinite(g.poweredUntil))) return false;
   if (g.kind === 'gen' && (g.state !== 'closed' || filled)) return false;
   if (g.kind === 'card' && (g.state === 'closed' || c.slots.some((s: any) => s && s.key !== fx!.card))) return false;
@@ -102,6 +106,7 @@ export function validate(raw: any): GameState | null {
       ids.add(row.runId);
     }
   }
+  if (p.memory !== undefined && !validIslandMemory(p.memory)) return null;
   if (raw.run === null) return raw.navigation === undefined ? raw as GameState : null;
   const r = raw.run;
   if (!obj(r) || typeof r.id !== 'string' || !r.id || !integer(r.nextId) || r.nextId < 1 || !finite(r.startedAt) || !finite(r.qaOffset) || !integer(r.seed) || !integer(r.rng) || !integer(r.seq) || !obj(r.player) || !obj(r.custody) || !obj(r.entities) || !obj(r.clock)) return null;
@@ -115,10 +120,19 @@ export function validate(raw: any): GameState | null {
     if (finite(e.hp)) e.hp = Math.min(e.hp, max);
     if (e.maxHp !== undefined) e.maxHp = max;
   }
+  // Building kit of 29/11/2026: a run written before thin walls has its block walls, doors and fences turned into
+  // edge pieces, once (legacy-walls.ts). The stamp is written on every new run, so this never touches a later save.
+  if (r.buildKit !== BUILD_KIT_VERSION) {
+    if (r.buildKit !== undefined && !(integer(r.buildKit) && r.buildKit >= 1 && r.buildKit < BUILD_KIT_VERSION)) return null;
+    let converted = 0;
+    for (const table of [r.entities, r.veyraOffscreenEntities]) if (obj(table)) converted += convertLegacyKit(table, () => `e${(r.nextId++).toString(36)}`);
+    r.buildKit = BUILD_KIT_VERSION;
+    if (converted > 0) r.migrated = { ...(obj(r.migrated) ? r.migrated : {}), retiredRecipes: integer(r.migrated?.retiredRecipes) ? r.migrated.retiredRecipes : 0, thinWalls: (integer(r.migrated?.thinWalls) ? r.migrated.thinWalls : 0) + converted, thinWallsUnseen: converted };
+  }
   const layout = r.layoutId || 'shipping'; if (typeof layout !== 'string' || !hasLayout(layout)) return null;
   // G1A: resolve the window world under the placement rules this run was created with (3 = legacy scrap/wreck, 4 = industrial salvage).
   // The digest check below is unchanged and still fails closed; rules 4 exists only for Veyra U=0.5 layouts.
-  if (isVeyra05Layout(layout)) { if (r.sourceLayoutVersion === 3 && obj(r.sourceMap) && r.sourceMap.rules !== 3 && r.sourceMap.rules !== 4) return null; syncVeyraPlacement(r); }
+  if (isVeyra05Layout(layout)) { if (r.sourceLayoutVersion === 3 && obj(r.sourceMap) && r.sourceMap.rules !== 3 && r.sourceMap.rules !== 4 && r.sourceMap.rules !== 5) return null; syncVeyraPlacement(r); }
   const world = getWorld(layout), fingerprint = mapDigest(world);
   // Snapshots written before mapDigest existed are accepted only against the
   // exact built-in geometry which shipped with PR #44, never an imported map.
@@ -129,7 +143,7 @@ export function validate(raw: any): GameState | null {
   const activeSources = veyraActiveLayer ? veyraActiveLayer.sources : world.sourceV3;
   const activeStatics = veyraActiveLayer ? veyraActiveLayer.statics : world.statics;
   if (r.sourceLayoutVersion === 3) {
-    const m=r.sourceMap; if (!obj(m) || m.id !== world.economyMap.id || m.revision !== world.economyMap.revision || (m.rules !== 3 && !(m.rules === 4 && isVeyra05Layout(layout))) || m.seed !== world.economyMap.seed || m.digest !== expectedSourceDigest) return null;
+    const m=r.sourceMap; if (!obj(m) || m.id !== world.economyMap.id || m.revision !== world.economyMap.revision || (m.rules !== 3 && !((m.rules === 4 || m.rules === 5) && isVeyra05Layout(layout))) || m.seed !== world.economyMap.seed || m.digest !== expectedSourceDigest) return null;
     if (m.mapDigest === undefined ? baseline[layout] !== fingerprint : m.mapDigest !== fingerprint) return null;
     if (world.veyra && JSON.stringify(m.veyra)!==JSON.stringify(world.veyra)) return null;
     if (world.randomSpawn && (!obj(r.spawnChoice) || r.spawnChoice.contract!=='seeded-geographic-v1' || !Number.isInteger(r.spawnChoice.x) || !Number.isInteger(r.spawnChoice.y) || r.spawnChoice.x<1 || r.spawnChoice.y<1 || r.spawnChoice.x>=199 || r.spawnChoice.y>=199)) return null;
@@ -273,10 +287,11 @@ export function validate(raw: any): GameState | null {
   // PA1 R1 ledgers are additive: absent on an older run, validated when present.
   // The counter is durable evidence; `retiredNoticeShown` is the one-shot player notice.
   if (r.migrated !== undefined && (!obj(r.migrated) || !integer(r.migrated.retiredRecipes) || (r.migrated.retiredItems !== undefined && (!integer(r.migrated.retiredItems) || r.migrated.retiredItems < 0)) ||
-    (r.migrated.retiredNoticeShown !== undefined && r.migrated.retiredNoticeShown !== true) || (r.migrated.retiredItemsUnseen !== undefined && (!integer(r.migrated.retiredItemsUnseen) || r.migrated.retiredItemsUnseen < 0)))) return null;
+    (r.migrated.retiredNoticeShown !== undefined && r.migrated.retiredNoticeShown !== true) || (r.migrated.thinWalls !== undefined && (!integer(r.migrated.thinWalls) || r.migrated.thinWalls < 0)) || (r.migrated.thinWallsUnseen !== undefined && (!integer(r.migrated.thinWallsUnseen) || r.migrated.thinWallsUnseen < 0)) || (r.migrated.retiredItemsUnseen !== undefined && (!integer(r.migrated.retiredItemsUnseen) || r.migrated.retiredItemsUnseen < 0)))) return null;
   if (r.tech !== undefined && (!obj(r.tech) || !stringArray(r.tech.families) || new Set(r.tech.families).size !== r.tech.families.length ||
     !r.tech.families.every((f: string) => !!RESEARCH_FAMILIES[f]) || !integer(r.tech.recipeRev) || r.tech.recipeRev < 1 || r.tech.recipeRev > RECIPE_REVISION)) return null;
   if (r.intel !== undefined && !validIntel(r.intel)) return null;
+  if (r.lore !== undefined && !validRunLore(r.lore)) return null;
   if (!Array.isArray(r.creatures) || !obj(r.sources) || !obj(r.terrain) || Object.values(r.terrain).some((m: any) => !obj(m) || (m.untilAt !== undefined && !finite(m.untilAt))) || !obj(r.knowledge) || !stringArray(r.knowledge.recipes) || !stringArray(r.knowledge.studied) || !r.knowledge.recipes.every((k: string) => has(RECIPES, k)) || !Array.isArray(r.traces) || !Array.isArray(r.discovered) || !stringArray(r.poiSeen) || !stringArray(r.elderStones) || !stringArray(r.achievements) || !Array.isArray(r.receipts) || !stringArray(r.seenIntents) || !obj(r.vendorStock) || !Object.values(r.vendorStock).every(integer) || !integer(r.score) || !integer(r.deposited) || !Array.isArray(r.log)) return null;
   // Old saves have no combat record. New records preserve committed effects,
   // but malformed effects must not become executable hazards on load.
@@ -548,6 +563,11 @@ export function validate(raw: any): GameState | null {
       if(r.custody[e.c].slots.reduce((sum:number,s:any)=>sum+(s?ITEMS[s.key].w*s.qty:0),0)>BAL.motorbike.maxWeight+1e-8)return null;
     } else if(e.vehicle!==undefined)return null;
     if (e.kind === 'cart' && e.deployed?.upgrade === 'freight' && r.custody[e.c].slots.length !== BAL.cart.freightSlots) return null;
+    // Edge pieces (edges.ts): only a piece of the edge kit, or a lock module fitted into one, stands on a border, and it
+    // stands exactly on that border. A piece of the edge kit is never saved without its border.
+    if(e.edge!==undefined){const p=(e.edge==='n'||e.edge==='w')&&integer(e.tx)&&integer(e.ty)?edgePos(e.tx,e.ty,e.edge):null;
+      if(!p||e.kind!=='struct'||!(STRUCTS[e.type]?.layer==='edge'||e.type==='door_powered')||e.x!==p.x||e.y!==p.y)return null;}
+    else if(e.kind==='struct'&&STRUCTS[e.type]?.layer==='edge')return null;
     if(e.framePaid!==undefined && (e.framePaid!==true || e.kind!=='struct' ||
       !['door_wood','door_iron'].includes(e.type)))return null;
     if (e.kind === 'struct' && e.c && r.custody[e.c]?.kind !== 'chest') return null;
@@ -555,7 +575,7 @@ export function validate(raw: any): GameState | null {
     for (const cid of refs) { if (typeof cid !== 'string' || !r.custody[cid] || ownedContainers.has(cid)) return null; ownedContainers.add(cid); }
     if (e.basePower !== undefined && (!obj(e.basePower) || e.type !== 'base_generator' || typeof e.basePower.enabled !== 'boolean' || !finite(e.basePower.energy) || e.basePower.energy < 0 || (e.basePower.capacity !== undefined && e.basePower.capacity !== 2) || (e.basePower.priority !== undefined && !['defense','production'].includes(e.basePower.priority)) || (e.basePower.network !== undefined && e.basePower.network!=='wire-v1') || !e.c)) return null;
     if(['power_cable','power_switch','pressure_switch','door_powered'].includes(e.type)) {
-      if(e.kind!=='struct'||!integer(e.tx)||!integer(e.ty)||e.tx<1||e.ty<1||e.tx>=WW-1||e.ty>=WH-1||e.x!==e.tx*TILE+8||e.y!==e.ty*TILE+8)return null;
+      if(e.kind!=='struct'||!integer(e.tx)||!integer(e.ty)||e.tx<1||e.ty<1||e.tx>=WW-1||e.ty>=WH-1||(e.edge===undefined&&(e.x!==e.tx*TILE+8||e.y!==e.ty*TILE+8)))return null;
       if(e.type==='power_switch'&&(!obj(e.wireSwitch)||e.wireSwitch.version!=='wire-v1'||typeof e.wireSwitch.on!=='boolean'))return null;
       if(e.type==='door_powered'&&(!obj(e.electricDoor)||e.electricDoor.version!=='wire-v1'||!Array.isArray(e.electricDoor.interior)||e.electricDoor.interior.length!==2||![[1,0],[-1,0],[0,1],[0,-1]].some(v=>v[0]===e.electricDoor.interior[0]&&v[1]===e.electricDoor.interior[1])||(e.electricDoor.releaseUntil!==undefined&&(!finite(e.electricDoor.releaseUntil)||e.electricDoor.releaseUntil<r.startedAt))))return null;
     }
@@ -634,7 +654,7 @@ export function validate(raw: any): GameState | null {
       }
       if (oe.basePower !== undefined && (!obj(oe.basePower) || oe.type !== 'base_generator' || typeof oe.basePower.enabled !== 'boolean' || !finite(oe.basePower.energy) || oe.basePower.energy < 0 || (oe.basePower.capacity !== undefined && oe.basePower.capacity !== 2) || (oe.basePower.priority !== undefined && !['defense','production'].includes(oe.basePower.priority)) || (oe.basePower.network !== undefined && oe.basePower.network!=='wire-v1') || !oe.c)) return null;
       if(['power_cable','power_switch','pressure_switch','door_powered'].includes(oe.type)) {
-        if(oe.kind!=='struct'||!integer(oe.tx)||!integer(oe.ty)||oe.tx<1||oe.ty<1||oe.tx>=FRAME_W-1||oe.ty>=FRAME_H-1||oe.x!==oe.tx*TILE+8||oe.y!==oe.ty*TILE+8)return null;
+        if(oe.kind!=='struct'||!integer(oe.tx)||!integer(oe.ty)||oe.tx<1||oe.ty<1||oe.tx>=FRAME_W-1||oe.ty>=FRAME_H-1||(oe.edge===undefined&&(oe.x!==oe.tx*TILE+8||oe.y!==oe.ty*TILE+8)))return null;
         if(oe.type==='power_switch'&&(!obj(oe.wireSwitch)||oe.wireSwitch.version!=='wire-v1'||typeof oe.wireSwitch.on!=='boolean'))return null;
         if(oe.type==='door_powered'&&(!obj(oe.electricDoor)||oe.electricDoor.version!=='wire-v1'||!Array.isArray(oe.electricDoor.interior)||oe.electricDoor.interior.length!==2||![[1,0],[-1,0],[0,1],[0,-1]].some(v=>v[0]===oe.electricDoor.interior[0]&&v[1]===oe.electricDoor.interior[1])||(oe.electricDoor.releaseUntil!==undefined&&(!finite(oe.electricDoor.releaseUntil)||oe.electricDoor.releaseUntil<r.startedAt))))return null;
       }
@@ -1190,7 +1210,10 @@ export async function load(): Promise<LoadResult> {
   // Item set v2 receipt: how many stacks were swapped for their successor on this load. Shown once, then cleared.
   const swapped = r?.migrated?.retiredItemsUnseen || 0;
   if (retiredNotice || swapped) { r!.migrated = { ...r!.migrated!, retiredNoticeShown: true }; delete r!.migrated.retiredItemsUnseen; }
-  const notes = [selected.bad.length ? 'A damaged save copy was quarantined; a valid copy was recovered, but it may be older.' : '', selected.legacyAlternate !== null ? 'An older save copy was preserved; the later same-run snapshot was continued.' : '', !idbReadable || !localReadable ? 'A browser storage copy could not be read and will not be overwritten this session.' : '', m.note || '', legacy ? 'Older queued jobs have no recorded inputs: finish them before cancellation or reclaim; destroyed jobs can be resumed from their recovery bag.' : '', retired ? `Recipe revision: ${retired} retired Fuel Canister formula${retired === 1 ? ' was' : 's were'} removed from your known recipes. Anything already queued or written on paper for it was kept; canisters now come from refining real oil.` : '', swapped ? `Item update: ${swapped} stack${swapped === 1 ? '' : 's'} of retired items ${swapped === 1 ? 'was' : 'were'} exchanged for the replacement (${RETIRED_ITEM_IDS.filter(k => liveItemId(k) !== k).map(k => `${ITEMS[k]?.name ?? k} → ${liveItemPer(k) > 1 ? liveItemPer(k) + ' ' : ''}${ITEMS[liveItemId(k)]?.name ?? liveItemId(k)}`).join(', ')}). Nothing was removed.` : ''].filter(Boolean);
+  // Thin-wall receipt: how many block walls, doors and fences became edge pieces on this load. Shown once, then cleared.
+  const thinned = r?.migrated?.thinWallsUnseen || 0;
+  if (thinned) { r!.migrated = { ...r!.migrated! }; delete r!.migrated.thinWallsUnseen; }
+  const notes = [selected.bad.length ? 'A damaged save copy was quarantined; a valid copy was recovered, but it may be older.' : '', selected.legacyAlternate !== null ? 'An older save copy was preserved; the later same-run snapshot was continued.' : '', !idbReadable || !localReadable ? 'A browser storage copy could not be read and will not be overwritten this session.' : '', m.note || '', legacy ? 'Older queued jobs have no recorded inputs: finish them before cancellation or reclaim; destroyed jobs can be resumed from their recovery bag.' : '', retired ? `Recipe revision: ${retired} retired Fuel Canister formula${retired === 1 ? ' was' : 's were'} removed from your known recipes. Anything already queued or written on paper for it was kept; canisters now come from refining real oil.` : '', swapped ? `Item update: ${swapped} stack${swapped === 1 ? '' : 's'} of retired items ${swapped === 1 ? 'was' : 'were'} exchanged for the replacement (${RETIRED_ITEM_IDS.filter(k => liveItemId(k) !== k).map(k => `${ITEMS[k]?.name ?? k} → ${liveItemPer(k) > 1 ? liveItemPer(k) + ' ' : ''}${ITEMS[liveItemId(k)]?.name ?? liveItemId(k)}`).join(', ')}). Nothing was removed.` : '', thinned ? `Building update: ${thinned} block wall, door and fence piece${thinned === 1 ? '' : 's'} of your base ${thinned === 1 ? 'was' : 'were'} turned into thin pieces on the edges of your rooms. Every room keeps its size, its roof and its shelter.` : ''].filter(Boolean);
   return { gs: m.gs, note: notes.join(' ') || undefined };
 }
 let writeTail: Promise<unknown> = Promise.resolve();
@@ -1256,7 +1279,8 @@ export function stackInvariant(s: any, uids: Set<string>, beforeNext: (id: strin
     if (s.reserves !== undefined) return 'core-reserves-in-v2';
     if (s.cd !== undefined && (!obj(s.cd) || Object.entries(s.cd).some(([k, v]) => !['basic', 'refined', 'signature'].includes(k) || !finite(v) || (v as number) < 0))) return 'core-bad-cd';
     if (s.upg !== undefined && (!obj(s.upg) || s.upg.to !== s.lvl + 1 || !finite(s.upg.readyAt))) return 'core-bad-upg';
-  } else if (s.lvl !== undefined || s.cd !== undefined || s.upg !== undefined) return 'non-core-with-core-fields';
+    if (s.made !== undefined && s.made !== true) return 'core-bad-made';
+  } else if (s.lvl !== undefined || s.cd !== undefined || s.upg !== undefined || s.made !== undefined) return 'non-core-with-core-fields';
   if (s.dur !== undefined && (!finite(s.dur) || s.dur < 0)) return 'bad-dur';
   if (s.charge !== undefined && (!finite(s.charge) || s.charge < 0)) return 'bad-charge';
   if (s.production !== undefined && (!obj(s.production) || typeof s.production.jobId!=='string' || !/^(?:j|hj)[a-z0-9]+$/.test(s.production.jobId) || typeof s.production.workerId!=='string' || !/^h[a-z0-9]+$/.test(s.production.workerId))) return 'bad-production-claim';
@@ -1324,6 +1348,44 @@ export async function saveDetailed(gs: GameState, opts: { light?: boolean } = {}
   if (ok) return record({ ok: true, category: 'ok', revision, localStatus, idbStatus });
   const category: SaveCategory = idbStatus === 'idb-init' || idbStatus === 'idb-transaction' ? idbStatus : localStatus === 'local-write' ? 'local-write' : 'readback-conflict';
   return record({ ok: false, category, revision: null, localStatus, idbStatus });
+}
+/**
+ * Put a backup in the place of the stored save (the title screen's "Restore from a backup file").
+ *
+ * `text` is a snapshot as stored, or the bare state text of an old save. It is checked here with the same reader a page
+ * load uses; nothing is written unless it passes. Its sequence number is raised above `above` (the sequence of the save
+ * being replaced): a page load continues the copy with the highest sequence, so if only one of the two stores accepts
+ * this write, the next load still opens the backup and not the copy it was meant to replace. Nothing else in the backup
+ * is changed. The caller reloads the page afterwards, so the backup goes through the whole of `load()`.
+ */
+export async function restoreSnapshot(text: string, above: number): Promise<SaveOutcome> {
+  const refused = (category: SaveCategory): SaveOutcome => ({ ok: false, category, revision: null, localStatus: 'skipped', idbStatus: 'skipped' });
+  let stored: string, revision: number;
+  try {
+    const outer = JSON.parse(text);
+    const state = outer?.format === FORMAT && typeof outer.payload === 'string' && outer.checksum === checksum(outer.payload) ? JSON.parse(outer.payload) : outer?.format === undefined ? outer : null;
+    if (!obj(state) || !Number.isSafeInteger(state.revision)) return refused('invalid-state');
+    revision = Math.max(state.revision, Number.isSafeInteger(above) ? above : 0) + 1;
+    if (!Number.isSafeInteger(revision)) return refused('invalid-state');
+    stored = wrapSnapshot(JSON.stringify({ ...state, revision }));
+  } catch { return refused('invalid-state'); }
+  const checked = selectSnapshots([stored]);
+  if (!checked.gs || checked.gs.revision !== revision) return refused('invalid-state');
+  let localStatus: SaveOutcome['localStatus'] = 'skipped';
+  if (localReadable) { try { localStorage.setItem(LS, stored); localStatus = localStorage.getItem(LS) === stored ? 'ok' : 'readback-conflict'; } catch { localStatus = 'local-write'; } }
+  const write = async (): Promise<SaveOutcome['idbStatus']> => {
+    if (!idbReadable) return 'idb-init';
+    const viaWriter = await writeInBackground({ text: stored });
+    if (viaWriter) return viaWriter;
+    const d = await db(); if (!d) return 'idb-init';
+    return await new Promise<SaveOutcome['idbStatus']>(res => { try { const tx = d.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(stored, KEY); tx.oncomplete = () => res('ok'); tx.onerror = () => res('idb-transaction'); tx.onabort = () => res('idb-transaction'); } catch { res('idb-transaction'); } });
+  };
+  const result = writeTail.then(write, write) as Promise<SaveOutcome['idbStatus']>; writeTail = result;
+  const idbStatus = await result;
+  idbHealthy = idbStatus === 'ok';
+  const ok = localStatus === 'ok' || idbStatus === 'ok';
+  const category: SaveCategory = ok ? 'ok' : idbStatus === 'idb-init' || idbStatus === 'idb-transaction' ? idbStatus : localStatus === 'local-write' ? 'local-write' : 'readback-conflict';
+  return { ok, category, revision: ok ? revision : null, localStatus, idbStatus };
 }
 export async function save(gs: GameState): Promise<boolean> { return (await saveDetailed(gs)).ok; }
 export function saveSync(gs: GameState): boolean { if ((gs as any).__ephemeralInspect) return true; try { if (!localReadable) return false; localStorage.setItem(LS, serializeSnapshot(gs)); return true; } catch { return false; } }

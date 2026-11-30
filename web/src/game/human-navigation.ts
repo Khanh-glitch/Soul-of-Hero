@@ -5,6 +5,7 @@ import {countWorldWork} from './world-work';
  * No map-window mutation, source grants or assumed access to locked doors. */
 import { G1B_GATES } from './g1b';
 import { STRUCTS } from './catalog';
+import { hasEdges, edgeBlocksStep } from './edges';
 import { TILE, WW, WH, type RunState, type Entity } from './core';
 import { withRunEntityRead, allRunEntities, globalCellTileAndClass, buildEntityBlockMap, receipt, markDirty } from './engine';
 import { authoredPlan, authoredPoiIds } from '../veyra05/floors';
@@ -104,11 +105,11 @@ function navigationRead(r:RunState):NavigationRead {return timedWorldWork('navig
  // Only door admission/entry consults this index; terrain and all other
  // blockers remain authoritative in blockMap. Keep co-located wall blockers.
  for(const e of all){
-  if(e.kind!=='door' && !(e.kind==='struct' && (STRUCTS[e.type!]?.block || e.type?.startsWith('door'))))continue;
+  if(e.kind!=='door' && !(e.kind==='struct' && !e.edge && (STRUCTS[e.type!]?.block || e.type?.startsWith('door'))))continue;
   const local=r.entities[e.id]===e;const p={tx:(e.tx??Math.floor(e.x/TILE))+(local?ox:0),ty:(e.ty??Math.floor(e.y/TILE))+(local?oy:0),floor:e.floor??0};const k=key(p);const list=at.get(k);if(list)list.push(e);else at.set(k,[e]);}
  const terrain=(states:RunState['terrain']|undefined)=>Object.entries(states??{}).map(([k,s])=>[k,s.t,!s.until||s.until>r.clock.simMs]);
  let fingerprint:string|undefined;
- const physical=()=>fingerprint??=JSON.stringify([r.layoutId,r.veyraFloor,r.sourceMap?.rules,o,[...blockMap],all.filter(e=>e.kind==='door'||e.type?.startsWith('door')).map(e=>[e.id,e.owner,e.locked,!!e.g1b,!!e.poiDoor,!!e.electricDoor]),terrain(r.terrain),terrain(r.veyraGlobalTerrain),r.veyraGlobalDoors,r.veyraGlobalDepletedLoot,r.natureTrees,Object.entries(r.veyraFloorState??{}).map(([f,s])=>[f,s.doors]),Object.entries(r.veyraGlobalFloorState??{}).map(([f,s])=>[f,s.doors])]);
+ const physical=()=>fingerprint??=JSON.stringify([r.layoutId,r.veyraFloor,r.sourceMap?.rules,o,[...blockMap],all.filter(e=>e.kind==='door'||e.type?.startsWith('door')||e.edge).map(e=>[e.id,e.owner,e.locked,!!e.g1b,!!e.poiDoor,!!e.electricDoor,e.edge,e.tx,e.ty,!!e.open]),terrain(r.terrain),terrain(r.veyraGlobalTerrain),r.veyraGlobalDoors,r.veyraGlobalDepletedLoot,r.natureTrees,Object.entries(r.veyraFloorState??{}).map(([f,s])=>[f,s.doors]),Object.entries(r.veyraGlobalFloorState??{}).map(([f,s])=>[f,s.doors])]);
  return {all,blockMap,at,physical};
 });}
 export function humanNavigation(r:RunState,occupied=new Set<string>(),avoidCrowding=false){
@@ -137,8 +138,16 @@ export function humanNavigation(r:RunState,occupied=new Set<string>(),avoidCrowd
   if(!ignoreActors&&occupied.has(`${p.floor}:${p.tx}:${p.ty}`))return false;
   const c=cell(p);return c.cls===0||c.cls===4||((c.cls===1||c.cls===3)&&doorAllowed(p,h));
  };
+ // A thin wall, fence or closed door on the border between two tiles of the simulated window (edges.ts) stops a survivor
+ // like anyone else. Survivors do not open the player's thin doors.
+ const thin=hasEdges(r),fenced=(a:HumanWaypoint,b:HumanWaypoint)=>thin&&a.floor===b.floor&&a.floor===(r.veyraFloor??0)&&Math.abs(a.tx-b.tx)+Math.abs(a.ty-b.ty)===1&&
+  edgeBlocksStep(r,a.tx-ox,a.ty-oy,b.tx-a.tx,b.ty-a.ty);
+ // A route ends on the target or on a tile beside it (most targets are solid). Beside it does not count when a thin
+ // piece stands on the border between the two: reach stops at a wall for a survivor as it does for the player.
+ const reached=(p:HumanWaypoint,target:HumanWaypoint)=>atGoal(p,target)&&!fenced(p,target);
  const legalEdge=(h:HumanRecord,p:HumanWaypoint)=>{
   const from={tx:h.gx,ty:h.gy,floor:h.floor};
+  if(fenced(from,p))return false;
   return (from.floor===p.floor&&Math.abs(from.tx-p.tx)+Math.abs(from.ty-p.ty)===1||stairs.get(key(from))?.some(s=>key(s)===key(p)))&&free(p,h);
  };
  const enter=(h:HumanRecord,p:HumanWaypoint,now:number)=>{
@@ -193,7 +202,7 @@ export function humanNavigation(r:RunState,occupied=new Set<string>(),avoidCrowd
    const neighbors=[{...n.p,tx:n.p.tx+1},{...n.p,tx:n.p.tx-1},{...n.p,ty:n.p.ty+1},{...n.p,ty:n.p.ty-1},...(stairs.get(k)??[])];
    // Occupants are not permanent walls: retain a lawful static route and
    // reserve/revalidate its NEXT edge against actual bodies at execution time.
-   for(const p of neighbors){if(!free(p,who,true)){s.blocked.set(key(p),p);continue;}const nk=key(p),g=n.g+1+(avoidCrowding&&occupied.has(`${p.floor}:${p.tx}:${p.ty}`)?4:0);if(g>=(s.costs.get(nk)??Infinity))continue;s.costs.set(nk,g);s.parent.set(nk,k);s.points.set(nk,p);heapPush(s.heap,{p,g,score:g+estimate(p,to)});}
+   for(const p of neighbors){if(!free(p,who,true)||fenced(n.p,p)){s.blocked.set(key(p),p);continue;}const nk=key(p),g=n.g+1+(avoidCrowding&&occupied.has(`${p.floor}:${p.tx}:${p.ty}`)?4:0);if(g>=(s.costs.get(nk)??Infinity))continue;s.costs.set(nk,g);s.parent.set(nk,k);s.points.set(nk,p);heapPush(s.heap,{p,g,score:g+estimate(p,to)});}
   };
   // The cap of the memory law. `spare`: the search this call has just advanced.
   const enforceCap=(spare?:Search)=>{
@@ -228,7 +237,7 @@ export function humanNavigation(r:RunState,occupied=new Set<string>(),avoidCrowd
     const sLimit=berths.has(key(to))?BERTH_SEARCH_LIMIT_CELLS:SEARCH_LIMIT_CELLS;
     while(budget>0&&s.heap.length&&s.expanded<sLimit){
      const top=s.heap[0],tk=key(top.p);
-     if(top.g===s.costs.get(tk)&&(tk===from||free(top.p,who,true))&&atGoal(top.p,to))break;
+     if(top.g===s.costs.get(tk)&&(tk===from||free(top.p,who,true))&&reached(top.p,to))break;
      const n=heapPop(s.heap),k=tk;budget--;s.expanded++;countWorldWork('routeExpansions');
      if(n.g!==s.costs.get(k))continue;
      if(k!==from&&!free(n.p,who,true)){s.blocked.set(k,n.p);continue;}
@@ -247,7 +256,7 @@ export function humanNavigation(r:RunState,occupied=new Set<string>(),avoidCrowd
   if(points.size>=SMALL_SEARCH_CELLS){const lanes=growing(pending,stamp);if(!lanes.includes(state)||state===lanes[1]&&secondHolds(lanes))return queued(state.expanded);}
   if(!heap.length&&state.expanded===0)heapPush(heap,{p:start,g:0,score:estimate(start,target)});let visited=0;
   while(heap.length&&visited++<Math.min(maxVisited,256)){const n=heapPop(heap),k=key(n.p);state.expanded++;countWorldWork('routeExpansions');if(n.g!==costs.get(k))continue;if(k!==startKey&&!free(n.p,h,true)){state.blocked.set(k,n.p);continue;}
-   if(atGoal(n.p,target)){const result:HumanWaypoint[]=[];for(let q=k;q!==startKey;q=parent.get(q)!)result.push(points.get(q)!);pending.delete(searchKey);const path=result.reverse();if(!path.every(p=>free(p,h,true))){status('PENDING_SEARCH',state.expanded);h.lastWorkBlock='Route changed during planning; checking again.';return null;}status('FOUND',state.expanded);return path;}
+   if(reached(n.p,target)){const result:HumanWaypoint[]=[];for(let q=k;q!==startKey;q=parent.get(q)!)result.push(points.get(q)!);pending.delete(searchKey);const path=result.reverse();if(!path.every(p=>free(p,h,true))){status('PENDING_SEARCH',state.expanded);h.lastWorkBlock='Route changed during planning; checking again.';return null;}status('FOUND',state.expanded);return path;}
    spread(state,h,target,n,k);
   }
   if(heap.length&&state.expanded<limit)enforceCap(state);

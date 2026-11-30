@@ -27,7 +27,12 @@ it('normal New Game has no opening meal inputs; only a physical delivery can clo
  expect(Object.keys(hw.people)).toHaveLength(286);
  const audit=auditStock();expect(audit.every(a=>a.candidateCount===0)).toBe(true);
  const supplied=audit.flatMap(a=>a.recipes.filter(rc=>!rc.missing.length).map(rc=>({actor:a.actor,recipe:rc.recipe})));
- expect(supplied).toEqual([{actor:'hm',recipe:'grilled_mushroom'}]);
+ // Which cooks are supplied after one minute depends on the map of the run (more of them since placement rules 5
+ // moved a few trees beside the roads). The rule does not: every supplied recipe is backed by a physical delivery
+ // of one of its ingredients, written in the cargo ledger of that cook's community.
+ expect(supplied).toContainEqual({actor:'hm',recipe:'grilled_mushroom'});
+ for(const row of supplied){const who=hw.people[row.actor],ledger=Object.values(hw.communities[who.community!].cargoLedger??{}).flat();
+  expect(ledger.some(l=>RECIPES[row.recipe].ins.some(([key])=>key===l.key)),`${row.actor} ${row.recipe} has a delivery`).toBe(true);}
  const c=hw.communities[hw.people.hm.community!];
  const drops=Object.values(c.cargoLedger??{}).flat().filter(row=>row.workerId==='hm'&&row.key==='mushroom');
  expect(drops).toHaveLength(1);const [drop]=drops;

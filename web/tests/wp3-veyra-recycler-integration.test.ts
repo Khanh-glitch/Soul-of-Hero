@@ -250,7 +250,7 @@ describe('WP3: End-to-End Veyra Natural-Source -> Foundry Recycler -> Floor -1 -
     };
     gather(WOOD_SOURCES, 'wood', pickBill.get('wood') ?? 0);
     gather(['rock'], 'stone', pickBill.get('stone') ?? 0);
-    gather(['grass', 'reed'], 'fiber', (ropeBill.get('fiber') ?? 0) * (pickBill.get('rope') ?? 0));
+    gather(['grass', 'reed'], 'fiber', (ropeBill.get('fiber') ?? 0) * (pickBill.get('rope') ?? 0) + (pickBill.get('fiber') ?? 0));   // 29/11: the head is bound with fibre, no rope
     for (let i = 0; i < (pickBill.get('rope') ?? 0); i++) {
       const rope = dispatch(gs, { id: `rope-${i}-${nowRef.t}`, type: 'craft', recipe: 'rope' }, nowRef.t);
       expect(rope.ok, (rope as any).reason).toBe(true);

@@ -172,24 +172,48 @@ function lavaTex(): Sprite[] {
     g.putImageData(img, 0, 0); }, null)); }
   return lavaFrames;
 }
+/** Which sides of a lava tile meet something that is not lava (bit 0 up, 1 down, 2 left, 3 right). Looked up four times
+ *  a tile a frame before; the answer only changes when terrain does, so it is kept for half a second. */
+const lavaSides = new Map<number, number>(); let lavaSidesAt = -1e9, lavaSidesRun: RunState | null = null, lavaSidesFloor = 0;
 export function drawLavaTile(g: G, r: RunState, tx: number, ty: number) {
   const X = tx * 16, Y = ty * 16; const fr = lavaTex()[Math.floor(F.time / 140) % 12];
-  g.drawImage(fr, (X % 64), (Y % 64), 16, 16, X, Y, 16, 16); lavaInView.push(ty * WW + tx);
-  // cooled crust rim where the flow meets rock, and radiant glow licking the bank
-  for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) { const n = effTile(r, tx + dx, ty + dy); if (n === T.LAVA) continue;
-    g.fillStyle = '#1d1012'; const W = 2; if (dy === -1) g.fillRect(X, Y, 16, W); else if (dy === 1) g.fillRect(X, Y + 16 - W, 16, W); else if (dx === -1) g.fillRect(X, Y, W, 16); else g.fillRect(X + 16 - W, Y, W, 16);
-    const a = 0.16 + Math.sin(F.time / 500 + tx + ty) * 0.06; g.fillStyle = `rgba(255,110,30,${a})`; const G2 = 4; if (dy === -1) g.fillRect(X, Y - G2, 16, G2); else if (dy === 1) g.fillRect(X, Y + 16, 16, G2); else if (dx === -1) g.fillRect(X - G2, Y, G2, 16); else g.fillRect(X + 16, Y, G2, 16); }
+  g.drawImage(fr, (X % 64), (Y % 64), 16, 16, X, Y, 16, 16); const key = ty * WW + tx; lavaInView.push(key);
+  if (lavaSidesRun !== r || lavaSidesFloor !== F.floor || F.time - lavaSidesAt > 500 || F.time < lavaSidesAt) { lavaSides.clear(); lavaSidesAt = F.time; lavaSidesRun = r; lavaSidesFloor = F.floor; }
+  let sides = lavaSides.get(key);
+  if (sides === undefined) { sides = (effTile(r, tx, ty - 1) !== T.LAVA ? 1 : 0) | (effTile(r, tx, ty + 1) !== T.LAVA ? 2 : 0) | (effTile(r, tx - 1, ty) !== T.LAVA ? 4 : 0) | (effTile(r, tx + 1, ty) !== T.LAVA ? 8 : 0); lavaSides.set(key, sides); }
+  if (!sides) return;
+  // cooled crust rim where the flow meets rock, and radiant glow licking the bank (same colours as before: the glow's
+  // strength now rides on globalAlpha instead of a colour string built for every edge of every tile, every frame)
+  const W = 2, G2 = 4; g.fillStyle = '#1d1012';
+  if (sides & 1) g.fillRect(X, Y, 16, W); if (sides & 2) g.fillRect(X, Y + 16 - W, 16, W); if (sides & 4) g.fillRect(X, Y, W, 16); if (sides & 8) g.fillRect(X + 16 - W, Y, W, 16);
+  const ga = g.globalAlpha; g.globalAlpha = ga * (0.16 + Math.sin(F.time / 500 + tx + ty) * 0.06); g.fillStyle = 'rgb(255,110,30)';
+  if (sides & 1) g.fillRect(X, Y - G2, 16, G2); if (sides & 2) g.fillRect(X, Y + 16, 16, G2); if (sides & 4) g.fillRect(X - G2, Y, G2, 16); if (sides & 8) g.fillRect(X + 16, Y, G2, 16);
+  g.globalAlpha = ga;
 }
 /** Real refraction of what is behind hot air: scanlines above lava/forges are displaced in the framebuffer. */
+let shimmerCv: HTMLCanvasElement | null = null; let shimX0 = new Int16Array(0), shimX1 = new Int16Array(0);
 export function heatShimmer(g: G) {
   if (!lavaInView.length && !forges.length) return; const cv = g.canvas as HTMLCanvasElement; if (!cv || !cv.width) return;
-  const rows = new Map<number, [number, number]>();
-  const addSrc = (sx: number, sy: number, w: number, hgt: number) => { for (let y = Math.max(0, sy - hgt); y < Math.min(viewH, sy + 6); y++) { const cur = rows.get(y); const x0 = Math.max(0, sx - 4), x1 = Math.min(viewW, sx + w + 4); rows.set(y, cur ? [Math.min(cur[0], x0), Math.max(cur[1], x1)] : [x0, x1]); } };
-  for (const k of lavaInView) addSrc((k % WW) * 16 - F.cx, ((k / WW) | 0) * 16 - F.cy, 16, 26);
-  for (const [x, y] of forges) addSrc(x - F.cx - 30, y - F.cy - 30, 60, 50);
+  // Play test 2026-11-29 (lava fields ran at a quarter of the frame rate). Every displaced scanline used to be read from
+  // the canvas it was being written to, and a browser answers that by copying the whole frame first: one full copy per
+  // line, up to 360 a frame. The frame is now copied once (only the rows that shimmer) and every line reads that copy.
+  // No line ever read a row another line had written, so with the camera on whole pixels the picture should be unchanged (reasoned, not measured).
+  if (shimX0.length < viewH) { shimX0 = new Int16Array(viewH); shimX1 = new Int16Array(viewH); }
+  shimX0.fill(32767, 0, viewH); shimX1.fill(-1, 0, viewH); let yMin = viewH, yMax = -1;
+  const addSrc = (sx: number, sy: number, w: number, hgt: number) => {
+    const x0 = Math.max(0, sx - 4), x1 = Math.min(viewW, sx + w + 4), ya = Math.max(0, sy - hgt), yb = Math.min(viewH, sy + 6);
+    for (let y = ya; y < yb; y++) { if (x0 < shimX0[y]) shimX0[y] = x0; if (x1 > shimX1[y]) shimX1[y] = x1; }
+    if (ya < yb) { if (ya < yMin) yMin = ya; if (yb - 1 > yMax) yMax = yb - 1; }
+  };
+  for (const k of lavaInView) addSrc(Math.round((k % WW) * 16 - F.cx), Math.round(((k / WW) | 0) * 16 - F.cy), 16, 26);
+  for (const [x, y] of forges) addSrc(Math.round(x - F.cx - 30), Math.round(y - F.cy - 30), 60, 50);
+  forges.length = 0; if (yMax < yMin) return;
+  if (!shimmerCv) shimmerCv = document.createElement('canvas');
+  if (shimmerCv.width !== cv.width || shimmerCv.height !== cv.height) { shimmerCv.width = cv.width; shimmerCv.height = cv.height; }
+  const sg = shimmerCv.getContext('2d')!; sg.globalCompositeOperation = 'copy'; sg.drawImage(cv, 0, yMin, cv.width, yMax - yMin + 1, 0, yMin, cv.width, yMax - yMin + 1);
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
-  for (const [y, [x0, x1]] of rows) { const off = Math.round(Math.sin(y * 0.55 + F.time * 0.009) * 0.9 + Math.sin(y * 0.21 - F.time * 0.004) * 0.6); if (!off || x1 <= x0) continue; g.drawImage(cv, x0, y, x1 - x0, 1, x0 + off, y, x1 - x0, 1); }
-  g.restore(); forges.length = 0;
+  for (let y = yMin; y <= yMax; y++) { const x0 = shimX0[y], x1 = shimX1[y]; if (x1 <= x0) continue; const off = Math.round(Math.sin(y * 0.55 + F.time * 0.009) * 0.9 + Math.sin(y * 0.21 - F.time * 0.004) * 0.6); if (!off) continue; g.drawImage(shimmerCv, x0, y, x1 - x0, 1, x0 + off, y, x1 - x0, 1); }
+  g.restore();
 }
 const forges: [number, number][] = [];
 export function noteHeatSource(x: number, y: number) { forges.push([x, y]); }
@@ -218,6 +242,21 @@ export function lightPolygon(r: RunState, x: number, y: number, rad: number): [n
     for (; d < rad; d += step) { const px = x + ca * d, py = y + sa * d; const tt = effTile(r, Math.floor(px / 16), Math.floor(py / 16)); if (isWall(tt)) { d += 4; break; } }
     pts.push([x + ca * Math.min(rad, d), y + sa * Math.min(rad, d)]); }
   return pts;
+}
+/** `lightPolygon` plus whether any ray met a wall. `open` means the polygon is the plain circle of the light, so the
+ *  caller may skip the clip (the 48-sided polygon sits within 0.07 px of that circle). A light that never moves (lava,
+ *  a campfire's tile) passes `still`: its polygon is kept for 0.6 s instead of being marched again every frame. */
+export interface LightReach { pts: [number, number][]; open: boolean }
+const reachCache = new Map<number, LightReach>(); let reachAt = -1e9, reachRun: RunState | null = null, reachFloor = 0;
+export function lightReach(r: RunState, x: number, y: number, rad: number, still = false): LightReach {
+  let key = -1;
+  if (still) {
+    if (reachRun !== r || reachFloor !== F.floor || F.time - reachAt > 600 || F.time < reachAt || reachCache.size > 4000) { reachCache.clear(); reachAt = F.time; reachRun = r; reachFloor = F.floor; }
+    key = (Math.floor(y / 16) * WW + Math.floor(x / 16)) * 128 + Math.min(127, Math.round(rad)); const hit = reachCache.get(key); if (hit) return hit;
+  }
+  const pts = lightPolygon(r, x, y, rad); let open = true; const lim = (rad - 0.01) * (rad - 0.01);
+  for (const [px, py] of pts) if ((px - x) * (px - x) + (py - y) * (py - y) < lim) { open = false; break; }
+  const out = { pts, open }; if (still) reachCache.set(key, out); return out;
 }
 export function clipTo(l: G, pts: [number, number][], ox: number, oy: number) { l.beginPath(); pts.forEach(([x, y], i) => i ? l.lineTo(Math.round(x - ox), Math.round(y - oy)) : l.moveTo(Math.round(x - ox), Math.round(y - oy))); l.closePath(); l.clip(); }
 

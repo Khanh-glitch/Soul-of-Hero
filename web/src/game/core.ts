@@ -57,7 +57,9 @@ export interface CoreReserve { basic: number; refined: number; signature: number
 /** Creator Core V2 (G1B): `lvl` 1-3 lives on the physical instance, `cd` holds the three per-UID ready-at timestamps,
  *  `upg` is a running same-UID upgrade. `reserves` exists only in pre-V2 saves and is converted on load into `owed`: the exact items that energy was
  *  loaded from, handed back to the Core's own container as soon as there is room. A cast never draws on it. */
-export interface Stack { production?: { jobId: string; workerId: string; recipe?:string; inputs?:{uid:string;key:string;qty:number;containerId:string}[]; stationId?:string }; uid: string; key: string; qty: number; dur?: number; charge?: number; meta?: string; upgrade?: 'freight'; reserves?: CoreReserve; owed?: Record<string, number>; lvl?: 1 | 2 | 3; cd?: { basic?: number; refined?: number; signature?: number }; upg?: { to: 2 | 3; readyAt: number } }
+export interface Stack { production?: { jobId: string; workerId: string; recipe?:string; inputs?:{uid:string;key:string;qty:number;containerId:string}[]; stationId?:string }; uid: string; key: string; qty: number; dur?: number; charge?: number; meta?: string; upgrade?: 'freight'; reserves?: CoreReserve; owed?: Record<string, number>; lvl?: 1 | 2 | 3; cd?: { basic?: number; refined?: number; signature?: number }; upg?: { to: 2 | 3; readyAt: number };
+  /** Creator Core only: this Core came out of a station job the survivor ran in this run. A Core from a chest, a body or a trade never carries it. */
+  made?: true }
 export interface Container { id: string; kind: string; slots: (Stack | null)[]; origin?: { authority: 'REGIONAL_HUMAN_ECONOMY'; sourceId: string } }
 
 export type Dir = 0 | 1 | 2 | 3; // down, left, right, up
@@ -121,6 +123,8 @@ export interface Entity {
   id: string; kind: 'drop' | 'struct' | 'bag' | 'cart' | 'vehicle' | 'loot' | 'cash' | 'vendor' | 'evac' | 'door' | 'gen' | 'recycler' | 'airdrop';
   x: number; y: number; // px for drops/carts, tile*16+8 for structures
   tx?: number; ty?: number; type?: string; hp?: number; maxHp?: number;
+  /** Edge piece (thin wall, window, door, fence, gate): stands on the north or the west border of tile (tx, ty). See edges.ts. */
+  edge?: 'n' | 'w';
   /** A door installed into a paid wooden frame retains frame material ancestry.
    * Refund uses both paid contributions; not an inventory door-frame item. */
   framePaid?: true;
@@ -148,7 +152,7 @@ export interface Entity {
   /** The original deployable instance, retained until reclaim or destruction. */
   deployed?: Stack;
   /** G1B: a creator-approved world chest, access-card case or circuit generator (kind 'loot'; never an authored Shipping cache). */
-  g1b?: { sid: string; kind: 'chest' | 'card' | 'gen'; state: 'closed' | 'opened' | 'empty'; cycle: number; refillAt?: number; roll?: { rev: string; seed: number; at: number }; poweredUntil?: number };
+  g1b?: { sid: string; kind: 'chest' | 'card' | 'gen'; state: 'closed' | 'opened' | 'empty'; cycle: number; /** chest type rolled for this cycle (shuffled runs; absent = the surveyed type) */ variant?: string; refillAt?: number; roll?: { rev: string; seed: number; at: number }; poweredUntil?: number };
   /** G1B: put down on purpose by the player; never magnet-collected, picked up with F. */
   manual?: boolean;
   vehicle?: { fuel:number; angle:number; odometer:number; geometry:'vehicle-geometry-v1'; lube?: number };
@@ -239,6 +243,8 @@ export interface RunRecord {
 export interface Profile {
   humanRunHistory?: {runId:string; ending:RunRecord['ending']; schema:string; outcomes:import('./humanworld').HumanOutcomeSummary}[];
   securedCash: number; achievements: Record<string, { at: number; score: number; runId: string }>;
+  /** Additive: what earlier runs learned about the island (U6/J20). No item, recipe, score or coin. See island-memory.ts. */
+  memory?: import('./island-memory').IslandMemory;
   history: RunRecord[]; settings: { volume: number; muted: boolean }; profileReceipts: string[];
 }
 /** Physically supplied bed rest (SOH_PROVISIONAL). Reserve stacks are real custody, not copies. */
@@ -251,7 +257,7 @@ export interface RunState {
   /** Run-pinned additive source overlay; absent legacy runs keep v1 placements. */
   sourceLayoutVersion?: 2 | 3;
   /** Source map identity is mandatory for v3; older runs retain their own layout. */
-  sourceMap?: { id: string; revision: number; seed: number; /** 3 = legacy placement (scrap/wreck); 4 = G1A Veyra placement (three industrial salvage sources + POI slots). */ rules: 3 | 4; digest: string; mapDigest?: string; veyra?: import('./veyra/projection').VeyraViewIdentity };
+  sourceMap?: { id: string; revision: number; seed: number; /** 3 = legacy placement (scrap/wreck); 4 = G1A Veyra placement (three industrial salvage sources + POI slots); 5 = 4 with denser roadside salvage (play test 29/11/2026). */ rules: 3 | 4 | 5; digest: string; mapDigest?: string; veyra?: import('./veyra/projection').VeyraViewIdentity };
   /** Additive, pinned when a run is created or first resumed/saved. */
   airdrops?: {version:'airdrop-v1'; mapDigest:string; seed:number; runId:string; startedAt:number; nextIndex:number};
   wreckEconomy?: 'direct-v1' | 'recycler-v1';
@@ -300,7 +306,7 @@ export interface RunState {
   /** G1B approved chest system. `far` holds the chests / card cases / generators outside the streamed window, in
    *  GLOBAL tile coordinates. It is a table of its own (not `veyraOffscreenEntities`) so the 136 world objects never
    *  enter the structure scans that run inside every settlement slice. */
-  g1b?: { version: 'g1b-v1'; rev: string; /** source-layout revision the run was last brought up to (absent = 1: the 130 round-1 sources) */ layout?: number; doors: Record<string, { closeAt: number }>; far: Record<string, Entity> };
+  g1b?: { version: 'g1b-v1'; rev: string; /** 1: chest types are rolled per run and per cycle (g1b.ts g1bVariantAt) */ shuffle?: 1; /** source-layout revision the run was last brought up to (absent = 1: the 130 round-1 sources) */ layout?: number; doors: Record<string, { closeAt: number }>; far: Record<string, Entity> };
   /** THE LAST HUMANITY: authoritative run-local human society ledger (additive; absent = legacy solo run). */
   humanWorld?: import('./humanworld').HumanWorld;
   natureTrees?: {tx:number;ty:number;until:number}[];
@@ -314,7 +320,9 @@ export interface RunState {
   tech?: { families: string[]; recipeRev: number };
   /** PA1 R1 (additive): count of knowledge entries removed by an explicit save migration,
    *  so the load note can tell the player what changed. Never a material grant. */
-  migrated?: { retiredRecipes?: number; retiredNoticeShown?: true; /** Item set v2: stacks converted from a retired id on load (durable evidence). */ retiredItems?: number; /** not yet reported to the player; cleared by the load receipt */ retiredItemsUnseen?: number };
+  /** Building kit stamp (legacy-walls.ts). Absent = written before thin walls; block walls are converted once on load. */
+  buildKit?: number;
+  migrated?: { retiredRecipes?: number; retiredNoticeShown?: true; /** Item set v2: stacks converted from a retired id on load (durable evidence). */ retiredItems?: number; /** not yet reported to the player; cleared by the load receipt */ retiredItemsUnseen?: number; /** block walls turned into thin walls on load (legacy-walls.ts) */ thinWalls?: number; /** not yet reported to the player; cleared by the load receipt */ thinWallsUnseen?: number };
   /** Final item set stamp (final-item-set.ts). Absent = written before the cutover; converted once on load. */
   itemSetVersion?: number;
   traces: Trace[];
@@ -329,6 +337,8 @@ export interface RunState {
   poiSeen: string[];
   /** Additive: physically observed expedition facts; absent in old saves. See expedition-intel.ts. */
   intel?: string[];
+  /** Additive: creatures this run has met, been struck by, seen die or tamed; absent in old saves. See island-memory.ts. */
+  lore?: import('./island-memory').RunLore;
   elderStones: string[];
   achievements: string[]; score: number; deposited: number;
   clock: { lastSimAt: number; simMs: number; respawnAcc: number; weatherSlot: number; defenseFrames?: number };
@@ -359,3 +369,6 @@ export function dirFromAngle(a: number): Dir {
   if (Math.abs(c) > Math.abs(s)) return c > 0 ? 2 : 1;
   return s > 0 ? 0 : 3;
 }
+
+/** The source placement a run was created under. A run never changes it: old runs keep 3 or 4, new Veyra runs are 5. */
+export const sourceRulesOf = (m: { rules?: number } | null | undefined): 3 | 4 | 5 => m?.rules === 5 ? 5 : m?.rules === 4 ? 4 : 3;

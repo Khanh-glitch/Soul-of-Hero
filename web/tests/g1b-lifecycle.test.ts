@@ -8,7 +8,7 @@ import { BAL, TILE, WW, WH } from '../src/game/core';
 import { ITEMS } from '../src/game/catalog';
 import { C, allRunEntities, g1bEntities, g1bGateOf, g1bPowered, mkStack, markDirty, stepG1b } from '../src/game/engine';
 import { findInteract } from '../src/game/sim';
-import { G1B_SOURCE_SITES, G1B_FIXTURES, G1B_GATES, G1B_LOOT_REVISION, G1B_CHESTS, g1bRoll, g1bSeed, g1bRefreshHours } from '../src/game/g1b';
+import { G1B_SOURCE_SITES, G1B_FIXTURES, G1B_GATES, G1B_LOOT_REVISION, G1B_CHESTS, g1bRoll, g1bSeed, g1bRefreshHours, g1bVariantAt, g1bHidden } from '../src/game/g1b';
 import { serializeSnapshot, validate } from '../src/game/persist';
 import { shiftVeyraWindowBy } from '../src/veyra05/continuity';
 import { G1bRun, HOUR, count } from './helpers/g1b-kit';
@@ -79,17 +79,30 @@ describe('G1B chest lifecycle', () => {
     k.standBy(s.gx, s.gy); takeAll(k, back.c!); const t0 = k.now; k.step();
     expect(back.g1b!.state).toBe('empty'); const hours = g1bRefreshHours(s.id); expect(hours).toBe(G1B_CHESTS[s.variant].refresh_hours);
     expect(Math.abs(back.g1b!.refillAt! - t0 - hours * HOUR), 'one timer of the approved length from the moment it emptied').toBeLessThan(5000);
-    expect(k.act('g1bOpen', { eid: back.id }).ok).toBe(false); expect(findInteract(k.gs, k.now)?.label).toMatch(/^Mid Military Case · empty · restocks in /);
+    // 29/11 (Creator, play-test): an emptied chest is GONE — no prompt, no restock clock on screen, nothing to open
+    expect(k.act('g1bOpen', { eid: back.id }).ok).toBe(false); expect(g1bHidden(back.g1b!)).toBe(true); expect(findInteract(k.gs, k.now)?.eid, 'no prompt for a chest that is gone').not.toBe(back.id);
     const refillAt = back.g1b!.refillAt!; roundTrip(k);
     // not early
     k.now = refillAt - 60_000; k.step(); expect(back.g1b!.state).toBe('empty'); expect(back.g1b!.refillAt).toBe(refillAt);
-    // a very long absence refills ONCE: closed, next cycle, still unrolled (no catch-up, no stockpile)
-    k.r.player.hunger = 100; k.r.player.thirst = 100; k.now = refillAt + 1000; k.step(); expect(back.g1b!.state, 'the sim tick restocks it').toBe('closed'); stepG1b(k.r, refillAt + 400 * HOUR); expect(back.g1b!.state).toBe('closed'); expect(back.g1b!.cycle).toBe(1); expect(back.g1b!.roll).toBeUndefined(); expect(back.g1b!.refillAt).toBeUndefined();
+    // nothing comes back while the survivor stands beside the spot, however late it is
+    k.r.player.hunger = 100; k.r.player.thirst = 100; k.now = refillAt + 1000; k.step(); expect(back.g1b!.state, 'never pops in beside the survivor').toBe('empty'); expect(back.g1b!.cycle).toBe(0);
+    // from a screen away the spot is rolled again, ONE cycle per refresh time (no catch-up, no stockpile): a vacant
+    // round leaves it empty for one more refresh; otherwise a chest of the rolled type stands there, closed and unrolled
+    const pl = k.r.player, plx = pl.x, ply = pl.y; pl.x += (pl.x > WW * TILE / 2 ? -30 : 30) * TILE;
+    let at = refillAt, vacant = 0, kind: string | null = null;
+    for (let guard = 0; guard < 40 && kind === null; guard++) {
+      const cycle = back.g1b!.cycle + 1; kind = g1bVariantAt(k.r.id, s.id, cycle, true); stepG1b(k.r, at + 1000); expect(back.g1b!.cycle).toBe(cycle);
+      if (kind === null) { vacant++; expect(back.g1b!.state).toBe('empty'); expect(back.g1b!.refillAt).toBe(at + 1000 + hours * HOUR); at = back.g1b!.refillAt!; }
+    }
+    expect(kind, 'a chest returns within 40 rounds').not.toBeNull(); const cycle = back.g1b!.cycle;
+    expect(back.g1b!.state).toBe('closed'); expect(back.g1b!.variant).toBe(kind); expect(G1B_CHESTS[kind!].grade, 'same grade as the surveyed chest').toBe(G1B_CHESTS[s.variant].grade);
+    stepG1b(k.r, at + 400 * HOUR); expect(back.g1b!.state).toBe('closed'); expect(back.g1b!.cycle).toBe(cycle); expect(back.g1b!.roll).toBeUndefined(); expect(back.g1b!.refillAt).toBeUndefined();
     expect(C(k.r, back.c!).slots.some(Boolean)).toBe(false); expect(k.r.receipts.filter(v => v.kind === 'g1b.refill' && v.detail.startsWith(s.id))).toHaveLength(1);
-    // cycle 1 is a fresh, equally deterministic roll
-    k.r.player.hp = BAL.player.maxHp; k.r.player.dead = false; k.standBy(s.gx, s.gy); clearPack(k);
+    expect(k.r.receipts.filter(v => v.kind === 'g1b.vacant' && v.detail.startsWith(s.id))).toHaveLength(vacant);
+    // the returned chest is a fresh, equally deterministic roll of the type that came back
+    pl.x = plx; pl.y = ply; k.r.player.hp = BAL.player.maxHp; k.r.player.dead = false; k.standBy(s.gx, s.gy); clearPack(k);
     expect(k.act('g1bOpen', { eid: back.id }).ok).toBe(true);
-    expect(stacks(k, back.c!)).toEqual(g1bRoll(k.r.id, s.id, 1, key => ITEMS[key]?.max ?? 1).stacks.map(v => `${v.key}x${v.qty}${v.level ? ':lv' + v.level : ''}`));
+    expect(stacks(k, back.c!)).toEqual(g1bRoll(k.r.id, s.id, cycle, key => ITEMS[key]?.max ?? 1, kind!).stacks.map(v => `${v.key}x${v.qty}${v.level ? ':lv' + v.level : ''}`));
     expect(k.valid()).toBe(true);
     // The restock interval is waited out on the inhabited island (286 residents): about ten minutes of machine time.
   }, 1_200_000);

@@ -39,6 +39,33 @@ export const G1B_GRADE_VISUAL: Readonly<Record<G1bGrade, { scale: number; sheen:
 };
 export const G1B_FAMILY_NAME: Readonly<Record<G1bFamily, string>> = { supply: 'Supply Crate', toolbox: 'Toolbox', military: 'Military Case', food: 'Food Box', medical: 'Medical Case' };
 export const G1B_GRADE_NAME: Readonly<Record<G1bGrade, string>> = { damaged: 'Damaged', low: 'Low', mid: 'Mid', high: 'High' };
+/**
+ * Play test 2026-11-29 (Creator decision): a looted chest is GONE, and what comes back is not always the same chest.
+ *
+ *   * A chest emptied by the survivor disappears: no empty box, no restock clock.
+ *   * When its slot's refresh time has run, the spot rolls again: G1B_SHUFFLE.vacantPct of the time nothing comes back
+ *     this round (the spot rolls again one refresh later); otherwise a chest of the SAME GRADE as the surveyed one
+ *     appears, of the surveyed family keepFamilyPct of the time and of another family of that grade the rest.
+ *   * A run that carries `shuffle` also rolls the family when the island is first laid out (never vacant then), so a
+ *     spot is not the same chest in every run. Older runs keep the surveyed chest and only gain the disappearing.
+ *
+ * The grade never changes, so a place stays as rich as it was surveyed; each pool's rows and odds are untouched.
+ * Pure: (run, source, cycle) always gives the same answer.
+ */
+export const G1B_SHUFFLE = { vacantPct: 25, keepFamilyPct: 40 } as const;
+export function g1bVariantAt(runId: string, sid: string, cycle: number, shuffled: boolean): string | null {
+  const base = G1B_SITES[sid]?.variant; const def = base ? G1B_CHESTS[base] : undefined; if (!def) return base ?? null;
+  if (!shuffled) return base;
+  const rnd = g1bRng(g1bHash(`${runId}|${sid}|${cycle}|variant`));
+  const vacant = rnd() * 100 < G1B_SHUFFLE.vacantPct, keep = rnd() * 100 < G1B_SHUFFLE.keepFamilyPct, u = rnd();
+  if (cycle > 0 && vacant) return null;
+  const others = Object.values(G1B_CHESTS).filter(c => c.grade === def.grade && c.id !== def.id).map(c => c.id).sort();
+  return keep || !others.length ? base : others[Math.min(others.length - 1, Math.floor(u * others.length))];
+}
+/** The chest type a chest entity is right now: the one rolled for its cycle, or the surveyed one (older runs). */
+export const g1bVariantOf = (g: { sid: string; variant?: string }): string => g.variant ?? G1B_SITES[g.sid]?.variant;
+/** A looted chest takes up no room and is not drawn until something comes back to its spot. */
+export const g1bHidden = (g: { kind: string; state: string }): boolean => g.kind === 'chest' && g.state === 'empty';
 export const g1bChestName = (variant: string) => { const c = G1B_CHESTS[variant]; return c ? `${G1B_GRADE_NAME[c.grade]} ${G1B_FAMILY_NAME[c.family]}` : 'Crate'; };
 
 export const G1B_SITES: Readonly<Record<string, G1bSourceSite>> = Object.freeze(Object.fromEntries(G1B_SOURCE_SITES.map(s => [s.id, s])));
@@ -89,8 +116,8 @@ export interface G1bRolledStack { key: string; qty: number; level?: 1 | 2 | 3; f
  * Duplicate ids merge up to the item's stack cap; the overflow starts a new stack and is never truncated.
  * Pure: same (runId, sourceId, cycle) always gives the same stacks.
  */
-export function g1bRoll(runId: string, sid: string, cycle: number, stackMax: (key: string) => number): { seed: number; stacks: G1bRolledStack[] } {
-  const site = G1B_SITES[sid]; const def = site && G1B_CHESTS[site.variant]; const seed = g1bSeed(runId, sid, cycle);
+export function g1bRoll(runId: string, sid: string, cycle: number, stackMax: (key: string) => number, variant?: string): { seed: number; stacks: G1bRolledStack[] } {
+  const site = G1B_SITES[sid]; const kind = variant ?? site?.variant; const def = site && G1B_CHESTS[kind]; const seed = g1bSeed(runId, sid, cycle);
   if (!site || !def) return { seed, stacks: [] };
   const rnd = g1bRng(seed); const stacks: G1bRolledStack[] = [];
   const add = (key: string, qty: number, from: G1bRolledStack['from']) => {
@@ -103,7 +130,7 @@ export function g1bRoll(runId: string, sid: string, cycle: number, stackMax: (ke
   const bu = rnd(), bp = rnd(), bq = rnd();
   if (def.bonus.length && bu * 100 < def.bonus_probability_pct) { const b = pick(def.bonus, bp); if (!g1bBonusRowIsVoid(def.bonus, b)) add(b.item, qtyOf(b, bq), 'bonus'); }
   let x = rnd() * 100;
-  for (const o of g1bCoreOutcomes(site.site, site.variant)) { x -= o.pct; if (x < 0) { stacks.push({ key: o.core, qty: 1, level: o.level, from: 'core' }); break; } }
+  for (const o of g1bCoreOutcomes(site.site, kind)) { x -= o.pct; if (x < 0) { stacks.push({ key: o.core, qty: 1, level: o.level, from: 'core' }); break; } }
   return { seed, stacks };
 }
 

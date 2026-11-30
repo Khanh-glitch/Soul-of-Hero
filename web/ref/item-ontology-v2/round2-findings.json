@@ -102,16 +102,32 @@
   },
   "structure_upgrades": {
    "floor_wood": "floor_stone",
+   "floor_stone": "floor_iron",
+   "wall_edge_wood": "wall_edge_stone",
+   "wall_edge_stone": "wall_edge_iron",
+   "window_edge_wood": "window_edge_stone",
+   "window_edge_stone": "window_edge_iron",
+   "door_edge_wood": "door_edge_stone",
+   "door_edge_stone": "door_edge_iron",
+   "roof_thatch": "roof_tile",
+   "roof_tile": "roof_iron",
    "wall_wood": "wall_stone",
    "door_wood": "door_iron",
-   "roof_thatch": "roof_tile",
    "chest_small": "chest_large"
   },
   "upgrade_only": [
    "floor_stone",
+   "floor_iron",
+   "wall_edge_stone",
+   "wall_edge_iron",
+   "window_edge_stone",
+   "window_edge_iron",
+   "door_edge_stone",
+   "door_edge_iron",
+   "roof_tile",
+   "roof_iron",
    "wall_stone",
-   "door_iron",
-   "roof_tile"
+   "door_iron"
   ],
   "unobtainable_structures": [],
   "conclusion": [

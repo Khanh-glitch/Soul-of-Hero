@@ -59,7 +59,7 @@ describe('G1B ecology in the runtime', () => {
     expect(r.g1b.layout).toBe(G1B_LAYOUT_REVISION); const now = g1bOf(r); expect(now).toHaveLength(N); expect(new Set(now.map(e => e.g1b.sid)).size).toBe(N);
     for (const e of now) {
       if (before[e.g1b.sid]) expect(JSON.stringify([e.g1b, r.custody[e.c].slots]), `${e.g1b.sid} is exactly as saved`).toBe(before[e.g1b.sid]);
-      else { expect(ecoIds.has(e.g1b.sid)).toBe(true); expect(e.g1b).toEqual({ sid: e.g1b.sid, kind: 'chest', state: 'closed', cycle: 0 }); expect(r.custody[e.c].slots.some(Boolean), 'a new source holds nothing until opened').toBe(false); }
+      else { expect(ecoIds.has(e.g1b.sid)).toBe(true); const { variant, ...rest } = e.g1b; expect(rest).toEqual({ sid: e.g1b.sid, kind: 'chest', state: 'closed', cycle: 0 }); expect(variant !== undefined, 'only a run that shuffles its chests (29/11) stamps a type on a new source').toBe(r.g1b.shuffle === 1); expect(r.custody[e.c].slots.some(Boolean), 'a new source holds nothing until opened').toBe(false); }
     }
     expect(worldItems(r), 'migration creates no item').toBe(itemsBefore);
     // saving and loading the migrated run again changes nothing

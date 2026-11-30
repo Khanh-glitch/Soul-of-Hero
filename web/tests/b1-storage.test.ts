@@ -34,7 +34,7 @@ const laterLive = liveCustody(legacyPair.later.run.custody as never);
 // Item set v3 retired 12 more ids (Scrap, Coal, Machine Parts, ...): this old save holds five such stacks, each exchanged
 // in place at the roster ratio (count rounded up).
 expect(laterLive.swapped).toBe(6);   // five stacks + one Brick blueprint
-const laterWithPolicy = { ...legacyPair.later, run: { ...legacyPair.later.run, custody: laterLive.out, itemSetVersion: ITEM_SET_VERSION, migrated: { retiredRecipes: legacyKnew.filter(k => RETIRED_RECIPES.includes(k)).length, retiredItems: laterLive.swapped, retiredNoticeShown: true }, wreckEconomy: 'direct-v1', knowledge: { ...legacyPair.later.run.knowledge, recipes: migratedRecipes } } };
+const laterWithPolicy = { ...legacyPair.later, run: { ...legacyPair.later.run, custody: laterLive.out, itemSetVersion: ITEM_SET_VERSION, buildKit: 2 /* stamped on load: the legacy base was checked for block walls */, migrated: { retiredRecipes: legacyKnew.filter(k => RETIRED_RECIPES.includes(k)).length, retiredItems: laterLive.swapped, retiredNoticeShown: true }, wreckEconomy: 'direct-v1', knowledge: { ...legacyPair.later.run.knowledge, recipes: migratedRecipes } } };
 
 function fakeStorage() {
   const map = new Map<string, string>(); let failWrites = false, failReads = false;

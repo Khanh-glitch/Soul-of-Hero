@@ -66,7 +66,7 @@ function scavenge(b: Bot) {
   const dur = (k: string) => C(b.r, 'inv').slots.find(s => s?.key === k)?.dur ?? null;
   const knife0 = dur('knife');
   // ---- harvesting tool: the knife is in the starting pack; the Stone Axe is made by hand
-  const makeAxe = () => { b.gather('wood', 3, TREES, 6); b.gather('stone', 3, ['rock'], 6); if (b.inv('rope') < 1) { b.gather('fiber', 3, ['grass', 'reed'], 8); if (b.inv('fiber') >= 3) b.craft('rope'); } if (b.inv('wood') >= 3 && b.inv('stone') >= 3 && b.inv('rope') >= 1) { b.craft('stone_axe'); return true; } return false; };
+  const makeAxe = () => { b.gather('wood', 3, TREES, 6); b.gather('stone', 3, ['rock'], 6); if (b.inv('fiber') < 3) b.gather('fiber', 3, ['grass', 'reed'], 8); if (b.inv('wood') >= 3 && b.inv('stone') >= 3 && b.inv('fiber') >= 3) { b.craft('stone_axe'); return true; } return false; };
   const gotAxe = makeAxe(); const axeAtMin = gotAxe ? +b.minutes().toFixed(1) : null; const axeDist = Math.round(dist);
   const reached: Record<number, { minute: number; walkedTiles: number; nodes: number } | null> = Object.fromEntries(GOALS.map(g => [g, null]));
   let nodes = 0, blind = 0, packFull = 0, axesMade = gotAxe ? 1 : 0, wornOut = 0, stop = '', maxSlots = 0, maxKg = 0, farthest = 0, leg = 0; const left: Record<string, number> = {}, byKind: Record<string, number> = {};

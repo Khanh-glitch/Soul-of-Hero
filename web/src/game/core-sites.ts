@@ -1,19 +1,35 @@
 import {BAL,TILE,WW,WH,T,angDiff,dist,clamp,type RunState,type Haz} from './core';
 import {getWorld} from './world';
-import {blockGrid,clearPhysicalLine,effTile,entsAt} from './engine';
+import {blockGrid,clearPhysicalLine,effTile,entsAt,veyraOpenGround,propArtGrid} from './engine';
+import {boxHasPoint,boxMeetsRect} from '../veyra05/prop-collision';
 import {activeFloor} from '../veyra05/floors';
+import {edgeSolidPoint} from './edges';
 const tileOf=(v:number)=>Math.floor(v/TILE);
 export function solidFor(r: RunState, x: number, y: number, who: 'player' | 'creature' | 'cart') {
   const tx = tileOf(x), ty = tileOf(y); if (tx < 0 || ty < 0 || tx >= WW || ty >= WH) return true;
   const b = blockGrid(r)[ty * WW + tx];
+  if (edgeSolidPoint(r, x, y)) return true;   // the 3 px strip of a thin wall, a fence or a closed door on a tile border
   if((who==='cart'||(who==='player'&&!r.player.vehicle)) && Object.values(r.entities).some(e=>e.kind==='vehicle' && Math.hypot(e.x-x,e.y-y)<BAL.motorbike.radius))return true;
   // Authored cargo constraints are additional to live collision, not a
   // substitute for opening a physical door or clearing a physical object.
   const w = getWorld(); const i=ty*WW+tx;
-  if (who === 'cart' && (w.packageContract || w.enforceMasks) && !w.economyMap.cargoPassable[i] && !w.statics.some(s=>s.kind==='door' && s.tx===tx && s.ty===ty)) return true;
+  if (who === 'cart' && (w.packageContract || w.enforceMasks) && !w.economyMap.cargoPassable[i] && !veyraOpenGround(r, i) && !w.statics.some(s=>s.kind==='door' && s.tx===tx && s.ty===ty)) return true;
   if (b === 4) return who === 'cart' || (who === 'creature' && false);
   if (b === 6) return who !== 'player' || !!r.player.vehicle;
+  // A solid prop stops the player on foot where its art is, not across its whole tile (prop-collision.ts).
+  if (b === 2 && who === 'player' && !r.player.vehicle) { const box = propArtGrid(r).get(i); if (box) return boxHasPoint(box, tx, ty, x, y); }
   return b === 1 || b === 2 || b === 3 || b === 5;
+}
+/** Does the art of any solid prop lie inside the rectangle (px, closed)? Props are narrower than a tile, so the two
+ *  corner probes of `moveBody` could straddle one, and a fast step could jump one; the walker's move sweeps this
+ *  rectangle instead. Only prop art answers here: walls and every other whole-tile obstacle are `solidFor`'s. */
+export function propArtInRect(r: RunState, x0: number, y0: number, x1: number, y1: number) {
+  const art = propArtGrid(r); if (!art.size) return false;
+  const tx1 = Math.min(WW - 1, tileOf(x1)), ty1 = Math.min(WH - 1, tileOf(y1));
+  for (let ty = Math.max(0, tileOf(y0)); ty <= ty1; ty++) for (let tx = Math.max(0, tileOf(x0)); tx <= tx1; tx++) {
+    const box = art.get(ty * WW + tx); if (box && boxMeetsRect(box, tx, ty, x0, y0, x1, y1)) return true;
+  }
+  return false;
 }
 export function inHaz(h: Haz, x: number, y: number) {
   if (h.kind === 'circle' || h.kind === 'pool') return dist(x, y, h.x, h.y) < h.r!;

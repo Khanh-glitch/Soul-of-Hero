@@ -72,8 +72,8 @@ function sheenOverlay(col: number, grade: string, step: number): HTMLCanvasEleme
   q.putImageData(img, 0, 0); overlay.set(key, cv); return cv;
 }
 /** Draws one chest with its anchor at (x, y). Returns false until the atlas has loaded (caller draws the fallback). */
-export function drawG1bChest(g: CanvasRenderingContext2D, sid: string, state: 'closed' | 'opened' | 'empty', x: number, y: number, time: number): boolean {
-  load(); const c = G1B_CHESTS[G1B_SITES[sid]?.variant];
+export function drawG1bChest(g: CanvasRenderingContext2D, sid: string, state: 'closed' | 'opened' | 'empty', x: number, y: number, time: number, variant?: string): boolean {
+  load(); const c = G1B_CHESTS[variant ?? G1B_SITES[sid]?.variant];
   if (!c || !atlas || !atlas.complete || !atlas.naturalWidth) return false;
   const col = G1B_FAMILY_COLUMN[c.family], sx = col * CELL, sy = ROW[state] * CELL, k = G1B_GRADE_VISUAL[c.grade].scale;
   const w = Math.round(CELL * k), h = Math.round(CELL * k), dx = Math.round(x - AX * k), dy = Math.round(y - AY * k);

@@ -254,20 +254,21 @@ describe('G1A interaction — real swings', () => {
 
 describe('G1A save compatibility', () => {
   const reload = (gs: GameState) => validate(snap(gs));
-  it('a new Veyra run is pinned to rules 4, survives save/load with partial damage, and never refills', () => {
-    const b = runWithTrio(); expect(b.r.sourceMap!.rules).toBe(4); expect(b.r.sourceLayoutVersion).toBe(3);
+  it('a new Veyra run is pinned to rules 5 (rules 4 plus the roadside piles of 29/11/2026), survives save/load with partial damage, and never refills', () => {
+    const b = runWithTrio(); expect(b.r.sourceMap!.rules).toBe(5); expect(b.r.sourceLayoutVersion).toBe(3);
     const g = nearest(b, RELAY); let [tx, ty] = b.toLocal(g[0], g[1]); expect(standBeside(b, tx, ty)).toBe(true);
     strike(b, 'knife', g[0], g[1], 3);                                    // 12 -> 6 HP, one unit out
     [tx, ty] = b.toLocal(g[0], g[1]); const mid = sourceAt(b.r, tx, ty, b.now)!; expect([mid.hp, mid.stock]).toEqual([6, 2]);
-    const gs2 = reload(b.gs); expect(gs2, 'rules-4 save validates').toBeTruthy();
-    expect(gs2!.run!.sourceMap!.rules).toBe(4); expect(gs2!.run!.sources[ty * WW + tx]).toMatchObject({ hp: 6, stock: 2 });
+    const gs2 = reload(b.gs); expect(gs2, 'rules-5 save validates').toBeTruthy();
+    expect(gs2!.run!.sourceMap!.rules).toBe(5); expect(gs2!.run!.sources[ty * WW + tx]).toMatchObject({ hp: 6, stock: 2 });
     strike(b, 'knife', g[0], g[1]); [tx, ty] = b.toLocal(g[0], g[1]); expect(sourceAt(b.r, tx, ty, b.now)!.stock).toBe(0);
     const gs3 = reload(b.gs)!; expect(gs3.run!.sources[ty * WW + tx].stock).toBe(0);
     // tampering fails closed: wrong rules for this digest, wrong digest, unknown rules
     const raw = () => snap(b.gs);
     const t1 = raw(); t1.run.sourceMap.rules = 3; expect(validate(t1)).toBeNull();
     const t2 = raw(); t2.run.sourceMap.digest = '00000000'; expect(validate(t2)).toBeNull();
-    const t3 = raw(); t3.run.sourceMap.rules = 5; expect(validate(t3)).toBeNull();
+    const t3 = raw(); t3.run.sourceMap.rules = 4; expect(validate(t3)).toBeNull();
+    const t5 = raw(); t5.run.sourceMap.rules = 6; expect(validate(t5)).toBeNull();
     const empty = getWorld().sourceV3.findIndex(k => !k); const t4 = raw(); t4.run.sources[String(empty)] = { hp: 1, stock: 1 }; expect(validate(t4)).toBeNull();   // state on a tile with no source
     setVeyraPlacementRules(4);
   }, 300000);
@@ -278,7 +279,7 @@ describe('G1A save compatibility', () => {
     [tx, ty] = b.toLocal(g[0], g[1]); const [ox] = windowOrigin(b.r); const dir = tx > WW / 2 ? 64 : -64;   // slide so the damaged source stays inside the new window
     const ww0 = getWindowWorld(b.r.layoutId!); const total0 = Object.values(count(ww0)).reduce((s, n) => s + n, 0);
     expect(shiftVeyraWindowBy(b.gs, dir, 0, () => {})).toBe(true); expect(windowOrigin(b.r)[0]).toBe(ox + dir);
-    expect(b.r.sourceMap!.rules).toBe(4);
+    expect(b.r.sourceMap!.rules).toBe(5);
     [tx, ty] = b.toLocal(g[0], g[1]); const s = sourceAt(b.r, tx, ty, b.now)!; expect([s.key, s.hp, s.stock]).toEqual([BALE, 5, 2]);
     expect(reload(b.gs), 'save after a window shift validates').toBeTruthy();
     expect(shiftVeyraWindowBy(b.gs, -dir, 0, () => {})).toBe(true);

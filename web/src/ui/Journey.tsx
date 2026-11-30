@@ -10,9 +10,11 @@ import {
   type JourneyStore, type TrackRef, type ChronicleEntry, type QuickJumpTarget,
 } from '../game/journey';
 import { Icon } from './common';
+import { memoryBook } from '../game/island-memory';
+import { MemoryLeft, MemoryRight } from './IslandMemory';
 import { DayDial } from './Waymark';
 
-export type Folio = 'fieldcraft' | 'daily' | 'chronicle' | 'reference';
+export type Folio = 'fieldcraft' | 'daily' | 'chronicle' | 'reference' | 'memory';
 const LEVEL_MARK: Record<number, string> = { 1: 'dot', 2: 'seal', 3: 'gear', 4: 'gem', 5: 'crown' };
 
 /** Re-render when the player switches language (presentation only; nothing in the run depends on it). */
@@ -39,6 +41,9 @@ export function JourneyLedger({ gs, store, now, initial = 'fieldcraft', onTrack,
   const [folio, setFolio] = useState<Folio>(initial);
   const [lessonSel, setLessonSel] = useState<string>(() => (store.tracked?.type === 'lesson' ? store.tracked.id : (FIELDCRAFT.find(l => lessonClaimable(store, l)) ?? FIELDCRAFT.find(l => !lessonComplete(store, l)))?.id) ?? FIELDCRAFT[0].id);
   const [refSel, setRefSel] = useState<number>(0);
+  // Island Memory: the profile's record joined with what this run has met so far (read-only).
+  const book = memoryBook(gs.profile, gs.run);
+  const [memSel, setMemSel] = useState<string | null>(null);
   useEffect(() => { if (folio === 'chronicle') { const t = window.setTimeout(onSeen, 1600); return () => window.clearTimeout(t); } }, [folio]);
   const unseen = store.chronicle.filter(c => !c.seen).length;
   const rank = rankFor(store.marks);
@@ -55,6 +60,7 @@ export function JourneyLedger({ gs, store, now, initial = 'fieldcraft', onTrack,
         ['daily', T('Waypoints', 'Mốc ngày', lang), `${doneDaily}/${d?.objectives.length ?? 0}`],
         ['chronicle', T('Chronicle', 'Biên niên', lang), unseen ? T(`${unseen} new`, `${unseen} mới`, lang) : `${achCount}/${Object.keys(ACHIEVEMENTS).length}`],
         ['reference', T('Field Reference', 'Tra cứu', lang), T(`${FIELD_REFERENCE_GROUPS.length} guides`, `${FIELD_REFERENCE_GROUPS.length} mục`, lang)],
+        ['memory', T('Island Memory', 'Ký ức đảo', lang), book.freshCount ? T(`${book.known} known · ${book.freshCount} new`, `${book.known} đã biết · ${book.freshCount} mới`, lang) : T(`${book.known} known`, `${book.known} đã biết`, lang)],
       ] as [Folio, string, string][]).map(([k, label, sub]) =>
         <button key={k} className={`ribbon ribbon--${k} ${folio === k ? 'on' : ''} ${k === 'fieldcraft' && waiting ? 'ribbon--gift' : ''}`} onClick={() => setFolio(k)}><b>{label}</b><span>{sub}</span></button>)}
       <LangSwitch />
@@ -68,6 +74,7 @@ export function JourneyLedger({ gs, store, now, initial = 'fieldcraft', onTrack,
         {folio === 'daily' && <DailyLeft gs={gs} store={store} onClaimRequisition={onClaimRequisition} lang={lang} />}
         {folio === 'chronicle' && <Constellation gs={gs} lang={lang} />}
         {folio === 'reference' && <ReferenceLeft sel={refSel} onSel={setRefSel} onOpenNotes={onOpenNotes} lang={lang} />}
+        {folio === 'memory' && <MemoryLeft book={book} sel={memSel ?? book.entries[0]?.id ?? null} onSel={setMemSel} lang={lang} />}
         <footer className="page__foot">
           <span className="marks"><i className="marks__gem" />{store.marks} Wayfarer Marks{rank.next ? T(` · ${rank.next.at - store.marks} to ${rank.next.name}`, ` · còn ${rank.next.at - store.marks} tới ${rank.next.name}`, lang) : ''}</span>
         </footer>
@@ -78,6 +85,7 @@ export function JourneyLedger({ gs, store, now, initial = 'fieldcraft', onTrack,
         {folio === 'daily' && <DailyRight store={store} now={now} onTrack={onTrack} onReroll={onReroll} onJump={onJump} lang={lang} />}
         {folio === 'chronicle' && <Timeline entries={store.chronicle} runId={gs.run?.id} lang={lang} />}
         {folio === 'reference' && <ReferenceRight sel={refSel} onJump={onJump} lang={lang} />}
+        {folio === 'memory' && <MemoryRight book={book} sel={memSel} lang={lang} />}
       </section>
     </div>
     <div className="ledger__foot"><span><kbd>J</kbd> {T('close', 'đóng', lang)} · <kbd>T</kbd> {T('peek tracker / tame', 'xem gợi ý / thuần hóa', lang)} · <kbd>N</kbd> {T('field notes', 'ghi chú', lang)}</span><button className="btn sm gold" onClick={onClose}>{T('Back to the island', 'Quay lại đảo', lang)}</button></div>

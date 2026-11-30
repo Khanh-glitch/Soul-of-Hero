@@ -71,24 +71,22 @@ it('makes one Hook stew from the first garden lot and a hunted boar; only inter-
  expect(C(r(),packId).slots.find(s=>s?.uid===pickup[0].uid)).toMatchObject({key:'stew',qty:1,production:{jobId:saved}});
  // Follow the paid lot without moving the player, reserving a bin, or changing
  // any villager. A route marked FOUND is not a delivery receipt.
+ // Since same goods share a slot in a store (Creator decision 2026-11-21) Hook's 12 bins are no longer all taken
+ // when the cook comes back, so the pot is unloaded instead of being carried in a wait at a full counter.
+ // (The wait itself is still exercised by npc-paid-work, npc-causal-needs and npc-pantry-unload.)
  const cook=()=>r().humanWorld!.people[pay.workerId];
+ const delivered=()=>Object.values(community().cargoLedger??{}).flat().find(row=>row.jobId===saved&&row.key==='stew');
  const end=r().clock.lastSimAt+150000;
- while(!cook().deliveryWait && r().clock.lastSimAt<end) settle(gs,r().clock.lastSimAt+2000,true);
- const waiting=(reach=1)=>{
-   const h=cook(),c=stock(),[sx,sy]=community().storeTile!;
-   expect(h.deliveryWait?.containerId).toBe(c.id);
-   expect(Math.abs(h.gx-sx)+Math.abs(h.gy-sy)).toBeLessThanOrEqual(reach);
-   expect(c.slots).toHaveLength(12);expect(c.slots.every(Boolean)).toBe(true);
-   expect(h.workOutputs?.[pickup[0].uid]).toBe(1);
-   expect(C(r(),packId).slots.find(s=>s?.uid===pickup[0].uid)).toMatchObject({key:'stew',qty:1,production:{jobId:saved}});
-   expect(Object.values(community().cargoLedger??{}).flat().some(row=>row.jobId===saved)).toBe(false);
-   return {at:r().clock.lastSimAt,position:[h.gx,h.gy,h.floor],store:[sx,sy],containerId:c.id,reason:h.lastWorkBlock,occupied:c.slots.filter(Boolean).length,carried:pickup[0].uid};
+ while(!delivered() && !cook().deliveryWait && r().clock.lastSimAt<end) settle(gs,r().clock.lastSimAt+2000,true);
+ const unloaded=()=>{
+   const h=cook(),c=stock(),row=delivered();
+   expect(h.deliveryWait).toBeUndefined();expect(row).toMatchObject({key:'stew',qty:1,workerId:pay.workerId,fromUid:pickup[0].uid,recipe:'stew'});
+   expect(h.workOutputs?.[pickup[0].uid]).toBeUndefined();expect(C(r(),packId).slots.some(s=>s?.uid===pickup[0].uid)).toBe(false);
+   expect(c.slots).toHaveLength(12);expect(c.slots.find(s=>s?.uid===row!.intoUid)).toMatchObject({key:'stew',qty:1});
+   return {at:r().clock.lastSimAt,containerId:c.id,occupied:c.slots.filter(Boolean).length,intoUid:row!.intoUid};
  };
- const arrival=waiting();gs=validate(JSON.parse(JSON.stringify(gs)))!;waiting();settle(gs,arrival.at+30000,true);
- // A cook waiting with a full pack is still a colleague: asked by someone with an errand at the counter,
- // the cook steps aside (never back onto the counter) and keeps the lot and the wait.
- const afterReload=waiting(3);
- console.log('HOOK_STEW_RETURN',JSON.stringify({seed:r().seed,start:T0,jobId:saved,worker:pay.workerId,arrival,afterReload}));
+ const arrival=unloaded();gs=validate(JSON.parse(JSON.stringify(gs)))!;const afterReload=unloaded();
+ console.log('HOOK_STEW_RETURN',JSON.stringify({seed:r().seed,start:T0,jobId:saved,worker:pay.workerId,arrival,afterReload,store:stock().slots.map(v=>v?`${v.key}x${v.qty}`:'-').join(' ')}));
  console.log('HOOK_BOAR_STEW',JSON.stringify({seed:r().seed,start:T0,scope:'player hunt; controlled inter-region arrival; autonomous cooking',crop,game,pack:rows('human.kitchen.repack'),gift,bill,pay,saved,finish,pickup}));
  if(process.env.SOH_HOOK_WATCH)watchPantry(gs,pay.workerId,saved,pickup[0].uid,process.env.SOH_HOOK_WATCH);
 },process.env.SOH_HOOK_WATCH?14400000:600000);

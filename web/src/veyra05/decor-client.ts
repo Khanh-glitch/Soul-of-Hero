@@ -18,6 +18,8 @@ import { getWindowWorld } from './window';
 import { cellAtGlobal } from './chunks';
 import { decorKit } from './art-nature';
 import { activeFloor, isSolidVeyraProp, getSolidPropFootprint, type FloorLayer } from './floors';
+import { measureArt, type ArtRow } from './prop-collision';
+import { PROP_ART } from './prop-art';
 
 export function isSolidFootprintPlaced(layer: FloorLayer | undefined, tx: number, ty: number, kind: string): boolean {
   if (!layer) return false;
@@ -184,6 +186,19 @@ function landmarkSprites(): Record<string, Sprite> {
 }
 export function hasLandmarkSprite(kind: string): boolean {
   return Boolean(landmarkSprites()[kind]);
+}
+/** The art of every solid prop measured on the live sprites, in the shape of `PROP_ART` (prop-art.ts), which the walker's
+ *  collision reads. `drift` lists the kinds whose committed row differs from the sprite: it must be empty. QA hook
+ *  `__sohPropArt`; regenerate prop-art.ts from `table` after changing a solid prop's sprite or footprint. */
+export function measureLandmarkArt(): { table: Record<string, ArtRow[]>; drift: string[] } {
+  const table: Record<string, ArtRow[]> = {}; const drift: string[] = [];
+  for (const [kind, spr] of Object.entries(landmarkSprites()).sort((a, b) => a[0] < b[0] ? -1 : 1)) {
+    const fp = getSolidPropFootprint(kind); if (!fp.length) continue;
+    table[kind] = measureArt(spr.width, spr.height, spr.getContext('2d')!.getImageData(0, 0, spr.width, spr.height).data, fp);
+    if (JSON.stringify(table[kind]) !== JSON.stringify(PROP_ART[kind])) drift.push(kind);
+  }
+  for (const kind of Object.keys(PROP_ART)) if (!table[kind]) drift.push(kind);
+  return { table, drift };
 }
 
 const featureCache = new Map<string, Uint8Array>();

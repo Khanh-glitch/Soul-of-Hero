@@ -31,7 +31,9 @@ function mark(id: string, chainId: string, prevId: string | undefined, x: number
 
 describe('B2-A existing movement and causal trace authority', () => {
   it('emits only after collision-resolved movement, including rolls, not repeated wall-running', () => {
-    const gs = fresh(), r = gs.run!, spot = clearing(gs); wall(gs, spot.x + 1, spot.y);
+    // A wall seven tiles long: a single block is no longer something to run against, the walk assist goes round it
+    // (tests/walk-slide.test.ts). What is checked here is that running against a real wall leaves no tracks.
+    const gs = fresh(), r = gs.run!, spot = clearing(gs); for (let dy = -3; dy <= 3; dy++) wall(gs, spot.x + 1, spot.y + dy);
     r.player.x = (spot.x + 1) * TILE - 4; r.player.y = spot.y * TILE + 8;
     const original = { x: r.player.x, y: r.player.y }; const run = { ...idle(), right: true };
     for (let i = 1; i <= 50; i++) step(gs, run, i);

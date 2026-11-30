@@ -38,7 +38,7 @@ export function humanShelterContext(r:RunState):HumanShelterContext {
   // substep, not room topology. Reuse exact room results until an actual local
   // wall/roof/door/terrain/window change, detecting direct mutations as well.
   const localPhysical=JSON.stringify([r.layoutId,r.veyraFloor,r.sourceMap?.veyra?.originAu,getWorld().buildings,
-    Object.values(r.entities).filter(e=>e.kind==='door'||e.kind==='struct'&&(STRUCTS[e.type!]?.shelter||STRUCTS[e.type!]?.layer==='wall')).map(e=>[e.id,e.kind,e.type,e.tx,e.ty,e.floor,e.x,e.y,!!e.open]),
+    Object.values(r.entities).filter(e=>e.kind==='door'||e.kind==='struct'&&(STRUCTS[e.type!]?.shelter||STRUCTS[e.type!]?.layer==='wall'||!!e.edge)).map(e=>[e.id,e.kind,e.type,e.tx,e.ty,e.floor,e.x,e.y,!!e.open,(e.hp??0)>0]),
     Object.entries(r.terrain).map(([k,t])=>[k,!t.until||t.until>r.clock.simMs?t.t:undefined])]);
   let local=localEnclosures.get(r);if(local?.physical!==localPhysical){local={physical:localPhysical,results:new Map()};localEnclosures.set(r,local);}
   return {results:local.results,remoteResults:memo.results,liveDoors};

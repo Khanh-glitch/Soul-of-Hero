@@ -79,7 +79,7 @@ export const DAILY_POOL: DailyDef[] = [
   { id: 'handcraft', cat: 'craft', title: 'Hand-craft 3 times', target: 3, points: 10, tier: 1, icon: 'rope', how: 'Survivor [C] — any recipe.', count: rc => rc.kind === 'craft.hand' ? 1 : 0 },
   { id: 'recipes', cat: 'craft', title: 'Craft 2 different recipes', target: 2, points: 15, tier: 2, icon: 'blueprint', how: 'Variety, not volume.', count: (rc, s) => rc.kind === 'craft.hand' ? distinct(s, `rec:${rc.detail}`) : 0 },
   { id: 'mend', cat: 'craft', title: 'Mend worn equipment', target: 1, points: 15, tier: 2, icon: 'mechanical_gear', how: 'Repair an item at a Workbench.', gate: r => r.knowledge.recipes.length > 0, count: rc => rc.kind === 'item.repair' || rc.kind === 'item.fieldRepair' ? 1 : 0 },
-  { id: 'raise', cat: 'build', title: 'Raise 5 structures', target: 5, points: 15, tier: 2, icon: 'st:wall_wood', how: 'Each must stand on a new tile.', count: (rc, s) => rc.kind === 'build' ? distinct(s, `tile:${rc.detail.split('@')[1]}`) : 0 },
+  { id: 'raise', cat: 'build', title: 'Raise 5 structures', target: 5, points: 15, tier: 2, icon: 'st:wall_edge_wood', how: 'Each must stand on a new tile.', count: (rc, s) => rc.kind === 'build' ? distinct(s, `tile:${rc.detail.split('@')[1]}`) : 0 },
   { id: 'fortify', cat: 'build', title: 'Fortify 2 structures', target: 2, points: 20, tier: 2, icon: 'st:wall_stone', how: 'Upgrade [U] or repair [V] what you own.', gate: ownsAny, count: rc => ['structure.upgrade', 'structure.repair', 'structure.repair.plate', 'territory.repair.batch'].includes(rc.kind) ? 1 : 0 },
   { id: 'chart', cat: 'explore', title: 'Discover a new place', target: 1, points: 25, tier: 3, icon: 'spares', how: 'Travel somewhere you have never been.', count: (rc, s) => (rc.kind === OBS_POI || rc.kind === 'poi.discover') ? distinct(s, `poi:${rc.detail}`) : 0 },
   { id: 'scavenge', cat: 'explore', title: 'Search 2 loot sites', target: 2, points: 15, tier: 2, icon: 'scrap', how: 'Crates, caches and drops.', count: (rc, s) => rc.kind === 'intel.loot' || rc.kind === 'airdrop.open' ? distinct(s, `loot:${rc.detail.split(':')[0]}`) : 0 },
@@ -622,7 +622,7 @@ export function ingestJourney(prev: JourneyStore, gs: GameState, now: number): I
   for (const id of r.poiSeen) if (!knownPoi.has(id)) batch.push({ id: `poi:${id}`, seq: -1, at: now, kind: OBS_POI, detail: id });
   const knownCore = new Set(s.coreSeen[r.id] ?? []);
   const inv = r.custody['inv']?.slots ?? [];
-  for (const st of inv) if (st && ITEMS[st.key]?.creatorCore && !knownCore.has(st.uid)) batch.push({ id: `core:${st.uid}`, seq: -1, at: now, kind: OBS_CORE, detail: `${st.key}:${st.uid}` });
+  for (const st of inv) if (st && ITEMS[st.key]?.creatorCore && !knownCore.has(st.uid)) batch.push({ id: `core:${st.uid}`, seq: -1, at: now, kind: OBS_CORE, detail: `${st.key}:${st.uid}${st.made ? ':made' : ''}` });
 
   if (batch.length) {
     mut();
@@ -816,7 +816,7 @@ export function ingestJourney(prev: JourneyStore, gs: GameState, now: number): I
       chron({ id: `poi:${r!.id}:${rc.detail}`, at: rc.at, level: 1, title: 'Place discovered', detail: veyraPoi ? veyraPoi.name : rc.detail.replace(/[_-]/g, ' '), icon: 'spares', runId: r!.id, kind: 'discovery', seen: true });
     } else if (rc.kind === OBS_CORE) {
       const key = rc.detail.split(':')[0];
-      chron({ id: `core:${rc.detail.split(':')[1]}`, at: rc.at, level: 4, title: `${ITEMS[key]?.name ?? 'Creator Core'} recovered`, detail: 'All three reserves remain physical.', icon: key, runId: r!.id, kind: 'relic', away });
+      chron({ id: `core:${rc.detail.split(':')[1]}`, at: rc.at, level: 4, title: `${ITEMS[key]?.name ?? 'Creator Core'} ${rc.detail.split(':')[2] === 'made' ? 'crafted' : 'found'}`, detail: 'Casts spend energy from the pack.', icon: key, runId: r!.id, kind: 'relic', away });
     } else if (rc.kind === 'learn.blueprint') {
       chron({ id: `learn:${r!.id}:${rc.detail}`, at: rc.at, level: 3, title: 'Recipe learned', detail: rc.detail.replace(/_/g, ' '), icon: 'blueprint', runId: r!.id, kind: 'capability', away, seen: true });
     } else if (['station.upgrade', 'furnace.upgrade', 'power.upgrade', 'industrial.install', 'cart.upgrade'].includes(rc.kind)) {

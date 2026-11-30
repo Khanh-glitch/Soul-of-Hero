@@ -2,10 +2,13 @@ import {timedWorldWork} from './world-work';
 import {countWorldWork} from './world-work';
 import { landingStimulus } from './stimulus';
 import { VFX_TEST_KIT, VFX_TEST_CORES } from './vfx/testkit';
-import { G1B_VERSION, G1B_LOOT_REVISION, G1B_CHEST_SLOTS, G1B_SOURCE_SITES, G1B_LAYOUT_REVISION, G1B_FIXTURES, G1B_GATES, G1B_SITES, G1B_FIXTURE_BY_ID, g1bGateAtDoor, g1bRoll, g1bRefreshHours, g1bChestName, CORE_V2, CORE_SPECS, CORE_REPAIR_BILL, coreAmmo, coreLevel, coreDur, type CoreMode, type G1bGate } from './g1b';
+import { G1B_VERSION, G1B_LOOT_REVISION, G1B_CHEST_SLOTS, G1B_SOURCE_SITES, G1B_LAYOUT_REVISION, G1B_FIXTURES, G1B_GATES, G1B_SITES, G1B_FIXTURE_BY_ID, g1bGateAtDoor, g1bRoll, g1bRefreshHours, g1bChestName, g1bVariantAt, g1bHidden, CORE_V2, CORE_SPECS, CORE_REPAIR_BILL, coreAmmo, coreLevel, coreDur, type CoreMode, type G1bGate } from './g1b';
 import { supportsAirdrops, airdropArea, airdropTimes, airdropRewards, chooseAirdropSite, airdropStaticEligible } from './airdrop';
 import { recoveryPlan, recoveryPlanFor, recoveryFits, COMPONENT_RECIPES } from './recycler';
 import { recordIntel, gateKey, placeOfPoi } from './expedition-intel';
+import { noteKill, noteTamed, rememberRun, subjectOfCreature, SIGHT_PX, type LoreFact } from './island-memory';
+import { BUILD_KIT_VERSION } from './legacy-walls';
+import { invalidateEdges, hasEdges, isEdgeEntity, edgeKindOf, canonEdge, edgeCells, edgePos, edgeRect, edgeAt, edgeBetween, edgesAround, edgeBlocksStep, edgeBlocksMove, type CellSide } from './edges';
 import { poiPowerMissingReason, poiDoorContract, poiGeneratorContract, poiGenerator, poiPowered, interiorRelease, doorwayOccupied, advancePoiAccess, poiContractDigest } from './poi-access';
 import { vehicleClear, vehicleExitPoint } from './motorbike';
 import { LOOT_ECOLOGY_VERSION, LOOT_GRAMMAR_CURRENT, lootSlots, LOOT_CLASSES, lootClass, lootRoll, lootSiteIndex, lootSourceId } from './loot-ecology';
@@ -14,10 +17,10 @@ import { creatorLootV1 } from './creator-loot';
 // Authoritative game engine: GameState + dispatch(intent) → committed state + receipt | rejection.
 // Rule: validate EVERYTHING first, then commit. Failed preconditions never partially debit.
 import { BAL, TILE, WW, WH, HOUR, SAVE_VERSION, WORLD_SEED, T, uid, rngNext, dist, clamp,
-  type GameState, type Profile, type RunState, type Stack, type Container, type Entity, type Creature } from './core';
+  type GameState, type Profile, type RunState, type Stack, type Container, type Entity, type Creature, sourceRulesOf } from './core';
 import { OIL_SEEP_AUTHORITY, syncOilSeeps } from './oil-seeps';
 import { qualityTierFor, type ExtractionCapability, type SourceDef } from './catalog';
-import { LADDER_SPAN, LARGE_FURNACE, POWERED_DOOR_HOSTS, EQ_SLOTS, ALWAYS_KNOWN_RECIPES, isGardenCrop, gardenClimateClass, type GardenCrop, starterKnowledge, stationBurnable, ITEMS, SOURCES, RECIPES, STRUCTS, CREATURES, ELDERS, lookupElderDef, elderStoneDomain, VENDOR_SECURED, VENDOR_SPARES, SALVAGED_OIL_WRECK_CHANCE, ACHIEVEMENTS, CORE_STUDY, WORKBENCH_UPGRADE, WORKBENCH_UPGRADE_III, CART_FREIGHT_UPGRADE, GENERATOR_CAPACITY_UPGRADE, INDUSTRIAL_MODULE, GARDEN_CROPS, GARDEN_FRAME_COST, FURNACE_LINING, STRUCTURE_UPGRADES, PA1_UPGRADE_ONLY_GEOMETRY, PA1_BASE_GEOMETRY, permitsDirectedResearch, requiredStationLevel, isRecipeKnown, recipeForJob, RECIPE_REVISION, familyOfRecipe, familyMembers, RESEARCH_FAMILIES, RECIPE_FAMILY } from './catalog';
+import { LEGACY_BLOCK_GEOMETRY, LADDER_SPAN, LARGE_FURNACE, POWERED_DOOR_HOSTS, EQ_SLOTS, ALWAYS_KNOWN_RECIPES, isGardenCrop, gardenClimateClass, type GardenCrop, starterKnowledge, stationBurnable, ITEMS, SOURCES, RECIPES, STRUCTS, CREATURES, ELDERS, lookupElderDef, elderStoneDomain, VENDOR_SECURED, VENDOR_SPARES, SALVAGED_OIL_WRECK_CHANCE, ACHIEVEMENTS, CORE_STUDY, WORKBENCH_UPGRADE, WORKBENCH_UPGRADE_III, CART_FREIGHT_UPGRADE, GENERATOR_CAPACITY_UPGRADE, INDUSTRIAL_MODULE, GARDEN_CROPS, GARDEN_FRAME_COST, FURNACE_LINING, STRUCTURE_UPGRADES, PA1_UPGRADE_ONLY_GEOMETRY, PA1_BASE_GEOMETRY, permitsDirectedResearch, requiredStationLevel, isRecipeKnown, recipeForJob, RECIPE_REVISION, familyOfRecipe, familyMembers, RESEARCH_FAMILIES, RECIPE_FAMILY } from './catalog';
 import { liveItemId, liveItemPer, liveRecipeId, ITEM_SET_VERSION, isAccessCard, isRetiredLive, cardItemForClass } from './final-item-set';
 import { latestLegacyDefinition, RETIRED_RECIPES, purchasableFamilies } from './recipe-migration';
 import { getWorld, getActiveLayout, setActiveLayout, SRC_KEYS, tileAt, VEYRA_RECYCLER_SITE, webRecyclerSite, type StaticEnt } from './world';
@@ -30,6 +33,7 @@ import { localSpawnScreen } from '../veyra05/global-spawn-eligibility';
 import { FRAME_W, FRAME_H, globalIndex } from '../veyra05/frame';
 import { globalBaseGeometry, globalBaseWaterCell, globalBaseFreshMask, getWindowWorld, resetWindowToGround, setVeyraPlacementRules, syncVeyraPlacement } from '../veyra05/window';
 import { activeFloor, applyFloor, authoredGlobalStatic, authoredPlan, onActiveFloor, syncDepletedLootToGlobal } from '../veyra05/floors';
+import { propBoxes, type CellBox } from '../veyra05/prop-collision';
 import { windowOrigin } from '../veyra05/continuity';
 import {
   commitDailyLedgerReroll, computeAuthoritativeDailyPoints, dailySaltFor, dateKey,
@@ -259,9 +263,10 @@ export function startRun(gs: GameState, character: 'male' | 'female', now: numbe
     const idx = (VEYRA_SPAWN_LAYOUTS as readonly string[]).indexOf(getActiveLayout());
     if (idx >= 0) chosenVeyraReg = idx;
   }
-  // G1A: every NEW Veyra run is created under placement rules 4 (three industrial salvage sources). Old saves keep rules 3.
-  const placementRules: 3 | 4 = isVeyra05Layout(getActiveLayout()) ? 4 : 3;
-  if (placementRules === 4) setVeyraPlacementRules(4);
+  // Every NEW Veyra run is created under placement rules 5: the three industrial salvage sources of rules 4, with about
+  // three times as much salvage along the roads (play test 29/11/2026). Old saves keep rules 3 or 4.
+  const placementRules: 3 | 4 | 5 = isVeyra05Layout(getActiveLayout()) ? 5 : 3;
+  if (placementRules === 5) setVeyraPlacementRules(5);
   if (isVeyra05Layout(getActiveLayout())) resetWindowToGround(getWindowWorld(getActiveLayout()));
   let w = getWorld();
   const r: RunState = {
@@ -274,6 +279,7 @@ export function startRun(gs: GameState, character: 'male' | 'female', now: numbe
     // therefore imposes no gate. Legacy saves without this field keep all knowledge they hold.
     tech: { families: [], recipeRev: RECIPE_REVISION },
     traces: [], discovered: [], poiSeen: [], intel: [], elderStones: [], achievements: [], score: 0, deposited: 0,
+    buildKit: BUILD_KIT_VERSION,
     clock: { lastSimAt: now, simMs: 0, respawnAcc: 0, weatherSlot: -1 }, rng: seed, nextId: 1, receipts: [], seenIntents: [], seq: 0,
     dailyLedger: { v: 1, seed, lastSeq: 0, capabilities: { learnedKeys: [] }, days: {} },
     handbook: { v: 1, lastSeq: 0, steps: {}, done: [], claimed: [] },
@@ -572,7 +578,7 @@ export function globalSourceAt(r:RunState,gx:number,gy:number,floor:number,now:n
     return {...s,sourceId:`${floor}:${gy*FRAME_W+gx}`,states:r.sources,localSources:undefined as RunState['sources']|undefined,localIndex:s.i,protected:protectedAt(getWorld().statics,lx,ly)};
   }
   if(gx<0||gy<0||gx>=FRAME_W||gy>=FRAME_H||r.sourceLayoutVersion!==3)return null;
-  const base=globalBaseGeometry(gx,gy,floor,r.sourceMap?.rules===4?4:3,inside?r.layoutId:undefined);
+  const base=globalBaseGeometry(gx,gy,floor,sourceRulesOf(r.sourceMap),inside?r.layoutId:undefined);
   if(!base?.source)return null;
   const x=gx-base.originTx,y=gy-base.originTy,i=y*WW+x,gi=gy*FRAME_W+gx;
   const localSources=inside?r.veyraFloorState?.[floor]?.sources:undefined;
@@ -602,16 +608,32 @@ export function globalSourceAt(r:RunState,gx:number,gy:number,floor:number,now:n
 });}
 // collision cache — rebuilt when structures/sources/terrain change
 // B04-P4: keyed by the RunState object itself (not run.id), like entsAt: a copied run with the same id must never reuse another copy's collision grid.
-let blockCache: { run: RunState; layout: string; sourceVersion: number; floor: number; arr: Uint8Array } | null = null; let blockDirty = true;
-export function markDirty() { blockDirty = true; tileIndex = null; roomCache = null; }
+let blockCache: { run: RunState; layout: string; sourceVersion: number; floor: number; arr: Uint8Array; art: Map<number, CellBox> } | null = null; let blockDirty = true;
+export function markDirty() { blockDirty = true; tileIndex = null; roomCache = null; invalidateEdges(); }
 /** 0 free, 1 terrain wall, 2 source, 3 structure, 4 shallow/river (wade), 5 lava, 6 ladder over a cliff (foot only) */
 let baseGrid: Uint8Array | null = null; let baseGridLayout = '';
 function tileClass(t: number) { return (t === T.DEEP || t === T.CLIFF || t === T.PWALL) ? 1 : t === T.LAVA ? 5 : (t === T.SHALLOW || t === T.RIVER) ? 4 : 0; }
-function cellClass(r: RunState | null, tx: number, ty: number) {
+/** On the ground floor of a Veyra window the tile on screen decides where feet, carts and wheels may go, not the economy masks.
+ *  The masks (`walkable`, `cargoPassable`, `slope`) are compiled against the generic kit layout of every place, and all 81
+ *  places are hand-authored now: the kit building is never drawn, yet its wall ring stayed in the masks as a closed box of
+ *  open-looking ground nobody could enter (2,755 such cells around the places, 141 of them on roads). The masks cannot simply be
+ *  repaired: `mapDigest` covers them and a changed digest refuses every existing save. So movement asks here instead.
+ *  True = this cell shows open ground (not deep water, cliff, wall, lava or wadeable water), so a mask must not block it.
+ *  Other storeys keep the mask: there it is the only thing that stops a walk off the edge of the floor. */
+export function veyraOpenGround(r: RunState | null, i: number): boolean {
+  if (!r?.layoutId || !isVeyra05Layout(r.layoutId) || activeFloor(r) !== 0) return false;
+  return tileClass(getWorld().tiles[i]) === 0;
+}
+/** veyraOpenGround for a cell of the global frame (any window): ground storey, and the compiled tile shows open ground. */
+export function globalOpenGround(cell: { tile: number }, floor: number): boolean { return floor === 0 && tileClass(cell.tile) === 0; }
+function cellClass(r: RunState | null, tx: number, ty: number, props = true) {
   const w = getWorld(); const i = ty * WW + tx; const t = r ? effTile(r, tx, ty) : w.tiles[i]; let c = tileClass(t);
-  if (c === 0 && !(t === T.ICE && [T.DEEP,T.SHALLOW,T.RIVER].includes(w.tiles[i])) && (w.packageContract || w.enforceMasks) && !w.economyMap.walkable[i] && !w.statics.some(s => s.kind === 'door' && s.tx === tx && s.ty === ty)) c = 1;
+  if (c === 0 && !(t === T.ICE && [T.DEEP,T.SHALLOW,T.RIVER].includes(w.tiles[i])) && (w.packageContract || w.enforceMasks) && !w.economyMap.walkable[i] && !veyraOpenGround(r, i) && !w.statics.some(s => s.kind === 'door' && s.tx === tx && s.ty === ty)) c = 1;
+  // Off the floor of an upper or lower storey nothing is standable, and the ground far below still shows: where that ground
+  // is a river, the wade class used to win over the mask and a walk off the deck carried on along the river, one storey up.
+  if (c === 4 && r?.layoutId && isVeyra05Layout(r.layoutId) && activeFloor(r) !== 0 && !w.economyMap.walkable[i]) c = 1;
   if (c === 0) { if (r) { const s = sourceAt(r, tx, ty); if (s && s.def.block && (s.stock > 0 || s.key === 'wreck')) c = 2; } else if (w.src[i] >= 0 && SOURCES[SRC_KEYS[w.src[i]]].block) c = 2; }
-  if ((c === 0 || c === 4) && r?.layoutId && isVeyra05Layout(r.layoutId)) {
+  if (props && (c === 0 || c === 4) && r?.layoutId && isVeyra05Layout(r.layoutId)) {
     const ww = getWindowWorld(r.layoutId);
     const layer = ww.floors.layers.get(activeFloor(r)) ?? ww.floors.ground;
     if (layer.solidProps[i]) c = 2;
@@ -630,14 +652,29 @@ export function blockGrid(r: RunState) {
   for (const tree of r.natureTrees || []) arr[tree.ty * WW + tree.tx] = 2;
   for (const e of Object.values(r.entities)) {
     if (!onActiveFloor(r, e) || e.tx === undefined) continue; const i = e.ty! * WW + e.tx;
-    if (e.kind === 'struct') { const d = STRUCTS[e.type!]; if (d.block && !(e.type!.startsWith('door') && e.open)) arr[i] = 3;
+    if (e.kind === 'struct') { const d = STRUCTS[e.type!]; if (d.block && !e.edge && !(e.type!.startsWith('door') && e.open)) arr[i] = 3;
       if (e.ladder && (e.hp ?? 0) > 0) for (const j of ladderTiles(e)) if (arr[j] === 1) arr[j] = 6; }
     else if (e.kind === 'door') { if (!e.open) arr[i] = 3; else if (!r.terrain[i] && getWorld().tiles[i]===T.PWALL && getWorld().statics.some(s=>s.kind==='door'&&s.tx===e.tx&&s.ty===e.ty)) arr[i]=0; }
     else if (e.kind === 'airdrop' && (e.airdrop?.phase==='locked'||e.airdrop?.phase==='open'||e.airdrop?.phase==='partial')) arr[i] = 3;
+    else if (e.kind === 'loot' && e.g1b && g1bHidden(e.g1b)) { /* a looted chest: gone until something returns to its spot */ }
     else if (e.kind === 'loot' || e.kind === 'cash' || e.kind === 'vendor' || e.kind === 'gen' || e.kind === 'evac' || e.kind === 'recycler') arr[i] = 3;
   }
-  blockCache = { run: r, layout, sourceVersion: r.sourceLayoutVersion ?? 1, floor: fl, arr }; blockDirty = false; return arr;
+  // Tiles that block for one reason only, a solid prop standing there: the walker is stopped by the prop's art, not by the
+  // whole tile (prop-collision.ts). A tile that would block anyway (wall, water, rock, tree, built thing) is left out.
+  const art = new Map<number, CellBox>();
+  if (r.layoutId && isVeyra05Layout(r.layoutId)) {
+    const ww = getWindowWorld(r.layoutId); const layer = ww.floors.layers.get(fl) ?? ww.floors.ground;
+    for (const [i, box] of propBoxes(layer, ww.landmarks)) {
+      if (arr[i] !== 2) continue; const c = cellClass(r, i % WW, (i / WW) | 0, false);
+      if (c === 0 || c === 4) art.set(i, box);
+    }
+    if (art.size) for (const tree of r.natureTrees || []) art.delete(tree.ty * WW + tree.tx);
+  }
+  blockCache = { run: r, layout, sourceVersion: r.sourceLayoutVersion ?? 1, floor: fl, arr, art }; blockDirty = false; return arr;
 }
+/** Tile index -> the drawn part of a solid prop in that tile, for tiles nothing else blocks. Movement of the player on foot
+ *  reads this; everything else keeps the whole tile (`blockGrid`). */
+export function propArtGrid(r: RunState): Map<number, CellBox> { blockGrid(r); return blockCache!.art; }
 export function blockedAt(r: RunState, tx: number, ty: number) { if (tx < 0 || ty < 0 || tx >= WW || ty >= WH) return true; const b = blockGrid(r)[ty * WW + tx]; return b === 1 || b === 2 || b === 3 || b === 5 || b === 6; }
 /** Window-local tile indices a placed ladder covers. Derived from the entity each time, so a Veyra window shift cannot leave them stale. */
 export function ladderTiles(e: Entity): number[] {
@@ -916,7 +953,7 @@ export function roofAt(r: RunState, x: number, y: number) {
 function roomWall(r: RunState, x: number, y: number) {
   if (x < 0 || y < 0 || x >= WW || y >= WH) return false;
   const t = effTile(r, x, y); if (t === T.PWALL || t === T.CLIFF) { const door=entsAt(r,x,y).find(e=>e.kind==='door'&&e.open);if(t!==T.PWALL||!door||r.terrain[y*WW+x]||!getWorld().statics.some(s=>s.kind==='door'&&s.tx===x&&s.ty===y))return true; }
-  return entsAt(r,x,y).some(e => e.kind === 'struct' &&
+  return entsAt(r,x,y).some(e => e.kind === 'struct' && !e.edge &&
     STRUCTS[e.type!]?.layer==='wall' && STRUCTS[e.type!]?.sealsRoom!==false &&
     !(e.type!.startsWith('door')&&e.open) || e.kind==='door'&&!e.open);
 }
@@ -935,6 +972,7 @@ export function roofRoom(r: RunState, px: number, py: number, fresh=false) {
       for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
         const nx = x + dx, ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= WW || ny >= WH) { enclosed = false; continue; }
+        if (edgeBlocksStep(r, x, y, dx, dy, 'seal')) continue;   // a thin wall, window or closed door on the border
         if (roomWall(r, nx, ny)) continue;
         if (!roofAt(r, nx, ny)) { enclosed = false; continue; }
         const j = ny * WW + nx; if (!cells.has(j)) { cells.add(j); queue.push(j); }
@@ -1430,7 +1468,7 @@ export function addItem(r: RunState, cid: string, key: string, qty: number, tmpl
   qty = Math.ceil(qty * liveItemPer(key)); key = liveItemId(key);
   const d = ITEMS[key]; const c = C(r, cid);
   if (!(isAccessCard(key)&&r.poiAccessVersion==='poi-access-v1') && d.max > 1 && !d.dur && !d.charge && tmpl?.production === undefined && tmpl?.meta === undefined && tmpl?.dur === undefined && tmpl?.charge === undefined) for (const s of c.slots) if (s && s.key === key && s.production === undefined && s.meta === undefined && s.dur === undefined && s.charge === undefined && s.qty < d.max && qty > 0) { const m = Math.min(qty, d.max - s.qty); s.qty += m; qty -= m; }
-  for (let i = 0; i < c.slots.length && qty > 0; i++) if (!c.slots[i]) { const m = Math.min(qty, isAccessCard(key)&&r.poiAccessVersion==='poi-access-v1'?1:d.max); const s = mkStack(r, key, m, tmpl?.meta); if (tmpl?.production) s.production = { ...tmpl.production }; if (tmpl?.charge !== undefined) s.charge = tmpl.charge; if (tmpl?.dur !== undefined) s.dur = tmpl.dur; c.slots[i] = s; qty -= m; }
+  for (let i = 0; i < c.slots.length && qty > 0; i++) if (!c.slots[i]) { const m = Math.min(qty, isAccessCard(key)&&r.poiAccessVersion==='poi-access-v1'?1:d.max); const s = mkStack(r, key, m, tmpl?.meta); if (tmpl?.production) s.production = { ...tmpl.production }; if (tmpl?.charge !== undefined) s.charge = tmpl.charge; if (tmpl?.dur !== undefined) s.dur = tmpl.dur; if (tmpl?.made && d.creatorCore) s.made = true; c.slots[i] = s; qty -= m; }
   return qty;
 }
 /** K1 custody law: a whole stack moved into an EMPTY slot keeps its UID — the move is one custody
@@ -1509,6 +1547,7 @@ export function cartWeight(r: RunState, cid: string) { return C(r, cid).slots.re
 export function hasAll(r: RunState, cid: string, ins: [string, number][]) { return ins.every(([k, q]) => countItem(r, cid, k) >= q); }
 export function spawnDrop(r: RunState, key: string, qty: number, x: number, y: number, now: number, tmpl?: Partial<Stack>, burst = true): Entity {
   qty = Math.ceil(qty * liveItemPer(key)); key = liveItemId(key);
+  if (loreFell && !loreFell.includes(key)) loreFell.push(key);
   const max = isAccessCard(key)&&r.poiAccessVersion==='poi-access-v1' ? 1 : ITEMS[key].max;
   if (qty > max) { const first = spawnDrop(r, key, max, x, y, now, tmpl, burst); spawnDrop(r, key, qty - max, x, y, now, tmpl, burst); return first; }
   const c = mkContainer(r, 'drop', 1); const s = mkStack(r, key, qty, tmpl?.meta); if (tmpl?.production) s.production = { ...tmpl.production }; if (tmpl?.charge !== undefined) s.charge = tmpl.charge; if (tmpl?.dur !== undefined) s.dur = tmpl.dur; c.slots[0] = s;
@@ -1619,7 +1658,7 @@ export function g1bEntities(r: RunState): Entity[] {
   G1B_ID_CACHE.set(r, out.map(e => e.id)); return out;
 }
 function seedG1b(r: RunState) {
-  r.g1b = { version: G1B_VERSION, rev: G1B_LOOT_REVISION, doors: {}, far: {} };
+  r.g1b = { version: G1B_VERSION, rev: G1B_LOOT_REVISION, shuffle: 1, doors: {}, far: {} };
   g1bEnsureSources(r);
 }
 
@@ -1703,7 +1742,7 @@ function seedGreywaterButtress(r:RunState){
   for(let gx=1623;gx>=1587;gx--){
     const gy=1161,i=gy*FRAME_W+gx;
     if(!north.rects.some(([x,y,w,h])=>gx>=x&&gx<x+w&&gy-1>=y&&gy-1<y+h)||!apron.cells.includes(i))continue;
-    const b=globalBaseGeometry(gx,gy,0,r.sourceMap?.rules===4?4:3);
+    const b=globalBaseGeometry(gx,gy,0,sourceRulesOf(r.sourceMap));
     if(!b||b.source||b.solidProp||b.statics.length||globalCellTileAndClass(r,gx,gy,0,all).cls!==0||
       people.some(h=>h.floor===0&&h.gx===gx&&h.gy===gy)||all.some(e=>{const p=entityGlobalCoords(r,e);return p.floor===0&&p.gtx===gx&&p.gty===gy;}))continue;
     const [ox,oy]=windowOrigin(r),local=gx>=ox&&gx<ox+WW&&gy>=oy&&gy<oy+WH,tx=local?gx-ox:gx,ty=local?gy-oy:gy;
@@ -1726,7 +1765,7 @@ function seedOreYardLighting(r:RunState){
   // Choose an unobstructed three-cell strip on the authored yard, not a station,
   // doorway, resource, resident spawn or warehouse tile.
   for(const h of Object.values(r.humanWorld!.people))occupied.add(`${h.floor}:${h.gx},${h.gy}`);
-  const clear=(x:number,y:number)=>{const b=globalBaseGeometry(x,y,0,r.sourceMap?.rules===4?4:3);
+  const clear=(x:number,y:number)=>{const b=globalBaseGeometry(x,y,0,sourceRulesOf(r.sourceMap));
     return room.cells.includes(y*FRAME_W+x)&&!occupied.has(`0:${x},${y}`)&&b&&!b.source&&!b.solidProp&&!b.statics.length&&globalCellTileAndClass(r,x,y,0,all).cls===0;};
   const [ox,oy]=windowOrigin(r);
   for(let y=2585;y>=2571;y--)for(let x=2365;x<2380;x++){
@@ -1745,7 +1784,7 @@ function seedHookGarden(r:RunState){
   const comm=r.humanWorld?.communities['com:po_hook'];
   const layer=authoredPlan('po_hook')?.levels.get(0),gx=2586,gy=696;
   if(!comm || !layer?.rooms.some(room=>room.id==='po_hook.south_gardens' && room.open && room.cells.includes(gy*FRAME_W+gx)))return;
-  const base=globalBaseGeometry(gx,gy,0,r.sourceMap?.rules===4?4:3);
+  const base=globalBaseGeometry(gx,gy,0,sourceRulesOf(r.sourceMap));
   if(!base || base.source || base.solidProp || base.statics.length || globalCellTileAndClass(r,gx,gy,0).cls!==0)return;
   const [ox,oy]=windowOrigin(r),local=gx>=ox && gy>=oy && gx<ox+WW && gy<oy+WH;
   const tx=local?gx-ox:gx,ty=local?gy-oy:gy;
@@ -1768,16 +1807,17 @@ export function g1bEnsureSources(r: RunState): number {
   if (!r.g1b) return 0;
   const have = new Set<string>(); for (const e of Object.values(r.entities)) if (e.g1b) have.add(e.g1b.sid); for (const e of Object.values(r.g1b.far)) if (e.g1b) have.add(e.g1b.sid);
   const o = r.sourceMap?.veyra?.originAu; const ox = o ? Math.round(o[0] / 0.5) : 0, oy = o ? Math.round(o[1] / 0.5) : 0; let added = 0;
-  const put = (sid: string, kind: 'chest' | 'card' | 'gen', gx: number, gy: number, level: number, label: string, slots: number, fill?: string) => {
+  const put = (sid: string, kind: 'chest' | 'card' | 'gen', gx: number, gy: number, level: number, label: string, slots: number, fill?: string, variant?: string) => {
     if (have.has(sid)) return; added++;
     const c = mkContainer(r, 'loot', slots); if (fill) c.slots[0] = mkStack(r, fill, 1);
     const e: Entity = { id: uid(r, 'e'), kind: 'loot', x: gx * TILE + 8, y: gy * TILE + 8, tx: gx, ty: gy, c: c.id, label, g1b: { sid, kind, state: kind === 'card' ? 'opened' : 'closed', cycle: 0 } };
+    if (variant) e.g1b!.variant = variant;
     if (level) (e as any).floor = level;                 // cellar / upper storey / roof: only drawn, solid and usable on its own storey
     const lx = gx - ox, ly = gy - oy;
     if (lx >= 1 && ly >= 1 && lx < WW - 1 && ly < WH - 1) { e.x = lx * TILE + 8; e.y = ly * TILE + 8; e.tx = lx; e.ty = ly; r.entities[e.id] = e; }
     else r.g1b!.far[e.id] = e;
   };
-  for (const s of G1B_SOURCE_SITES) put(s.id, 'chest', s.gx, s.gy, s.level ?? 0, g1bChestName(s.variant), G1B_CHEST_SLOTS);
+  for (const s of G1B_SOURCE_SITES) { const v = r.g1b.shuffle ? g1bVariantAt(r.id, s.id, 0, true) ?? s.variant : s.variant; put(s.id, 'chest', s.gx, s.gy, s.level ?? 0, g1bChestName(v), G1B_CHEST_SLOTS, undefined, r.g1b.shuffle ? v : undefined); }
   for (const f of G1B_FIXTURES) put(f.id, f.kind, f.gx, f.gy, 0, f.kind === 'card' ? 'Access-card case' : 'Circuit generator', 1, f.kind === 'card' ? f.card : undefined);
   r.g1b.layout = G1B_LAYOUT_REVISION; G1B_ID_CACHE.delete(r); G1B_BUSY.delete(r); if (added) markDirty();
   return added;
@@ -1805,6 +1845,8 @@ export function g1bDoorLabel(r: RunState, e: Entity, gate: G1bGate, now: number)
  * chest is opened, the source set changes, or ten game minutes have passed.
  */
 const G1B_BUSY = new WeakMap<RunState, { ids: string[]; at: number }>();
+/** A chest does not come back within this distance of the survivor (px): a little more than half the widest view. */
+const G1B_RETURN_CLEAR_PX = 26 * TILE;
 const g1bBusyState = (g: NonNullable<Entity['g1b']>) => g.kind !== 'gen' && (g.state === 'opened' || (g.state === 'empty' && g.kind === 'chest' && g.refillAt !== undefined));
 export function stepG1b(r: RunState, now: number) {return timedWorldWork('stepG1b',()=>{
   if (!r.g1b) return;
@@ -1816,11 +1858,21 @@ export function stepG1b(r: RunState, now: number) {return timedWorldWork('stepG1
     const g = e.g1b!; if (g.kind === 'gen') continue;
     if (g.state === 'opened' && !r.custody[e.c!]?.slots.some(Boolean)) {
       g.state = 'empty';
-      if (g.kind === 'chest') { g.refillAt = now + g1bRefreshHours(g.sid) * HOUR; receipt(r, now, 'g1b.empty', `${g.sid}:cycle${g.cycle}:refill=${g.refillAt}`); }
+      if (g.kind === 'chest') { g.refillAt = now + g1bRefreshHours(g.sid) * HOUR; receipt(r, now, 'g1b.empty', `${g.sid}:cycle${g.cycle}:refill=${g.refillAt}`); markDirty(); /* the looted chest is gone: its tile is free ground */ }
       else receipt(r, now, 'g1b.card.taken', g.sid); // finite: a card case never restocks
     }
     if (g.state === 'empty' && g.kind === 'chest' && g.refillAt !== undefined && now >= g.refillAt) {
-      g.state = 'closed'; g.cycle += 1; delete g.refillAt; delete g.roll; receipt(r, now, 'g1b.refill', `${g.sid}:cycle${g.cycle}`);
+      // Nothing appears where the survivor could watch it pop in or be standing: a chest in the loaded window on the
+      // survivor's storey waits until they are a screen away. The clock is not restarted; it simply lands later.
+      const here = !!r.entities[id] && onActiveFloor(r, e);
+      if (here && Math.hypot(e.x - r.player.x, e.y - r.player.y) < G1B_RETURN_CLEAR_PX) continue;
+      g.cycle += 1; delete g.roll;
+      const v = g1bVariantAt(r.id, g.sid, g.cycle, !!r.g1b.shuffle);
+      if (v === null) { g.refillAt = now + g1bRefreshHours(g.sid) * HOUR; receipt(r, now, 'g1b.vacant', `${g.sid}:cycle${g.cycle}:refill=${g.refillAt}`); }
+      else {
+        g.state = 'closed'; delete g.refillAt; if (r.g1b.shuffle) { g.variant = v; e.label = g1bChestName(v); }
+        receipt(r, now, 'g1b.refill', `${g.sid}:cycle${g.cycle}${r.g1b.shuffle ? ':' + v : ''}`); if (here) markDirty();
+      }
     }
     if (!g1bBusyState(g)) settled = true;
   }
@@ -1972,7 +2024,16 @@ export function destroyStructure(r: RunState, e: Entity, now: number) {
   if (r.rest && (e.id === r.rest.bedId || e.id === r.rest.chestId)) endRest(r, now, 'bed or chest destroyed');
   if (STRUCTS[e.type!]?.layer === 'floor') for (const cabinet of [...entsAt(r,e.tx!,e.ty!)]) if(cabinet.type==='claim' && cabinet.cabinet?.legacy!==true) { destroyStructure(r,cabinet,now); receipt(r,now,'territory.collapse',`${cabinet.id}:lost foundation`); }
   if (STRUCTS[e.type!]?.layer === 'floor') for (const roof of [...entsAt(r, e.tx!, e.ty!)]) if (roof.kind === 'struct' && STRUCTS[roof.type!]?.layer === 'roof') { destroyStructure(r, roof, now); receipt(r, now, 'struct.destroyed', `${roof.type}:lost support`); }
-  const bag = bagStation(r, e, now, 'Wreckage'); removeEntity(r, e); return bag;
+  const lostFloor = STRUCTS[e.type!]?.layer === 'floor' ? [e.tx!, e.ty!] as const : null;
+  const bag = bagStation(r, e, now, 'Wreckage'); removeEntity(r, e);
+  // A thin wall, window or door stands on a floor. When the last floor beside it goes, it goes too. Fences need none.
+  if (lostFloor) { markDirty(); for (const piece of edgesAround(r, lostFloor[0], lostFloor[1])) if (!edgeSupported(r, piece)) { destroyStructure(r, piece, now); receipt(r, now, 'struct.destroyed', `${piece.type}:lost support`); } }
+  return bag;
+}
+/** An intact floor stands on at least one of the two tiles this border separates. Fences and gates stand on bare ground. */
+export function edgeSupported(r: RunState, e: Entity, without?: Entity): boolean {
+  if (!isEdgeEntity(e)) return true; const kind = edgeKindOf(e); if (kind === 'fence' || kind === 'gate') return true;
+  return edgeCells(e.tx!, e.ty!, e.edge).some(([x, y]) => entsAt(r, x, y).some(f => f !== without && f.kind === 'struct' && STRUCTS[f.type!]?.layer === 'floor' && (f.hp ?? 0) > 0));
 }
 
 // ---------------- achievements & score (C20/C21) ----------------
@@ -2012,10 +2073,34 @@ export function harvestHit(gs: GameState, tx: number, ty: number, power: Partial
   return { result: 'yield', key: s.key, got, mat: s.def.mat, depleted, quality: richGot };
 }
 
+/** Items that fell from the creature now dying in front of the player (Island Memory); null outside such a kill. */
+let loreFell: string[] | null = null;
+/** Tells the player that the Island Memory gained a fact, and books it. */
+export function loreAnnounce(r: RunState, now: number, id: string, facts: LoreFact[]) {
+  if (!facts.length) return;
+  receipt(r, now, 'lore.note', `${id}:${facts.join('+')}`);
+  const name = id.startsWith('e:') ? lookupElderDef(id.slice(2))?.name : CREATURES[id.slice(2)]?.name;
+  if (!name) return;
+  pushLog(r, now, facts.includes('met') ? `Island Memory: ${name} recorded.` : `Island Memory: learned more about ${name}.`, facts.includes('met') ? 'gold' : undefined);
+}
 export function killCreature(gs: GameState, m: Creature, now: number, hunterId?:string) {
   if(m.state==='dead')return;
+  // Island Memory: a death teaches only when the player was there to see it. A resident's kill elsewhere, or a
+  // creature dying out of sight, records nothing.
+  const r0 = gs.run!, p0 = r0.player;
+  const watched = loreFell === null && !p0.dead && ((m as any).floor ?? 0) === activeFloor(r0) && Math.hypot(m.x - p0.x, m.y - p0.y) <= SIGHT_PX;
+  if (!watched) { killCreatureNow(gs, m, now, hunterId); return; }
+  loreFell = [];
+  try { killCreatureNow(gs, m, now, hunterId); }
+  finally {
+    const fell = loreFell; loreFell = null;
+    if ((m.state as string) === 'dead') loreAnnounce(r0, now, subjectOfCreature(m), noteKill(r0, subjectOfCreature(m), fell));
+  }
+}
+function killCreatureNow(gs: GameState, m: Creature, now: number, hunterId?:string) {
+  if(m.state==='dead')return;
   // A resident's kill writes the same audit receipts but is never the player's handbook / waypoint progress.
-  if (hunterId && !isNpcReceipt()) { beginNpcReceipt(); try { killCreature(gs, m, now, hunterId); } finally { endNpcReceipt(); } return; }
+  if (hunterId && !isNpcReceipt()) { beginNpcReceipt(); try { killCreatureNow(gs, m, now, hunterId); } finally { endNpcReceipt(); } return; }
   const r = gs.run!; m.state = 'dead'; m.t = 0; m.deadAt = r.clock.simMs / 1000;
   if (m.elder) {
     const d = lookupElderDef(m.elder.key);
@@ -2294,6 +2379,8 @@ export function endRun(gs: GameState, ending: 'evacuated' | 'abandoned' | 'expir
     gs.profile.humanRunHistory = [...(Array.isArray(gs.profile.humanRunHistory) ? gs.profile.humanRunHistory : []), { runId: r.id, ending, outcomes: summary, schema: agg.schema }].slice(-20);
   }
   r.ended = ending;
+  // Island Memory (U6/J20): what this run learned about the island outlives the wipe. Knowledge only.
+  rememberRun(gs.profile, r);
   gs.profile.history.unshift({ runId: r.id, character: r.character, startedAt: r.startedAt, endedAt: now, ending, score: r.score, stones: countStones(r), deposited: r.deposited, achievements: [...r.achievements], qa: r.qaUsed, verified: 'LOCAL/UNVERIFIED' });
   gs.profile.profileReceipts.push(`end:${r.id}:${ending}`);
   gs.run = null; // total run-local wipe: inventory, cores, recipes, buildings, cargo, physical cash, sources, bags, POIs, stones
@@ -2362,12 +2449,59 @@ export function registerTestOilSource(r: RunState, tx: number, ty: number, stock
   r.oilSources[oilSourceKey(tx, ty)] = { tx, ty, stock, authority: 'test-fixture-v1' };
 }
 
-export function buildReason(gs: GameState, type: string, tx: number, ty: number): string | null {
+/** What it costs to turn the piece standing on a border into another piece of the same tier (wall, window, door; or
+ *  fence, gate): only what the new piece costs MORE, material by material. `back` is what the old piece cost more. */
+export function edgeSwap(existing: Entity, type: string): { pay: [string, number][]; back: [string, number][] } | null {
+  const a = STRUCTS[existing.type!], b = STRUCTS[type]; if (!a?.edge || !b?.edge || existing.type === type || a.tier !== b.tier) return null;
+  const family = (k: string) => k === 'fence' || k === 'gate' ? 'fence' : 'wall'; if (family(a.edge) !== family(b.edge)) return null;
+  const pay: [string, number][] = [], back: [string, number][] = [];
+  for (const k of new Set([...a.cost, ...b.cost].map(c => c[0]))) {
+    const diff = (b.cost.find(c => c[0] === k)?.[1] ?? 0) - (a.cost.find(c => c[0] === k)?.[1] ?? 0);
+    if (diff > 0) pay.push([k, diff]); else if (diff < 0) back.push([k, -diff]);
+  }
+  return { pay, back };
+}
+/** Why an edge piece cannot go on this border, or null. `side` names one of the four sides of tile (tx, ty). */
+function edgeBuildReason(gs: GameState, type: string, tx: number, ty: number, side: unknown): string | null {
+  const r = gs.run!, d = STRUCTS[type], p = r.player, w = getWorld();
+  if (side !== 'n' && side !== 'e' && side !== 's' && side !== 'w') return 'Aim at the edge of a tile.';
+  if (!Number.isInteger(tx) || !Number.isInteger(ty)) return 'Out of bounds.';
+  const k = canonEdge(tx, ty, side), cells = edgeCells(k.tx, k.ty, k.side), pos = edgePos(k.tx, k.ty, k.side);
+  if (cells.some(([x, y]) => x < 1 || y < 1 || x >= WW - 1 || y >= WH - 1)) return 'Out of bounds.';
+  if (dist(p.x, p.y, pos.x, pos.y) > 4.6 * TILE) return 'Too far away.';
+  if (!cells.some(([x, y]) => clearWallLine(r, p, { x: x * TILE + 8, y: y * TILE + 8 }))) return 'A wall blocks access to that edge.';
+  const existing = edgeAt(r, k.tx, k.ty, k.side), swap = existing ? edgeSwap(existing, type) : null;
+  if (existing && existing.type === type) return 'Already built here.';
+  if (existing && (!swap || !owned(existing) || (existing.hp ?? 0) <= 0)) return 'This edge is taken.';
+  const floorAt = (x: number, y: number) => entsAt(r, x, y).some(f => f.kind === 'struct' && STRUCTS[f.type!]?.layer === 'floor' && owned(f) && (f.hp ?? 0) > 0);
+  if (d.edge === 'fence' || d.edge === 'gate') {
+    // A fence stands on bare ground, so the ground on both sides must be ground one may build on.
+    for (const [x, y] of cells) {
+      const t = effTile(r, x, y), i = y * WW + x;
+      if ([T.DEEP, T.SHALLOW, T.RIVER, T.CLIFF, T.PWALL, T.LAVA, T.FLOOR, T.ICE].includes(t)) return 'Ground is not buildable here.';
+      if (floorAt(x, y)) continue;
+      if (t === T.ROAD || t === T.BRIDGE) return 'Keep roads clear — build beside them.';
+      if (w.economyMap.protected[i] || w.accessCorridors?.mask[i]) return 'Keep entrances, loading areas and routes clear.';
+      if ((w.packageContract || w.enforceMasks) && !w.economyMap.buildable[i]) return 'This map does not permit building here.';
+    }
+  } else if (!cells.some(([x, y]) => floorAt(x, y))) return 'Lay a floor first: walls stand on the edge of a floor tile.';
+  if (!existing || (existing.open && d.edge !== 'door' && d.edge !== 'gate')) {
+    const [x0, y0, x1, y1] = edgeRect(k.tx, k.ty, k.side);
+    const hits = (o: { x: number; y: number }, rad: number) => o.x - rad < x1 && o.x + rad > x0 && o.y - rad < y1 && o.y + rad > y0;
+    if (hits(p, 4)) return 'You are standing there.';
+    if (r.creatures.some(m => m.state !== 'dead' && hits(m, 4))) return 'A creature is in the way.';
+  }
+  const cost = swap ? swap.pay : d.cost;
+  if (!hasAll(r, 'inv', cost)) return 'Missing materials: ' + cost.filter(([i, q]) => countItem(r, 'inv', i) < q).map(([i, q]) => `${ITEMS[i].name} ${countItem(r, 'inv', i)}/${q}`).join(', ');
+  return null;
+}
+export function buildReason(gs: GameState, type: string, tx: number, ty: number, side?: CellSide): string | null {
   const r = gs.run!; if (typeof type !== 'string' || !Object.prototype.hasOwnProperty.call(STRUCTS, type)) return 'Unknown structure.'; const d = STRUCTS[type];
   if ((PA1_UPGRADE_ONLY_GEOMETRY as readonly string[]).includes(type))
     return 'Build the wooden form first, then upgrade the placed piece through a Territory Cabinet.';
   const w = getWorld(); const p = r.player;
   if(p.vehicle)return 'Exit the motorbike before building.';
+  if (d.layer === 'edge') return edgeBuildReason(gs, type, tx, ty, side);
   if (LADDER_SPAN[type]) {
     if (!Number.isInteger(tx) || !Number.isInteger(ty)) return 'Out of bounds.';
     const plan = ladderPlan(r, type, tx, ty); if (typeof plan === 'string') return plan;
@@ -2379,10 +2513,12 @@ export function buildReason(gs: GameState, type: string, tx: number, ty: number)
   if (type === 'door_powered') {
     if (!Number.isInteger(tx) || !Number.isInteger(ty) || tx < 1 || ty < 1 || tx >= WW - 1 || ty >= WH - 1) return 'Out of bounds.';
     if (dist(p.x, p.y, tx * TILE + 8, ty * TILE + 8) > 4.6 * TILE) return 'Too far away.';
-    const host = entsAt(r, tx, ty).find(o => o.kind === 'struct' && POWERED_DOOR_HOSTS.includes(o.type || ''));
-    if (!host) return 'Fit the lock module into a Wooden or Iron Door you own.';
+    const onEdge = side ? edgeAt(r, tx, ty, side) : undefined;
+    const host = onEdge && POWERED_DOOR_HOSTS.includes(onEdge.type || '') ? onEdge : entsAt(r, tx, ty).find(o => o.kind === 'struct' && POWERED_DOOR_HOSTS.includes(o.type || ''));
+    if (!host) return 'Fit the lock module into a door you own.';
     if (!owned(host) || (host.hp ?? 0) <= 0) return 'That door is not yours or is broken.';
-    if (Math.floor(p.x / TILE) === tx && Math.floor(p.y / TILE) === ty) return 'Step out of the doorway first.';
+    // A block door fills its tile; a thin door is a strip on a border, so only a body on the strip is in the doorway.
+    if (host.edge ? doorwayOccupied(r, host) : (Math.floor(p.x / TILE) === tx && Math.floor(p.y / TILE) === ty)) return 'Step out of the doorway first.';
     if (!hasAll(r, 'inv', d.cost)) return 'Missing materials: ' + d.cost.filter(([k, q]) => countItem(r, 'inv', k) < q).map(([k, q]) => `${ITEMS[k].name} ${countItem(r, 'inv', k)}/${q}`).join(', ');
     return null;
   }
@@ -2393,7 +2529,8 @@ export function buildReason(gs: GameState, type: string, tx: number, ty: number)
   if (type === 'refinery' && !Object.values(r.entities).some(e=>e.kind==='struct' && e.type==='workbench' && e.station && owned(e) && (e.station.level ?? 1)>=BAL.oilRefineryV1.requiresWorkbenchLevel && near(r,e,3) && dist(e.x,e.y,tx*TILE+8,ty*TILE+8)<=3*TILE)) return 'Build near your level 2 workbench.';
   if (!Number.isInteger(tx) || !Number.isInteger(ty) || tx < 1 || ty < 1 || tx >= WW - 1 || ty >= WH - 1) return 'Out of bounds.';
   if (dist(p.x, p.y, tx * TILE + 8, ty * TILE + 8) > 4.6 * TILE) return 'Too far away.';
-  if (!clearWallLine(r, p, {x:tx*TILE+8,y:ty*TILE+8})) return 'A wall blocks access to that tile.';
+  // A roof is laid on top of the walls, so it can go up from either side of them: the whole room can be roofed from outside.
+  if (d.layer !== 'roof' && !clearWallLine(r, p, {x:tx*TILE+8,y:ty*TILE+8})) return 'A wall blocks access to that tile.';
   const t = effTile(r, tx, ty);
   if ([T.DEEP, T.SHALLOW, T.RIVER, T.CLIFF, T.PWALL, T.LAVA, T.FLOOR, T.ICE].includes(t)) return 'Ground is not buildable here.';
   if (t === T.ROAD || t === T.BRIDGE) return 'Keep roads clear — build beside them.';
@@ -2413,7 +2550,7 @@ export function buildReason(gs: GameState, type: string, tx: number, ty: number)
   if (d.block && Math.hypot(p.x - (tx * TILE + 8), p.y - (ty * TILE + 8)) < 11) return 'You are standing there.';
   if (d.block && r.creatures.some(m => m.state !== 'dead' && Math.hypot(m.x - (tx * TILE + 8), m.y - (ty * TILE + 8)) < 12)) return 'A creature is in the way.';
   if (type === 'escrow' && !claimAt(r,tx,ty)) return 'Escrow requires an owned territory cabinet.';
-  if (type === 'claim' && !here.some(e=>e.kind==='struct' && ['floor_wood','floor_stone'].includes(e.type||'') && owned(e) && (e.hp??0)>0)) return 'Place the cabinet on an intact owned foundation.';
+  if (type === 'claim' && !here.some(e=>e.kind==='struct' && ['floor_wood','floor_stone','floor_iron'].includes(e.type||'') && owned(e) && (e.hp??0)>0)) return 'Place the cabinet on an intact owned foundation.';
   if (d.need === 'free') {
     const claims = Object.values(r.entities).filter(e => e.kind === 'struct' && e.type === 'claim');
     if (claims.length >= BAL.economy.maxClaims) return `Claim limit reached (${BAL.economy.maxClaims}).`;
@@ -2516,8 +2653,14 @@ const fail = (reason: string): Result => ({ ok: false, reason });
 function near(r: RunState, e: { x: number; y: number }, tiles = 2.2) { return onActiveFloor(r, e as Entity) && dist(r.player.x, r.player.y, e.x, e.y) <= tiles * TILE && clearWallLine(r, r.player, e); }
 /** Grid traversal visits every crossed cell, including both sides of a corner.
  * Interaction targets may themselves occupy a blocking cell; intervening cells never may. */
-export function clearPhysicalLine(r: RunState, p: { x: number; y: number }, e: { x: number; y: number }, blockTrees = true, excludeEnd = false, wallsOnly = false): boolean {
+/** `artOpen`: prop tiles the caller tests itself, point by point, against the prop's art (`propArtGrid`); the ray lets them pass. */
+export function clearPhysicalLine(r: RunState, p: { x: number; y: number }, e: { x: number; y: number }, blockTrees = true, excludeEnd = false, wallsOnly = false, artOpen?: { has(i: number): boolean }): boolean {
   const grid=blockGrid(r),ex=Math.floor(e.x/TILE),ey=Math.floor(e.y/TILE);
+  // Edge pieces close the border between two tiles, not a tile. A look (`wallsOnly`) passes windows, fences and gates;
+  // a reach or a shot does not. The piece being reached for never blocks the way to itself.
+  const layer=wallsOnly?'sight':'move',self=excludeEnd&&isEdgeEntity(e as Entity)?e as Entity:null;
+  const cross=!hasEdges(r)?undefined:(ax:number,ay:number,bx:number,by:number)=>
+    edgeBlocksMove(r,ax,ay,bx,by,layer)&&!(self&&edgeBetween(r,ax,ay,bx,by)===self);
   return clearGridRay(p,e,(cx,cy)=>{
     if (excludeEnd && cx===ex && cy===ey)return true;
     if (cx < 0 || cy < 0 || cx >= WW || cy >= WH) return false;
@@ -2531,11 +2674,11 @@ export function clearPhysicalLine(r: RunState, p: { x: number; y: number }, e: {
       return (transparent || !roomWall(r,cx,cy)) && raw!==T.LAVA &&
         raw!==T.PWALL && raw!==T.CLIFF;
     }
-    const b = grid[cy * WW + cx]; return b !== 1 && b !== 3 && b !== 5 && (!blockTrees || b !== 2);
-  });
+    const b = grid[cy * WW + cx]; return b !== 1 && b !== 3 && b !== 5 && (!blockTrees || b !== 2 || !!artOpen?.has(cy * WW + cx));
+  },cross);
 }
 /** Same corner rule for local physics and offscreen survivor perception. */
-function clearGridRay(p:{x:number;y:number},e:{x:number;y:number},clear:(cx:number,cy:number)=>boolean){
+function clearGridRay(p:{x:number;y:number},e:{x:number;y:number},clear:(cx:number,cy:number)=>boolean,cross?:(ax:number,ay:number,bx:number,by:number)=>boolean){
   const sx = Math.floor(p.x / TILE), sy = Math.floor(p.y / TILE);
   const ex = Math.floor(e.x / TILE), ey = Math.floor(e.y / TILE);
   let x = sx, y = sy; const dx = e.x - p.x, dy = e.y - p.y, stepx = Math.sign(dx), stepy = Math.sign(dy);
@@ -2545,9 +2688,10 @@ function clearGridRay(p:{x:number;y:number},e:{x:number;y:number},clear:(cx:numb
   while (x !== ex || y !== ey) {
     if (Math.abs(tx - ty) < 1e-10) {
       if (!clear(x + stepx, y) || !clear(x, y + stepy)) return false;
+      if (cross?.(x, y, x + stepx, y + stepy)) return false;
       x += stepx; y += stepy; tx += txStep; ty += tyStep;
-    } else if (tx < ty) { x += stepx; tx += txStep; }
-    else { y += stepy; ty += tyStep; }
+    } else if (tx < ty) { if (cross?.(x, y, x + stepx, y)) return false; x += stepx; tx += txStep; }
+    else { if (cross?.(x, y, x, y + stepy)) return false; y += stepy; ty += tyStep; }
     if (!clear(x, y)) return false;
   }
   return true;
@@ -2693,6 +2837,7 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
           m.husbandry = createTamedState(sex, m.id, r.seed);
           const sexSym = sex === 'f' ? '♀' : '♂';
           pushLog(r, now, `Tamed ${CREATURES[m.type]?.name || m.type} ${sexSym}! Use a Taming Lead to bring a ♀+♂ pair to an enclosed pen.`, 'gold');
+          loreAnnounce(r, now, subjectOfCreature(m), noteTamed(r, subjectOfCreature(m)));
           return ok('husbandry.tame', `${m.id}:tamed:${sex}:${feedKey}`, `Tamed ${CREATURES[m.type]?.name || m.type} ${sexSym}!`);
         }
         m.atk = { ...(m.atk || {}), tameProg: nextProg };
@@ -2769,10 +2914,10 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
       G1B_BUSY.delete(r); stepG1b(r, now); // exact at the moment of interaction
       const g = e.g1b, c = C(r, e.c!);
       if (g.kind === 'gen') return fail('That is a generator.');
-      if (g.state === 'empty') return fail(g.refillAt ? `Empty. Restocks in ${g1bEta(g.refillAt - now)}.` : 'Empty.');
+      if (g.state === 'empty') return fail(g.kind === 'chest' ? 'No chest here.' : 'Empty.');
       if (g.state === 'closed') {
         // rolled exactly once for this (run, source, cycle, table revision); the stacks are stored, never re-rolled
-        const roll = g1bRoll(r.id, g.sid, g.cycle, key => ITEMS[liveItemId(key)]?.max ?? 1);
+        const roll = g1bRoll(r.id, g.sid, g.cycle, key => ITEMS[liveItemId(key)]?.max ?? 1, g.variant);
         if (!roll.stacks.length || roll.stacks.length > c.slots.length) return fail('Chest contract missing for this source.');
         roll.stacks.forEach((st, i) => { const stack = mkStack(r, st.key, st.qty); if (st.level) stack.lvl = st.level; c.slots[i] = stack; receipt(r, now, 'g1b.roll', `${g.sid}:${G1B_LOOT_REVISION}:cycle${g.cycle}:seed${roll.seed}:slot${i}:${stack.key}${st.level ? ':lv' + st.level : ''}x${stack.qty}:${stack.uid}`); });
         g.state = 'opened'; g.roll = { rev: G1B_LOOT_REVISION, seed: roll.seed, at: now }; G1B_BUSY.delete(r);
@@ -2884,7 +3029,7 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
       const e = r.entities[it.eid];
       if (!e || e.kind !== 'struct' || !owned(e) || !near(r, e, 3)) return fail('Use your structure within reach.');
       const target = STRUCTURE_UPGRADES[e.type!], next = target && STRUCTS[target];
-      const structural = (PA1_BASE_GEOMETRY as readonly string[]).includes(e.type!);
+      const structural = (PA1_BASE_GEOMETRY as readonly string[]).includes(e.type!) || (LEGACY_BLOCK_GEOMETRY as readonly string[]).includes(e.type!) || (!!STRUCTS[e.type!]?.tier && !!STRUCTURE_UPGRADES[e.type!]);
       if (structural && (!Number.isInteger(e.tx) || !Number.isInteger(e.ty) ||
         !claimAt(r,e.tx!,e.ty!) || !cabinetSupported(r,claimAt(r,e.tx!,e.ty!)!)))
         return fail('Upgrade wooden construction only through a valid Territory Cabinet within its claim.');
@@ -2893,7 +3038,7 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
       if (next.slots && (!chest || chest.kind !== 'chest' || chest.slots.length > next.slots)) return fail('Storage is invalid; no materials spent.');
       if (!hasAll(r, 'inv', next.cost)) return fail('Missing upgrade materials: ' + next.cost.filter(([k,q]) => countItem(r,'inv',k) < q).map(([k,q]) => `${ITEMS[k].name} ${countItem(r,'inv',k)}/${q}`).join(', '));
       for (const [k,q] of next.cost) removeItem(r, 'inv', k, q);
-      const old = e.type, fraction = Math.min(1, e.hp! / e.maxHp!); e.type = target; e.maxHp = next.hp; e.hp = Math.max(1, Math.floor(next.hp * fraction));
+      const old = e.type, fraction = Math.min(1, e.hp! / e.maxHp!); e.type = target; e.maxHp = next.hp; e.hp = Math.max(1, next.hp * fraction);
       // A packed chest upgraded in-place changes its original chassis identity,
       // not its UID. The material upgrade payment was debited exactly once.
       if (e.deployed && next.item) {
@@ -2990,6 +3135,20 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
       return ok('furnace.upgrade', e.id, 'Furnace lined: future jobs use less fuel for the same work.');
     }
     case 'fieldRepair': return fail('Field Repair Kits were retired. Repair at a Workbench with the listed materials.');
+    case 'repairByHand': {
+      // Play test 2026-11-29: the two starter tools (Stone Axe, Survival Knife) are mended from the pack with no station.
+      // Same bill and same result as the Workbench repair; only tools whose rule says `hand`.
+      const inv = C(r, 'inv'); if (!validSlot(inv, it.slot)) return fail('Invalid inventory slot.');
+      const item = inv.slots[it.slot]; if (!item || item.uid !== it.uid || item.qty !== 1) return fail('That item is no longer in this slot.');
+      if (p.action) return fail('Finish your current action first.');
+      const def = ITEMS[item.key], rule = def.repair;
+      if (!rule?.hand || item.dur === undefined || !def.dur || item.dur < 0) return fail('This item cannot be mended by hand.');
+      if (item.dur >= def.dur) return fail('It is not worn.');
+      if (!hasAll(r, 'inv', rule.cost)) return fail('Missing repair materials: ' + rule.cost.filter(([k, q]) => countItem(r, 'inv', k) < q).map(([k, q]) => `${ITEMS[k].name} ${countItem(r, 'inv', k)}/${q}`).join(', '));
+      for (const [key, qty] of rule.cost) removeItem(r, 'inv', key, qty);
+      const old = item.dur; item.dur = def.dur;
+      return ok('item.repair', `${item.uid}:${old}->${item.dur}:hand`, `${def.name} mended to ${item.dur}/${def.dur}.`);
+    }
     case 'maintainItem': {
       const e = r.entities[it.eid], inv = C(r, 'inv');
       if (!e || e.kind !== 'struct' || !e.station || !owned(e) || !near(r, e, 3)) return fail('Use your station within reach.');
@@ -3041,8 +3200,31 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
       return ok('job.legacy.restore', bag.id, 'Legacy jobs resumed at the matching station.');
     }
     case 'build': {
-      const why = buildReason(gs, it.struct, it.tx, it.ty); if (why) return fail(why);
+      const why = buildReason(gs, it.struct, it.tx, it.ty, it.side); if (why) return fail(why);
       const d = STRUCTS[it.struct];
+      if (d.layer === 'edge') {
+        const k = canonEdge(it.tx, it.ty, it.side), existing = edgeAt(r, k.tx, k.ty, k.side);
+        if (existing) {
+          // Wall <-> window <-> door on the same border: the same piece, the same share of damage; only the
+          // difference in materials changes hands.
+          const swap = edgeSwap(existing, it.struct)!;
+          for (const [i, q] of swap.pay) removeItem(r, 'inv', i, q);
+          for (const [i, q] of swap.back) giveOrDrop(r, i, q, now);
+          const frac = Math.max(0.01, Math.min(1, (existing.hp ?? 0) / (existing.maxHp || 1))), old = existing.type;
+          existing.type = it.struct; existing.maxHp = d.hp; existing.hp = Math.max(1, frac * d.hp);   // the exact share: a piece that was whole to the eye stays whole
+          if (d.edge === 'door' || d.edge === 'gate') existing.open = false; else delete existing.open;
+          markDirty(); return ok('build.swap', `${existing.id}:${old}->${it.struct}`);
+        }
+        for (const [i, q] of d.cost) removeItem(r, 'inv', i, q);
+        const pos = edgePos(k.tx, k.ty, k.side);
+        const e: Entity = { id: uid(r, 'e'), kind: 'struct', type: it.struct, tx: k.tx, ty: k.ty, edge: k.side, x: pos.x, y: pos.y, hp: d.hp, maxHp: d.hp, born: now };
+        if (d.edge === 'door' || d.edge === 'gate') e.open = false;
+        const cl = claimAt(r, k.tx, k.ty); if (cl) e.claim = cl.id;
+        if (r.veyraFloor) e.floor = r.veyraFloor;
+        r.entities[e.id] = e; markDirty();
+        if (homeComplete(r)) award(gs, 'first_home', now);
+        return ok('build', `${it.struct}@${k.tx},${k.ty}${k.side}`);
+      }
       // A door installed into an already-paid frame is an in-place geometry
       // conversion. It preserves the existing entity/HP lineage and spends
       // only the new door leaf materials, never a second frame.
@@ -3059,10 +3241,13 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
       }
       if (it.struct === 'door_powered') {
         // The module is fitted into the existing door: same entity, same damage share, no second wall.
-        const host = entsAt(r, it.tx, it.ty).find(o => o.kind === 'struct' && POWERED_DOOR_HOSTS.includes(o.type || ''))!;
+        const onEdge = it.side ? edgeAt(r, it.tx, it.ty, it.side) : undefined;
+        const host = onEdge && POWERED_DOOR_HOSTS.includes(onEdge.type || '') ? onEdge : entsAt(r, it.tx, it.ty).find(o => o.kind === 'struct' && POWERED_DOOR_HOSTS.includes(o.type || ''))!;
         for (const [k, q] of d.cost) removeItem(r, 'inv', k, q);
         const frac = Math.max(0.01, Math.min(1, (host.hp ?? 0) / (host.maxHp || 1)));
-        const dx = p.x - host.x, dy = p.y - host.y; const outside: [number, number] = Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx) || 1, 0] : [0, Math.sign(dy) || 1];
+        const dx = p.x - host.x, dy = p.y - host.y;
+        // The side the fitter stands on is the outside. A thin door has one axis only: across its border.
+        const outside: [number, number] = host.edge === 'w' ? [Math.sign(dx) || 1, 0] : host.edge === 'n' ? [0, Math.sign(dy) || 1] : Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx) || 1, 0] : [0, Math.sign(dy) || 1];
         host.poweredHost = host.type as string; host.type = 'door_powered'; host.maxHp = Math.max(d.hp, host.maxHp || 0); host.hp = Math.max(1, Math.floor(frac * host.maxHp));
         host.open = false; host.electricDoor = { version: 'wire-v1', interior: [outside[0] ? -outside[0] : 0, outside[1] ? -outside[1] : 0] };
         markDirty(); receipt(r, now, 'build.powered-door', host.id);
@@ -3219,6 +3404,7 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
       if ((e.hp??0)<=0) return fail('Destroyed devices cannot be packed into pristine items.');
       if (e.ladder && ladderTiles(e).includes(Math.floor(p.y / TILE) * WW + Math.floor(p.x / TILE))) return fail('Climb off the ladder first.');
       if (entsAt(r, e.tx!, e.ty!).some(o => o.id !== e.id && STRUCTS[o.type!]?.layer === 'roof') && d.layer === 'floor') return fail('Remove the roof above first.');
+      if (d.layer === 'floor' && edgesAround(r, e.tx!, e.ty!).some(piece => !edgeSupported(r, piece, e))) return fail('Remove the walls standing on this floor first.');
       if (e.station?.queue.some(j => j.reserved === undefined)) return fail('Legacy job has no recoverable input record; let it finish before reclaiming.');
       if (e.type === 'door_powered' && e.poweredHost && STRUCTS[e.poweredHost]) {
         // Taking the module out leaves the door it was fitted into, with the same share of damage.
@@ -3350,19 +3536,31 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
     // Separate, committed observations. They never change the outcome of the gate, generator or container intent.
     case 'observeGate': {
       const e = r.entities[it.eid];
-      if (!e || (e.kind !== 'door' && e.kind !== 'gen')) return fail('Not a gate or generator.');
-      if (!near(r, e, e.kind === 'door' ? 2 : 2.2) || !clearInteraction(r, e)) return fail('Out of reach.');
-      const place = placeOfPoi(r, e.poi); if (!place) return { ok: true, receipt: 'intel.none' };
-      let key: string | undefined;
-      if (e.kind === 'door') { const d = poiDoorContract(r, e); if (d && e.locked && d.requirement === e.locked) key = gateKey(place, d.requirement, d.cardClass); }
-      else if (poiGeneratorContract(r, e)) key = `gen:${place}`;
-      if (!key || !recordIntel(r, [key])) return { ok: true, receipt: 'intel.none' };
+      const veyraGen = !!e && e.kind === 'loot' && e.g1b?.kind === 'gen';
+      if (!e || (e.kind !== 'door' && e.kind !== 'gen' && !veyraGen)) return fail('Not a gate or generator.');
+      if (!near(r, e, e.kind === 'door' ? 2 : veyraGen ? 2.8 : 2.2) || !clearInteraction(r, e)) return fail('Out of reach.');
+      // Veyra: the sealed doors and their generators belong to the chest system, which names its own place. A sealed door
+      // can ask for a card and for a live circuit at once, so it may leave two notes.
+      const sealed = e.kind === 'door' ? g1bGateOf(r, e) : undefined;
+      const keys: string[] = [];
+      if (sealed) { if (sealed.card) keys.push(gateKey(sealed.site, 'keycard', sealed.card)); if (sealed.power) keys.push(gateKey(sealed.site, 'power')); }
+      else if (veyraGen) { const site = G1B_FIXTURE_BY_ID[e.g1b!.sid]?.site; if (site) keys.push(`gen:${site}`); }
+      else {
+        const place = placeOfPoi(r, e.poi); if (!place) return { ok: true, receipt: 'intel.none' };
+        if (e.kind === 'door') { const d = poiDoorContract(r, e); if (d && e.locked && d.requirement === e.locked) keys.push(gateKey(place, d.requirement, d.cardClass)); }
+        else if (poiGeneratorContract(r, e)) keys.push(`gen:${place}`);
+      }
+      const fresh = keys.filter(k => !(r.intel ?? []).includes(k));
+      if (!fresh.length || !recordIntel(r, fresh)) return { ok: true, receipt: 'intel.none' };
       markDirty();
-      return ok('intel.gate', `${e.id}:${key}`, 'Noted in Map · Intel.');
+      return ok('intel.gate', `${e.id}:${fresh.join(',')}`, 'Noted in Map · Intel.');
     }
     case 'observeLoot': { // Same reach rule as normal container interaction (near + clear line).
-      const e = r.entities[it.eid]; if (!e || e.kind !== 'loot' || !e.c || !near(r, e, 2.2) || !clearInteraction(r, e)) return fail('Container out of reach.');
-      const place = placeOfPoi(r, e.poi); if (!place) return { ok: true, receipt: 'intel.none' };
+      const e = r.entities[it.eid]; if (!e || e.kind !== 'loot' || !e.c || !near(r, e, e.g1b ? 2.8 : 2.2) || !clearInteraction(r, e)) return fail('Container out of reach.');
+      // Veyra: a chest of the chest system is read once it has been opened (a closed one has nothing rolled yet), under
+      // the place its source belongs to; its reach is the reach of opening it.
+      if (e.g1b && (e.g1b.kind === 'gen' || e.g1b.state === 'closed')) return { ok: true, receipt: 'intel.none' };
+      const place = e.g1b ? (G1B_SITES[e.g1b.sid]?.site ?? G1B_FIXTURE_BY_ID[e.g1b.sid]?.site) : placeOfPoi(r, e.poi); if (!place) return { ok: true, receipt: 'intel.none' };
       const keys = [`opened:${place}`];
       for (const s of C(r, e.c)?.slots ?? []) if (s) keys.push(`loot:${place}:${s.key === 'blueprint' ? `bp_${s.meta}` : s.key}`);
       if (!recordIntel(r, keys)) return { ok: true, receipt: 'intel.none' };
@@ -3841,7 +4039,7 @@ export function stepStations(gs: GameState, dtMs: number, now: number, report?: 
           // Single-output recipes keep their original capacity rule. Multi-output bundles are
           // preflighted as a whole: either every co-product is committed or none is.
           if (job.workerId ? !productionFits(r,st.outC,outs) : rc.outs ? !recoveryFits(C(r, st.outC), outs) : spaceFor(r, st.outC, rc.out) < rc.qty) { blocked = true; note(`${STRUCTS[e.type!].name}: output slots full.`); stationState(r,e,'output_full',at); continue; }
-          for (const [key, qty] of outs) addItem(r, st.outC, key, qty,job.workerId?{production:{jobId:job.id,workerId:job.workerId,recipe:job.recipe,stationId:e.id,inputs:job.inputProvenance}}:undefined);
+          for (const [key, qty] of outs) addItem(r, st.outC, key, qty,job.workerId?{production:{jobId:job.id,workerId:job.workerId,recipe:job.recipe,stationId:e.id,inputs:job.inputProvenance}}:ITEMS[key]?.creatorCore?{made:true}:undefined);
           if (outs.some(([key]) => key === 'iron_ingot')) award(gs, 'first_ingot', at);
           note(`${STRUCTS[e.type!].name} finished ${outs.map(([key, qty]) => `${qty} ${ITEMS[key].name}`).join(', ')}.`);
         }
@@ -4004,7 +4202,7 @@ function resolveGardenMapCell(r: RunState, e: Entity): {
       effTileVal,
     };
   }
-  const rules=r.sourceMap?.rules===4?4:3;
+  const rules=sourceRulesOf(r.sourceMap);
   // Exact same canonical climate/floor arrays as the onscreen compiler. Never
   // churn the 16-view render cache once per archived farm per movement slice.
   const c=globalBaseGeometry(gtx,gty,fl,rules)??globalBaseGeometry(gtx,gty,0,rules);
@@ -4084,7 +4282,7 @@ export function globalCellTileAndClass(
     }
     return { tile: effTile(r, lx, ly), cls };
   }
-  const rules=r.sourceMap?.rules===4?4:3;
+  const rules=sourceRulesOf(r.sourceMap);
   const base=globalBaseGeometry(gtx,gty,fl,rules,inCurrentWindow?r.layoutId:undefined);
   if(!base)return {tile:T.CLIFF,cls:1};
   const cx=gtx-base.originTx,cy=gty-base.originTy,ci=cy*WW+cx;
@@ -4098,7 +4296,11 @@ export function globalCellTileAndClass(
   const tile = tm && (!tm.until || tm.until > r.clock.simMs) ? tm.t : baseTile;
   let cls = tileClass(tile);
   const isAuthoredDoor = base.statics.some(s => s.kind === 'door');
-  if (cls === 0 && !(tile === T.ICE && [T.DEEP, T.SHALLOW, T.RIVER].includes(baseTile)) && !base.walkable && !isAuthoredDoor) cls = 1;
+  // Same two rules as cellClass, for cells outside the loaded window: on the ground the tile decides, not the mask
+  // (see veyraOpenGround), and off the floor of another storey the water below is no way out. A resident who walked
+  // into a former kit box while it was on screen must still find the way out once the window has moved on.
+  if (cls === 0 && !(tile === T.ICE && [T.DEEP, T.SHALLOW, T.RIVER].includes(baseTile)) && !base.walkable && !globalOpenGround(base, fl) && !isAuthoredDoor) cls = 1;
+  if (cls === 4 && fl !== 0 && !base.walkable) cls = 1;
   if (cls === 0) {
     let srcKey = base.source;
     const sst = activeRunDirect

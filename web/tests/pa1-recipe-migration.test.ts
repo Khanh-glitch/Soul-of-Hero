@@ -147,7 +147,7 @@ describe('PA1 R1 contract freeze — live catalog vs recovered paper v1.1 + v1.2
     expect(recipeIds).toContain('refinery_fuel');              // still exactly ONE refinery fuel recipe id
     expect(Object.keys(RECIPES).filter(k => RECIPES[k].out === 'fuel_can')).toEqual(['refinery_fuel', 'refinery_fuel_batch', 'low_quality_fuel']); // + rendered-fat canister (final item set)
     expect(Object.keys(ITEMS)).toHaveLength(147 + 34);         // no phantom steel item; +34 = exactly the new ids of the 15/11 final roster (final-item-set.test.ts)
-    expect(PA1_BASE_GEOMETRY).toHaveLength(15);
+    expect(PA1_BASE_GEOMETRY).toHaveLength(7);                 // edge kit 29/11/2026: 1 floor, 5 thin pieces, 1 roof; stone and iron are upgrades
     expect(DEPLOYABLE_TYPES).toHaveLength(24);
     expect(ALWAYS_KNOWN_RECIPES.filter(k => k.startsWith('deploy_'))).toHaveLength(24); // nothing is withheld in this build
     expect(starterKnowledge().filter(k => k.startsWith('deploy_'))).toHaveLength(24);

@@ -24,10 +24,10 @@
 | Parts | fitted mechanical pieces | 18 / 8 / 5 |
 | Wood | frame, handle or shaft | 13 / 17 / 1 |
 | Frost Crystal | Core focus | 16 / 0 / 0 |
-| Rope | lashing | 10 / 3 / 0 |
 | Stone | mass, head or hearth | 7 / 5 / 1 |
+| Plant Fiber | binding, wick or stuffing | 8 / 3 / 1 |
 | Refined Iron Ingot | hardened metal | 11 / 1 / 0 |
-| Plant Fiber | binding, wick or stuffing | 7 / 3 / 1 |
+| Rope | lashing | 9 / 3 / 0 |
 | Iron Plate | protective sheet metal | 6 / 1 / 4 |
 | Mechanical Gear | a mechanism that turns | 3 / 4 / 4 |
 | Raw Hide | padding and lining | 10 / 0 / 0 |
@@ -333,7 +333,7 @@ Items whose value is what they unlock or prove. None is crafted.
 | Item | id | Grp | Policy | Purpose | How it is made, or why it is not | LI id / grade |
 |---|---|---|---|---|---|---|
 | Survival Knife | `knife` | B | WORLD_ONLY | Survival Knife. Salvagers carry this blade; it cuts plants faster than the club. | No hand recipe. Repair at a Workbench for stone and fiber. | — / NONE |
-| Stone Axe | `stone_axe` | A | BOTH | Stone Axe. Issued on landing and at every wake-up; the one tool for trees, stone, ore and scrap. | 3 Wood + 3 Stone + 1 Rope → 1 | — / NONE |
+| Stone Axe | `stone_axe` | A | BOTH | Stone Axe. Issued on landing and at every wake-up; the one tool for trees, stone, ore and scrap. | 3 Wood + 3 Stone + 3 Plant Fiber → 1 | — / NONE |
 | Iron Axe | `iron_axe` | A | BOTH | Iron Axe. Faster on trees, stone and ore; can free Rich Iron Ore. | 3 Iron Ingot + 2 Wood + 1 Leather → 1 | iron_axe / DIRECT |
 | Salvager Axe | `industrial_axe` | A | CRAFT_ONLY | Salvager Axe. The top tool for trees, stone, ore and wrecks; an Iron Axe rebuilt with a Blade and refined metal. | 1 Iron Axe + 1 Metal Blade + 2 Refined Iron Ingot + 1 Metal Pipe → 1<br>*alt* 1 Iron Axe + 1 Metal Blade + 1 Refined Iron Ingot + 1 Mechanical Gear + 2 Parts → 1 | refined_iron_axe / DIRECT |
 | Torch | `torch` | A | CRAFT_ONLY | Torch. Light and a little warmth; also the flame of a Torch Post. | 1 Wood + 2 Plant Fiber → 1 | — / NONE |
@@ -533,7 +533,7 @@ Unit cost divides the bill by the yield. Knowledge: Starter = known from the fir
 | `lead_rope` | 1 Taming Lead | 2 Rope + 2 Berries | — | Hand | 0 / Starter | 2 s | SOH_ONLY (NONE) | — | KEEP | Two ropes and berries as bait, by hand. |
 | `arrow_fletched` | 8 Arrow | 1 Wood + 1 Stone + 1 Grouse Feather | 0.125 Wood + 0.125 Stone + 0.125 Grouse Feather | Workbench L1 | 1 / Starter | 4 s | SOH_ONLY (NONE) | — | KEEP | Alternative with a real trade: a Feather instead of fiber gives 8, but feathers come only from grouse. |
 | `torch` | 1 Torch | 1 Wood + 2 Plant Fiber | — | Hand | 0 / Starter | 1 s | SOH_ONLY (NONE) | — | KEEP | By hand: wood + fiber wick. |
-| `stone_axe` | 1 Stone Axe | 3 Wood + 3 Stone + 1 Rope | — | Hand | 0 / Starter | 2 s | SOH_ONLY (NONE) | — | KEEP | Stone-tier rule: wood handle, stone head, rope lashing, by hand. |
+| `stone_axe` | 1 Stone Axe | 3 Wood + 3 Stone + 3 Plant Fiber | — | Hand | 0 / Starter | 2 s | SOH_ONLY (NONE) | — | KEEP | Stone-tier rule: wood handle, stone head, rope lashing, by hand. |
 | `wood_spear` | 1 Fire-hardened Spear | 4 Wood + 1 Rope | — | Hand | 0 / Starter | 2 s | SOH_ONLY (NONE) | — | KEEP | By hand: shaft + lashing. |
 | `arrow` | 6 Arrow | 1 Wood + 1 Stone + 1 Plant Fiber | 0.167 Wood + 0.167 Stone + 0.167 Plant Fiber | Workbench L1 | 1 / Starter | 5 s | SOH_ONLY (NONE) | — | REVISE | Wood shaft, stone head, fiber binding: 6. Revision 6 made it starter-known; the better fletched arrow already was. Bill unchanged. |
 | `bow` | 1 Hunting Bow | 5 Wood + 3 Rope | — | Workbench L1 | 1 / study the item / directed research | 12 s | SOH_ONLY (NONE) | — | KEEP | Wood stave + rope string. Learned by study. |
@@ -717,10 +717,10 @@ Unit cost divides the bill by the yield. Knowledge: Starter = known from the fir
 | 2 | Parts | 18 | 8 | 5 | 31 |
 | 3 | Wood | 13 | 17 | 1 | 31 |
 | 4 | Frost Crystal | 16 | 0 | 0 | 16 |
-| 5 | Rope | 10 | 3 | 0 | 13 |
-| 6 | Stone | 7 | 5 | 1 | 13 |
+| 5 | Stone | 7 | 5 | 1 | 13 |
+| 6 | Plant Fiber | 8 | 3 | 1 | 12 |
 | 7 | Refined Iron Ingot | 11 | 1 | 0 | 12 |
-| 8 | Plant Fiber | 7 | 3 | 1 | 11 |
+| 8 | Rope | 9 | 3 | 0 | 12 |
 | 9 | Iron Plate | 6 | 1 | 4 | 11 |
 | 10 | Mechanical Gear | 3 | 4 | 4 | 11 |
 
@@ -729,10 +729,10 @@ Unit cost divides the bill by the yield. Knowledge: Starter = known from the fir
 - Iron Ingot: families 02, 03, 04, 05, 06, 07, 08, 09
 - Parts: families 02, 04, 05, 06, 07, 08
 - Wood: families 02, 04, 07, 08, 09
-- Rope: families 03, 04, 05, 07, 08, 09
 - Stone: families 02, 04, 06, 07
-- Refined Iron Ingot: families 02, 04, 05, 08, 09
 - Plant Fiber: families 02, 03, 04, 06, 07, 08, 10
+- Refined Iron Ingot: families 02, 04, 05, 08, 09
+- Rope: families 03, 04, 05, 07, 08, 09
 - Iron Plate: families 05, 07, 08, 09
 - Mechanical Gear: families 04, 07, 08, 09
 - Glass: families 03, 05, 06, 07

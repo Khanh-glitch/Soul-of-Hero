@@ -168,6 +168,10 @@ export function SurvivorScreen({
             ? <button className="btn sm" onClick={() => { api.act('move', { from: 'eq', fs: api.sel!.slot, to: 'inv' }); api.setSel(null); }}>Unequip</button>
             : <button className="btn sm" onClick={() => { api.act('useItem', { c: api.sel!.c, slot: api.sel!.slot }); }}>{ITEMS[selStack.key]?.slot ? 'Equip' : 'Use'}</button>}
           <button className="btn sm" disabled={selStack.qty < 2} onClick={() => api.act('split', { c: api.sel!.c, slot: api.sel!.slot })}>Split</button>
+          {(() => { const rule = ITEMS[selStack.key]?.repair, max = ITEMS[selStack.key]?.dur ?? 0;
+            if (!rule?.hand || api.sel!.c !== 'inv' || selStack.dur === undefined || selStack.dur >= max) return null;
+            const short = rule.cost.filter(([k, q]) => countItem(r, 'inv', k) < q);
+            return <button className="btn sm" data-testid="hand-repair" disabled={short.length > 0} title={short.length ? 'Missing: ' + short.map(([k, q]) => `${ITEMS[k].name} ${countItem(r, 'inv', k)}/${q}`).join(', ') : 'No station needed'} onClick={() => api.act('repairByHand', { slot: api.sel!.slot, uid: selStack.uid })}>Mend by hand<span className="sv-itemacts__cost">{rule.cost.map(([k, q]) => <span key={k} className={countItem(r, 'inv', k) >= q ? 'ok' : 'no'}><Icon k={k} size={12} />{q}</span>)}</span></button>; })()}
           <button className="btn sm" onClick={() => { api.act('drop', { c: api.sel!.c, slot: api.sel!.slot }); api.setSel(null); }}>Drop</button>
           {api.sel.c === 'inv' && api.sel.slot >= 8 && <span className="sv-itemacts__hint">Hover + <span className="key">1-8</span> quickbar</span>}
         </div>}

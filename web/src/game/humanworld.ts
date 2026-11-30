@@ -34,18 +34,18 @@ import {countWorldWork} from './world-work';
  *  - Legacy runs without `humanWorld` remain solo-compatible; new runs seed finite source-authorized
  *    humans. No retroactive population/loot mint on old saves.
  */
-import { BAL, T, TILE, WW, WH, HOUR, clamp, uid, type RunState, type Stack, type Container, type Entity, type Dir, type Creature } from './core';
+import { BAL, T, TILE, WW, WH, HOUR, clamp, uid, type RunState, type Stack, type Container, type Entity, type Dir, type Creature, sourceRulesOf } from './core';
 import { SOURCES, STRUCTS, RECIPES, ITEMS, ARMOR_CAP, wornProtection, CREATURES, passiveWildlife, ELDERS, lookupElderDef, PRIMORDIAL_ELDERS } from './catalog';
 import {type CoreEffectCast} from './core-ray';
 import {materialPayment} from './material-payment';
 import {owned, coreCastBlock,coreCastCommit, carryLimit, invWeight, addItem, addStack, removeItem, mkStack, mkContainer, receipt, pushLog, spawnDrop, C, sourceAt, effTile, entsAt, blockGrid, clearPhysicalLine, isSheltered, roofRoom, findRunEntity, markDirty, spaceFor, globalFreshWater, globalSourceAt, destroyStructure } from './engine';
 import { rngNext, mulberry, hash2 } from './core';
-import { phaseOf, isRagnarok, runHours } from './engine';
+import { phaseOf, isRagnarok, runHours, globalOpenGround } from './engine';
 import {communityBarrel,drinkCommunityRain,NO_LOCAL_BANK} from './human-rainwater';
 import { isGuardPost, humanCanUseEntity, humanEntityTile, executeHumanWork, answerWaterAppeal, dispatchMedicalResponse, needsFollowup, planHumanOccupation, downedByThirst, WATER_REVIVE_HP, type HumanWorkTask } from './human-jobs';
 import { withHumanNavigationRead, humanNavigation } from './human-navigation';
 import { humanShelter, humanShelterContext, type HumanShelterContext } from './human-shelter';
-import {consolidatePantry} from './human-pantry';
+import {consolidatePantry,joinStoredStacks} from './human-pantry';
 import { liveItemId, liveItemPer } from './final-item-set';
 
 export const HUMAN_WORLD_VERSION = 'human-world-v1';
@@ -2511,37 +2511,48 @@ function elderAwakenHour(): number { return (BAL.run.eldersAwakenDay - 1) * 24; 
 /** Bounds are the GLOBAL canonical frame, never the loaded window: settlements and lairs are
  *  addressed in global tiles, and a window-sized bound silently excluded the whole island. */
 function elderTargetInBounds(toGx: number, toGy: number): boolean { return inFrame(toGx, toGy); }
-/** An Elder may only strike a settlement it can actually cross to. The corridor is sampled on the
- *  canonical compiled terrain query (the same geometry the world is built from); unknown geometry
+/** Open ground for an Elder's route and for a guard's line to it, read the way the player's collision reads it. The walkable
+ *  mask of a place still carries the wall ring of a kit building that was never drawn (see collision-phantom-walls);
+ *  where the compiled tile on the ground floor shows open ground, the ground is open, whatever that mask says. */
+const elderGround = (c: { tile: number; walkable: boolean }): boolean => c.walkable || globalOpenGround(c, 0);
+/** A straight line of open ground between two global tiles (a guard's volley at the Elder's body). The corridor is
+ *  sampled on the canonical compiled terrain query (the same geometry the world is built from); unknown geometry
  *  is treated as NOT crossable, so nothing is fabricated. */
-function elderCrossingOpen(r: RunState, fromGx: number, fromGy: number, toGx: number, toGy: number): boolean {
+export function elderCrossingOpen(r: RunState, fromGx: number, fromGy: number, toGx: number, toGy: number): boolean {
   if (!r.sourceMap || !isVeyra05Layout(r.layoutId || '')) return true;   // legacy island: no global geometry
-  const rules = r.sourceMap.rules === 4 ? 4 : 3;
+  const rules = sourceRulesOf(r.sourceMap);
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(toGx - fromGx), Math.abs(toGy - fromGy))));
   for (let i = 1; i < steps; i++) {
     const t = i / steps;
     const gx = Math.round(fromGx + (toGx - fromGx) * t), gy = Math.round(fromGy + (toGy - fromGy) * t);
     if (!elderTargetInBounds(gx, gy)) return false;
     const cell = globalBaseGeometry(gx, gy, 0, rules);
-    if (!cell || !cell.walkable) return false;
+    if (!cell || !elderGround(cell)) return false;
   }
   return true;
 }
 
+/** Most tiles one route search may open before it gives up. It was 3000; with the phantom wall rings gone there is more
+ *  open ground to look through, and 3000 then refused routes that exist (4 of 545 sampled approaches to settlements,
+ *  the longest needing 4352). The search itself costs about 20 ms at this bound once the terrain is compiled. */
+export const ELDER_ROUTE_BUDGET = 6000;
 /** A bounded 4-neighbour search over the compiled canonical terrain. The Elder walks ground, so a
  *  dog-leg around a wall is a lawful crossing — but an unwalkable or unknown corridor never is. The
  *  search is capped, and exhaustion is a refusal, not an optimistic yes. */
-function elderRouteExists(r: RunState, fromGx: number, fromGy: number, toGx: number, toGy: number, budget = 3000, maxSteps = 160): boolean {
+export function elderRouteExists(r: RunState, fromGx: number, fromGy: number, toGx: number, toGy: number, budget = ELDER_ROUTE_BUDGET, maxSteps = 160): boolean {
   if (!r.sourceMap || !isVeyra05Layout(r.layoutId || '')) return true;   // legacy island: no global geometry
-  const rules = r.sourceMap.rules === 4 ? 4 : 3;
+  const rules = sourceRulesOf(r.sourceMap);
   // Water does not stop an Elder (Creator decision 2026-11-21): it wades rivers and shallows and
   // swims deep water, exactly as on its march. Cliffs, walls, solid props and unknown geometry
   // still stop it.
-  const walkable = (x: number, y: number): boolean => {
+  const ground = (x: number, y: number): boolean => {
     if (!elderTargetInBounds(x, y)) return false;
     const c = globalBaseGeometry(x, y, 0, rules);
-    return !!c && (c.walkable || ((c.tile === T.SHALLOW || c.tile === T.RIVER || c.tile === T.DEEP) && !c.solidProp));
+    return !!c && (elderGround(c) || ((c.tile === T.SHALLOW || c.tile === T.RIVER || c.tile === T.DEEP) && !c.solidProp));
   };
+  // Each tile is asked about once per search (it has four neighbours that would each ask again).
+  const asked = new Map<number, boolean>();
+  const walkable = (x: number, y: number): boolean => { const k = key(x, y); let v = asked.get(k); if (v === undefined) asked.set(k, v = ground(x, y)); return v; };
   const reached = (x: number, y: number) => Math.abs(x - toGx) <= 1 && Math.abs(y - toGy) <= 1;
   const h = (x: number, y: number) => Math.max(Math.abs(x - toGx), Math.abs(y - toGy));
   const key = (x: number, y: number) => (y + 4096) * 100000 + (x + 4096);
@@ -3400,7 +3411,7 @@ function planPersonalForage(r:RunState,h:HumanRecord,now:number,occupied:Set<str
   const kind=h.hunger<40?'food':'water';
   if(humanPack(r,h).slots.some(s=>canServe(s,kind)))return false;
   const [ox,oy]=windowOrigin(r),inside=h.gx>=ox&&h.gx<ox+WW&&h.gy>=oy&&h.gy<oy+WH;
-  const candidates=globalSourceCandidates(h.gx,h.gy,h.floor,r.sourceMap?.rules===4?4:3,kind==='food'?wildFoodKeys:wildDrinkKeys,inside?r.layoutId:undefined);
+  const candidates=globalSourceCandidates(h.gx,h.gy,h.floor,sourceRulesOf(r.sourceMap),kind==='food'?wildFoodKeys:wildDrinkKeys,inside?r.layoutId:undefined);
   const nav=humanNavigation(r,occupied,true);
   for(const p of candidates){
     const s=globalSourceAt(r,p.gx,p.gy,h.floor,now);
@@ -3575,7 +3586,7 @@ function planAutonomousWork(r: RunState, hw: HumanWorld, h: HumanRecord, now: nu
   }
   countWorldWork('sourceIndexReads');
   const local=h.gx>=ox&&h.gy>=oy&&h.gx<ox+WW&&h.gy<oy+WH;
-  let candidates=globalSourceCandidates(h.gx,h.gy,h.floor,r.sourceMap?.rules===4?4:3,allowed,local?r.layoutId:undefined);
+  let candidates=globalSourceCandidates(h.gx,h.gy,h.floor,sourceRulesOf(r.sourceMap),allowed,local?r.layoutId:undefined);
   // Check the adjoining field catchments for professional inputs. Each
   // survey is a sparse geometry query, not a stock read or a player window load.
   // The live ledger, protection, reservation and route are checked below.
@@ -3585,12 +3596,12 @@ function planAutonomousWork(r: RunState, hw: HumanWorld, h: HumanRecord, now: nu
       const gx=h.gx+dx, gy=h.gy+dy;
       if (!inFrame(gx,gy)) continue;
       const inside=gx>=ox && gy>=oy && gx<ox+WW && gy<oy+WH;
-      candidates.push(...globalSourceCandidates(gx,gy,h.floor,r.sourceMap?.rules===4?4:3,ingredients,inside?r.layoutId:undefined)
+      candidates.push(...globalSourceCandidates(gx,gy,h.floor,sourceRulesOf(r.sourceMap),ingredients,inside?r.layoutId:undefined)
         .map(p=>({...p,distance:Math.abs(p.gx-h.gx)+Math.abs(p.gy-h.gy)})));
     }
   }
   if(h.occupation==='cook' && (!candidates.length || allowed===ordinarySources) && visitBoard())return;
-  if(!candidates.length&&allowed!==ordinarySources){h.lastWorkBlock='Preferred materials absent from the local catchment; looking for other shared sources.';candidates=globalSourceCandidates(h.gx,h.gy,h.floor,r.sourceMap?.rules===4?4:3,ordinarySources,local?r.layoutId:undefined);}
+  if(!candidates.length&&allowed!==ordinarySources){h.lastWorkBlock='Preferred materials absent from the local catchment; looking for other shared sources.';candidates=globalSourceCandidates(h.gx,h.gy,h.floor,sourceRulesOf(r.sourceMap),ordinarySources,local?r.layoutId:undefined);}
   if(h.occupation==='cook'&&!candidates.length)h.lastWorkBlock='No known harvestable recipe ingredient in the bounded catchment; no food or station was fabricated.';
   const reports=requestedSourceReports(r,hw,h).filter(p=>allowed.has(p.key)).map(p=>({...p,distance:Math.abs(p.gx-h.gx)+Math.abs(p.gy-h.gy)}));
   candidates=[...reports,...candidates].sort((a,b)=>Number(!SOURCES[a.key].yields.some(([k])=>wantedGoods.has(k)))-Number(!SOURCES[b.key].yields.some(([k])=>wantedGoods.has(k)))||a.distance-b.distance);
@@ -3694,7 +3705,11 @@ export function depositHumanOutputs(r: RunState, h: HumanRecord, now: number): v
     const whole = take === s.qty;
     const destinationBefore=new Map(dst.slots.filter((v):v is Stack=>!!v).map(v=>[v.uid,v.qty]));
     if (whole) pack.slots[i] = null; else s.qty -= take;
-    if (!addStack(r, dstId, transfer)) { if (whole) pack.slots[i] = s; else s.qty += take; continue; }
+    // Same goods share a slot (Creator decision 2026-11-21). A plain lot with no state of its own is poured onto the
+    // store's stack of that item when the whole lot fits there; only otherwise does it take an empty slot. Without
+    // this a 12-slot store filled with single logs and fibres and the next harvest stayed in the worker's pack.
+    // The ledger line below still names the lot and the stack it joined, so nothing is lost from the record.
+    if (!joinStoredStacks(dst, transfer, take) && !addStack(r, dstId, transfer)) { if (whole) pack.slots[i] = s; else s.qty += take; continue; }
     const origin=h.workOutputSources?.[stackUid];
     const lineage=dst.slots.filter((v):v is Stack=>!!v).flatMap(v=>{const qty=v.qty-(destinationBefore.get(v.uid)??0);return qty>0?[{at:now,jobId:origin?.jobId??h.harvestJob?.id??'work',sourceId:origin?.sourceId,recipe:origin?.recipe,inputs:origin?.inputs?.map(v=>({...v})),stationId:origin?.stationId,workerId:h.actorId,fromUid:stackUid,intoUid:v.uid,qty,key:v.key}]:[];});
     (comm.cargoLedger??={})[transfer.uid]=[...(comm.cargoLedger?.[transfer.uid]??[]),...lineage];

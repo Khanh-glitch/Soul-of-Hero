@@ -241,6 +241,8 @@ export function gradeWorld(g: CanvasRenderingContext2D, w: number, h: number, da
   g.restore();
 }
 
+/** The factor `bloomAt` scales its halo by (art direction x the player's grade preference). */
+export const bloomStrength = (): number => dir().bloom * prefs.grade;
 /** Cheap, pixel-safe bloom: additive halo only where the scene already emits. */
 export function bloomAt(g: CanvasRenderingContext2D, x: number, y: number, r: number, col: string, a: number) {
   const s = dir().bloom * prefs.grade;

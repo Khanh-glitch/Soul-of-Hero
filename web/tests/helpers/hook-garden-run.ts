@@ -5,8 +5,8 @@ import {settle} from '../../src/game/sim';
 import {validate} from '../../src/game/persist';
 
 /** Only time and a validated JSON round-trip drive this normal geographic start. */
-export function naturalHookGarden(observe?:(r:NonNullable<ReturnType<typeof newGame>['run']>,sec:number)=>void){
- const start=Date.UTC(2026,10,15,8);setActiveLayout('veyra05-world');let gs=newGame();assert(startRun(gs,'female',start,null,7606).ok);
+export function naturalHookGarden(observe?:(r:NonNullable<ReturnType<typeof newGame>['run']>,sec:number)=>void,seed=7606){
+ const start=Date.UTC(2026,10,15,8);setActiveLayout('veyra05-world');let gs=newGame();assert(startRun(gs,'female',start,null,seed).ok);
  const community=()=>gs.run!.humanWorld!.communities['com:po_hook'];
  const plotId=community().workStations.find(id=>findRunEntity(gs.run!,id)?.type==='garden');assert(plotId);
  const plot=()=>findRunEntity(gs.run!,plotId)!;assert.deepEqual(plot().garden,{crop:null,growth:0,water:0});assert(!gs.run!.qaUsed);

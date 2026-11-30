@@ -1,4 +1,4 @@
-import { coreReadout, CORE_SPECS, CORE_V2, CORE_REPAIR_BILL, g1bChestName, g1bRefreshHours, G1B_SITES } from '../game/g1b';
+import { coreReadout, CORE_SPECS, CORE_V2, CORE_REPAIR_BILL, g1bChestName, g1bVariantOf } from '../game/g1b';
 import { recoveryPlan, recoveryFits } from '../game/recycler';
 import { itemClass, itemClassLabel, coreClassLine, ITEM_CLASS_MEANING, ITEM_CLASS_VI } from '../game/item-class';
 import { LOOT_CLASSES, LOOT_B04_ROLES, lootClass } from '../game/loot-ecology';
@@ -31,20 +31,24 @@ import { DGrid, DSlot, DragGhost } from './dragSlots';
 const have = (api: Api) => (k: string) => countItem(api.gs.run!, 'inv', k);
 /** Core V2 service card: the same physical Core is upgraded (Lv1→2→3) and repaired at the player's own Workbench. */
 export function CoreService({ api, s }: { api: Api; s: Stack }) {
-  const r = api.gs.run!; const v = coreReadout(s, Date.now()); const sp = CORE_SPECS[s.key]; if (!sp) return null;
-  const bill = (b: [string, number][]) => b.map(([k, q]) => { const n = countItem(r, 'inv', k); return <span key={k} className="chip" style={{ color: n >= q ? 'var(--good)' : 'var(--bad)' }}>{ITEMS[k]?.name ?? k} {Math.min(n, q)}/{q}</span>; });
+  const r = api.gs.run!; const v = coreReadout(s, Date.now()); const sp = CORE_SPECS[s.key];
+  // The card sits at the foot of a scrolling column and its Repair row used to open under the fold: bring the whole card into view when a Core is picked.
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => { const id = requestAnimationFrame(() => card.current?.scrollIntoView?.({ block: 'nearest' })); return () => cancelAnimationFrame(id); }, [s.uid]); // one frame later: the Vietnamese overlay may have re-wrapped the lines above
+  if (!sp) return null;
+  const bill = (b: [string, number][]) => b.map(([k, q]) => { const n = countItem(r, 'inv', k); return <span key={k} className="chip" style={{ color: n >= q ? 'var(--good)' : 'var(--bad)' }}>{`${ITEMS[k]?.name ?? k} ${Math.min(n, q)}/${q}`}</span>; });
   const next = v.lvl < 3 ? (v.lvl + 1) as 2 | 3 : null;
-  return <div className="plate" data-testid="core-service" style={{ padding: 4, marginTop: 3, fontSize: 9 }}>
-    <div className="lbl" style={{ fontSize: 8, color: 'var(--brassLit)' }}>CORE SERVICE · Lv{v.lvl}/3 · durability {v.dur}/{v.maxDur}</div>
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, margin: '2px 0' }}>{v.modes.map(m => <span key={m.key} className="chip" style={{ color: m.unlocked ? 'var(--paper)' : 'var(--muted)' }}>{m.key} {m.unlocked ? `· cd ${(sp.cooldownMs[m.mode] / 1000)}s · wear ${m.wear}` : `· Lv${m.needLvl}`}</span>)}</div>
-    {v.upgradingTo ? <div className="lbl" style={{ fontSize: 8, color: 'var(--info)' }}>Upgrading to Lv{v.upgradingTo} · {Math.ceil(v.upgradeLeftMs / 1000)}s</div>
+  return <div className="plate" data-testid="core-service" ref={card} style={{ padding: 4, marginTop: 3, fontSize: 9 }}>
+    <div className="lbl" style={{ fontSize: 8, color: 'var(--brassLit)' }}>{`CORE SERVICE · Lv${v.lvl}/3 · durability ${v.dur}/${v.maxDur}`}</div>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, margin: '2px 0' }}>{v.modes.map(m => <span key={m.key} className="chip" style={{ color: m.unlocked ? 'var(--paper)' : 'var(--muted)' }}>{m.unlocked ? `${m.key} · cd ${(sp.cooldownMs[m.mode] / 1000)}s · wear ${m.wear}` : `${m.key} · Lv${m.needLvl}`}</span>)}</div>
+    {v.upgradingTo ? <div className="lbl" style={{ fontSize: 8, color: 'var(--info)' }}>{`Upgrading to Lv${v.upgradingTo} · ${Math.ceil(v.upgradeLeftMs / 1000)}s`}</div>
       : next ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
-        <button className="btn sm" data-testid="core-upgrade" onClick={() => api.act('coreUpgrade', { uid: s.uid })}>Upgrade → Lv{next}</button>
-        <span className="lbl" style={{ fontSize: 7, color: 'var(--muted)' }}>Workbench Lv{CORE_V2.upgrade[next].benchLevel} · {CORE_V2.upgrade[next].ms / 1000}s</span>{bill(sp.bills[next])}</div>
+        <button className="btn sm" data-testid="core-upgrade" onClick={() => api.act('coreUpgrade', { uid: s.uid })}>{`Upgrade → Lv${next}`}</button>
+        <span className="lbl" style={{ fontSize: 7, color: 'var(--muted)' }}>{`Workbench Lv${CORE_V2.upgrade[next].benchLevel} · ${CORE_V2.upgrade[next].ms / 1000}s`}</span>{bill(sp.bills[next])}</div>
         : <div className="lbl" style={{ fontSize: 8, color: 'var(--good)' }}>Fully upgraded</div>}
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center', marginTop: 2 }}>
-      <button className="btn sm" data-testid="core-repair" disabled={v.dur >= v.maxDur || !!v.upgradingTo} onClick={() => api.act('coreRepair', { uid: s.uid })}>Repair +{CORE_V2.repairPoints}</button>
-      <span className="lbl" style={{ fontSize: 7, color: 'var(--muted)' }}>any Workbench</span>{bill(CORE_REPAIR_BILL[sp.tier])}</div>
+      <button className="btn sm" data-testid="core-repair" disabled={v.dur >= v.maxDur || !!v.upgradingTo} onClick={() => api.act('coreRepair', { uid: s.uid })}>{`Repair +${CORE_V2.repairPoints}`}</button>
+      <span className="lbl" style={{ fontSize: 7, color: 'var(--muted)' }}>your Workbench · any level</span>{bill(CORE_REPAIR_BILL[sp.tier])}</div>
   </div>;
 }
 function slotClick(api: Api, c: string, i: number, e: React.MouseEvent, quickTo?: string) {
@@ -220,7 +224,7 @@ export function ContainerPanel({ api, eid }: { api: Api; eid: string }) {
   const poiId=e.poi==='factory_vault'?'factory':e.poi==='light_top'?'light':e.poi;
   const lootPlace=e.label || (lootSite && getWorld(r.layoutId||'shipping').places.find(p=>p.id===poiId)?.name) || e.poi || 'authored site';
   const communityPlot=!!e.garden && !owned(e);
-  const title = communityPlot ? (e.label || 'Community Garden') : e.kind === 'airdrop' ? 'Airdrop · take only' : e.kind === 'recycler' ? 'Foundry Recycler' : e.kind === 'bag' ? (e.label || 'Bag') : e.kind === 'loot' ? (e.g1b ? (e.g1b.kind === 'card' ? 'Access-card case' : g1bChestName(G1B_SITES[e.g1b.sid]?.variant)) : lootKind ? LOOT_CLASSES[lootKind].name : 'Crate') : e.kind === 'cash' ? 'Ragnarok Chest' : e.kind === 'vehicle' ? 'Utility Motorbike' : e.kind === 'cart' ? 'Cart Cargo' : STRUCTS[e.type!]?.name || 'Storage';
+  const title = communityPlot ? (e.label || 'Community Garden') : e.kind === 'airdrop' ? 'Airdrop · take only' : e.kind === 'recycler' ? 'Foundry Recycler' : e.kind === 'bag' ? (e.label || 'Bag') : e.kind === 'loot' ? (e.g1b ? (e.g1b.kind === 'card' ? 'Access-card case' : g1bChestName(g1bVariantOf(e.g1b))) : lootKind ? LOOT_CLASSES[lootKind].name : 'Crate') : e.kind === 'cash' ? 'Ragnarok Chest' : e.kind === 'vehicle' ? 'Utility Motorbike' : e.kind === 'cart' ? 'Cart Cargo' : STRUCTS[e.type!]?.name || 'Storage';
   const takeAll = (cid: string) => { const c = C(r, cid); for (let i = 0; i < c.slots.length; i++) if (c.slots[i]) { const res = api.act('move', { from: cid, fs: i, to: 'inv' }); if (!res.ok) break; } };
   const quickTo = st ? (kind === 'research' || e.kind === 'recycler' ? undefined : st.fuelC) : e.c;
   const compact = !!e.farm || !!e.garden || !!e.basePower || !!e.turret || e.type==='claim';
@@ -264,7 +268,7 @@ export function ContainerPanel({ api, eid }: { api: Api; eid: string }) {
         {e.kind === 'loot' && <div style={{fontSize:10,color:'#ffd98a',marginBottom:4}}>
           {lootKind && <div>{LOOT_CLASSES[lootKind].description} · {lootPlace} ({e.tx},{e.ty})</div>}
           {lootKind && <div style={{color:'#cfc2dc'}}>Family: {LOOT_CLASSES[lootKind].name} · grade {LOOT_B04_ROLES[lootKind].grade} · role {({food:'food',medical:'medical',metal:'metal',medical_high:'high-grade medical'} as const)[LOOT_B04_ROLES[lootKind].role]}</div>}
-          Withdraw only · {C(r,e.c!).slots.filter(Boolean).length} stacks remain. Partial stock stays. {e.g1b ? (e.g1b.kind === 'card' ? 'This case is never restocked.' : `Once emptied it restocks after ${g1bRefreshHours(e.g1b.sid)}h, one time per cycle.`) : lootKind ? `After empty: ordinary stock returns in ${LOOT_CLASSES[lootKind].hours}h; rare finds do not.` : 'Empty crates disappear.'}
+          Withdraw only · {C(r,e.c!).slots.filter(Boolean).length} stacks remain. Partial stock stays. {e.g1b ? (e.g1b.kind === 'card' ? 'This case is never restocked.' : 'Once emptied the chest is gone. Something else may turn up here later.') : lootKind ? `After empty: ordinary stock returns in ${LOOT_CLASSES[lootKind].hours}h; rare finds do not.` : 'Empty crates disappear.'}
         </div>}
         {e.c && <><Grid api={api} cid={e.c} cols={8} /><div className="flex gap-1" style={{ marginTop: 4 }}><button className="btn" onClick={() => takeAll(e.c!)}>Take all</button>{e.kind === 'cart' && <span style={{ fontSize: 10, color: '#cfc2dc' }}>Load {cartWeight(r, e.c).toFixed(0)}/{cartLimit(e)} kg · [F] pull</span>}{e.kind === 'cart' && <button className="btn ghost" onClick={() => api.act('reclaim', { eid })}>Pack up</button>}</div></>}
         {e.kind === 'cart' && <div style={{ fontSize: 10, marginTop: 6, borderTop: '1px solid #514155' }}>
@@ -495,7 +499,7 @@ export const BUILD_GROUPS: Record<string,string[]> = {
 };
 /** Oil Pump is locked until the run holds an authorized source with stock; the reason is shown on the entry. */
 export const buildLocked = (r: RunState, k: string) => k === 'oil_pump' && !anyAuthorizedOilSource(r);
-const BUILD_TAB_ICON: Record<string, string> = { Shell: 'st:wall_window_wood', Home: 'st:bed_straw', Work: 'st:workbench', Defense: 'st:arrow_turret' };
+const BUILD_TAB_ICON: Record<string, string> = { Shell: 'st:wall_edge_wood', Home: 'st:bed_straw', Work: 'st:workbench', Defense: 'st:arrow_turret' };
 /** PA1: raw inputs are consumed only by crafting a packed station/device.
  * Building a deployable then requires exactly one real packed item UID. */
 const costToPlace = (k:string):[string,number][] => {

@@ -121,10 +121,15 @@ const PEN_DOOR_TYPES = new Set(['door_wood', 'door_iron', 'door_powered']);
 const MAX_PEN_INTERIOR_TILES = 144;
 
 function isPenBarrierEntity(e: Entity): boolean {
-  if (e.kind !== 'struct' || (e.hp ?? 1) <= 0 || !e.type) return false;
+  if (e.kind !== 'struct' || (e.hp ?? 1) <= 0 || !e.type || e.edge) return false;
   if (PEN_WALL_TYPES.has(e.type)) return true;
   if (PEN_DOOR_TYPES.has(e.type)) return !e.open; // Open doors break pen containment!
   return false;
+}
+
+/** A thin wall, window, fence, closed door or closed gate on a tile border (edges.ts) holds animals in like a block wall. */
+function isPenEdgeBarrier(e: Entity, side: 'n' | 'w'): boolean {
+  return e.kind === 'struct' && e.edge === side && (e.hp ?? 1) > 0 && !e.open;
 }
 
 function getWindowOriginTiles(r: RunState): [number, number] {
@@ -205,6 +210,10 @@ function inspectUnifiedPenAtGlobal(
       const nIdx = ny * maxW + nx;
       if (visited.has(nIdx)) continue;
       const ents = byFloorTile.get(keyOf(nx, ny)) || [];
+      // The border between the two tiles: a piece on it is stored on the tile to its south or east.
+      const side = nx !== cx ? 'w' : 'n', holder = nx > cx || ny > cy ? ents : (byFloorTile.get(keyOf(cx, cy)) || []);
+      const fence = holder.filter(e => isPenEdgeBarrier(e, side));
+      if (fence.length > 0) { for (const b of fence) perimeterMap.set(b.id, b); continue; }
       const barriers = ents.filter(isPenBarrierEntity);
       if (barriers.length > 0) {
         for (const b of barriers) perimeterMap.set(b.id, b);

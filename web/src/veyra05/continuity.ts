@@ -13,7 +13,7 @@
  *   - Produces saves that pass persist.ts strict validation on both sides of
  *     every boundary.
  */
-import { TILE, WW, WH, clamp, type GameState, type RunState } from '../game/core';
+import { TILE, WW, WH, clamp, type GameState, type RunState, sourceRulesOf } from '../game/core';
 import { getWorld, setActiveLayout } from '../game/world';
 import { syncOilSeeps } from '../game/oil-seeps';
 import { sourceDigest } from '../game/world-economy';
@@ -140,7 +140,7 @@ export function shiftVeyraWindowBy(
     id: nw.economyMap.id,
     revision: nw.economyMap.revision,
     seed: nw.economyMap.seed,
-    rules: r.sourceMap?.rules === 4 ? 4 : 3, // G1A: a window shift never changes the placement a run was created under
+    rules: sourceRulesOf(r.sourceMap), // G1A: a window shift never changes the placement a run was created under
     digest: sourceDigest(nw.sourceV3),
     mapDigest: mapDigest(nw),
     ...(nw.veyra ? { veyra: nw.veyra } : {}),

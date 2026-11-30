@@ -1,6 +1,6 @@
 /** Physical community recipe board. Requests and reports are knowledge, never stock.
  * Reads use canonical shared sources; all extraction/delivery stays in humanworld. */
-import {WW,WH,uid,type RunState} from './core';
+import {WW,WH,uid,type RunState, sourceRulesOf } from './core';
 import {ITEMS,RECIPES,SOURCES} from './catalog';
 import {C,findRunEntity,globalSourceAt,receipt} from './engine';
 import {globalSourceCandidates} from '../veyra05/window';
@@ -25,7 +25,7 @@ export function observeRecipeSources(r:RunState,h:HumanRecord,now:number){
  const wanted=new Set(foodRecipes(h).flatMap(k=>RECIPES[k].ins.map(([key])=>key)));
  const allowed=new Set(Object.keys(SOURCES).filter(k=>SOURCES[k].yields.some(([key])=>wanted.has(key))));
  const o=r.sourceMap?.veyra?.originAu,ox=o?o[0]*2:0,oy=o?o[1]*2:0,local=h.gx>=ox&&h.gy>=oy&&h.gx<ox+WW&&h.gy<oy+WH;
- for(const p of globalSourceCandidates(h.gx,h.gy,h.floor,r.sourceMap?.rules===4?4:3,allowed,local?r.layoutId:undefined)){
+ for(const p of globalSourceCandidates(h.gx,h.gy,h.floor,sourceRulesOf(r.sourceMap),allowed,local?r.layoutId:undefined)){
   const s=globalSourceAt(r,p.gx,p.gy,h.floor,now);if(!s||s.protected||s.stock<=0)continue;
   const reports=h.recipeSourceReports??=[],report={gx:p.gx,gy:p.gy,floor:h.floor,key:p.key,observer:h.actorId,at:now};
   h.recipeSourceReports=[...reports.filter(q=>q.gx!==p.gx||q.gy!==p.gy||q.floor!==h.floor),report].slice(-32);
