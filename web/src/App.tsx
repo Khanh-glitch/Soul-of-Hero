@@ -176,9 +176,22 @@ export default function App() {
     setScreen('game');
   };
 
-  /** Continue, or end the run from the title. Both first work out the time the player was away (the same way, with the
-   *  same wait screen); 'play' then opens the game, 'abandon' ends the run instead and shows its chronicle. */
-  const resume = (purpose: 'play' | 'abandon') => {
+  /** Abandon from the title: at once. The run ends as it was saved; the time away is NOT worked out first (that is
+   *  Continue's work, and it can take minutes). The menu comes straight back with "New run" open. */
+  const abandon = () => {
+    if (veilLine() !== null || catchUp.current) return;
+    initAudio();
+    const done = abandonSavedRun(savedGs, Date.now());
+    save(savedGs);   // on a refusal too: a resting player may have been woken, and the save must say what the screen shows
+    setSummary(null);
+    setNote(!done.ok ? `The run was not abandoned. It is saved as it stands now. ${done.reason}`
+      : done.ending === 'expired' ? 'The run is closed: its 14 days were over. You can start a new run.'
+      : 'Run abandoned. You can start a new run.');
+    setBeat(b => b + 1);   // the same line twice in a row must still draw the menu again
+  };
+
+  /** Continue. First the time the player was away is worked out (behind the wait screen), then the game opens. */
+  const resume = () => {
     if (veilLine() !== null) return;   // a second press while the first is still opening the game
     initAudio();
     resetQaSandboxFlags();
@@ -188,21 +201,13 @@ export default function App() {
     const finish=(next:GameState,rep:ReturnType<typeof settleWithReturn>)=>{
       gsRef.current=next;save(next);
       if(!next.run){hideVeil();setSummary(next.profile.history[0]);return;}
-      if(purpose==='abandon'){
-        // The run is up to date now; end it with the same command the Esc menu sends (game/title-actions.ts).
-        const done=abandonSavedRun(next,Date.now());
-        hideVeil();
-        if(done.ok){save(next);setNote(undefined);setSummary(next.profile.history[0]||null);}
-        else setNote(`The run was not abandoned. It is saved as it stands now. ${done.reason}`);
-        return;
-      }
       setReport(rep.lines.length||(rep.report&&!rep.report.away.quiet)?rep:null);enter(next);
     };
     if(!savedGs.run || now-savedGs.run.clock.lastSimAt<120000 || typeof Worker==='undefined'){
-      behindVeil(purpose==='abandon'?'Ending the run…':'Opening the island…',()=>finish(savedGs,settleWithReturn(savedGs,now)));return;
+      behindVeil('Opening the island…',()=>finish(savedGs,settleWithReturn(savedGs,now)));return;
     }
     if(catchUp.current)return;
-    const fail=(reason:string)=>{stopCatchUp();setNote(purpose==='abandon'?`The run was not abandoned. Your previous save is unchanged. ${reason}`:`Continue did not finish. Your previous save is unchanged. ${reason}`);};
+    const fail=(reason:string)=>{stopCatchUp();setNote(`Continue did not finish. Your previous save is unchanged. ${reason}`);};
     try {
       const w=new Worker(new URL('./game/offline-return-worker.ts',import.meta.url),{type:'module'});catchUp.current=w;
       setProgress({fraction:0,regions:0,startedAt:Date.now(),awayMs:now-savedGs.run.clock.lastSimAt});
@@ -213,7 +218,7 @@ export default function App() {
         if(data.kind==='failed'){fail(data.reason);return;}
         // The result is in. Opening it holds the page for a few seconds (the world is put together and its
         // first frame drawn), so the cover goes up and is painted before that starts.
-        showVeil(purpose==='abandon'?'Ending the run…':'Opening the island…');
+        showVeil('Opening the island…');
         afterPaint(()=>{
           if(catchUp.current!==w){hideVeil();return;}   // the player went back to the title meanwhile
           try{const next=selectSnapshots([data.snapshot]).gs;if(!next)throw Error('Invalid return snapshot.');
@@ -279,8 +284,8 @@ export default function App() {
         summary={summary}
         clearSummary={() => setSummary(null)}
         onInspect={QA_BUILD ? openInspector : undefined}
-        onContinue={() => resume('play')}
-        onAbandon={() => resume('abandon')}
+        onContinue={resume}
+        onAbandon={abandon}
         onRestore={restore}
         onStart={(c, region, layoutId) => { if (veilLine() !== null) return; initAudio(); behindVeil('Raising the island…', () => {
           resetQaSandboxFlags();
@@ -301,6 +306,7 @@ export default function App() {
             }
             save(savedGs);
             setReport(null);
+            setNote(undefined);   // "Run abandoned…" and the like belong to the run before this one
             enter(savedGs);
           } else { hideVeil(); setNote(res.reason); }
         }); }}

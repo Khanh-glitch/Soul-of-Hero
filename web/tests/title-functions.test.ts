@@ -6,7 +6,8 @@
  *   1. a backup file is the stored save, byte for byte, plus only the entries that belong to that run;
  *   2. a file the game could not have loaded is refused before anything is written;
  *   3. a restore wins over whatever the browser holds (higher revision in both stores), and changes nothing else;
- *   4. abandoning from the title applies the engine's own `abandon`, and never re-labels a run that has already ended;
+ *   4. abandoning from the title applies the engine's own `abandon` to the run as it was saved, at once (the time away
+ *      is not worked out: play test 01/12/2026), and never re-labels a run whose 14 days are already over;
  *   5. every sentence a player reads on these panels has a Vietnamese line.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -257,45 +258,86 @@ describe('abandon from the title', () => {
     expect(JSON.stringify(gs.profile.history)).toBe(before);
   });
 
-  it('gives the same ending as the Esc menu does at the same moment', async () => {
+  it('ends the run as it was saved: the same record as the engine\'s command on the untouched save', async () => {
     const { abandonSavedRun } = await import('../src/game/title-actions');
     const { dispatch } = await import('../src/game/engine');
-    const { settleWithReturn } = await import('../src/game/return-report');
     const now = T0 + PLAYED + 2000;
-    const fromTitle = await playedRun(); abandonSavedRun(fromTitle, now);
-    const fromMenu = await playedRun(); settleWithReturn(fromMenu, now); expect(dispatch(fromMenu, { id: 'abandon-menu', type: 'abandon' } as never, now).ok).toBe(true);
-    const record = (g: typeof fromTitle) => { const { runId: _a, ...rest } = g.profile.history[0] as any; return JSON.stringify({ ...rest, id: undefined, startedAt: undefined }); };
-    expect(fromTitle.profile.history[0].ending).toBe(fromMenu.profile.history[0].ending);
-    expect(JSON.parse(record(fromTitle)).score).toEqual(JSON.parse(record(fromMenu)).score);
-    expect(fromTitle.profile.securedCash).toBe(fromMenu.profile.securedCash);
+    const fromTitle = await playedRun(); expect(abandonSavedRun(fromTitle, now)).toEqual({ ok: true, ending: 'abandoned' });
+    const twin = await playedRun(); expect(dispatch(twin, { id: 'abandon-twin', type: 'abandon' } as never, now).ok).toBe(true);
+    const record = (g: typeof fromTitle) => { const { runId: _a, startedAt: _b, ...rest } = g.profile.history[0] as any; return rest; };
+    expect(record(fromTitle)).toEqual(record(twin));
+    expect(fromTitle.profile.humanRunHistory![0].outcomes).toEqual(twin.profile.humanRunHistory![0].outcomes);
+    expect(fromTitle.profile.securedCash).toBe(twin.profile.securedCash);
   });
 
-  it('after forty minutes away, works out the absence first and then ends the run at that moment (round 14)', async () => {
+  it('after ten days away, ends at once and works out none of the absence (play test 01/12)', async () => {
     const { abandonSavedRun } = await import('../src/game/title-actions');
     const { dispatch } = await import('../src/game/engine');
-    const { settleWithReturn } = await import('../src/game/return-report');
-    const now = T0 + PLAYED + 40 * 60_000;
+    const saved = T0 + PLAYED, now = saved + 10 * 24 * 3600_000;
     const fromTitle = await playedRun(); const id = fromTitle.run!.id;
+    expect(fromTitle.run!.clock.lastSimAt).toBe(saved);
+    const began = performance.now();
     expect(abandonSavedRun(fromTitle, now)).toEqual({ ok: true, ending: 'abandoned' });
+    const took = performance.now() - began;
+    // Working ten days out takes many minutes (App.tsx, LONG_ABSENCE_MS); ending the run as saved takes a moment.
+    expect(took).toBeLessThan(3000);
+    console.log('TITLE-ABANDON ms', Math.round(took));
     expect(fromTitle.run).toBeNull();
     expect(fromTitle.profile.history[0]).toMatchObject({ runId: id, ending: 'abandoned', endedAt: now });
-    // the same forty minutes, then the Esc menu's command: the same record of what became of the islanders
-    const fromMenu = await playedRun(); settleWithReturn(fromMenu, now);
-    expect(dispatch(fromMenu, { id: 'abandon-menu-40m', type: 'abandon' } as never, now).ok).toBe(true);
-    expect(fromTitle.profile.humanRunHistory![0].outcomes).toEqual(fromMenu.profile.humanRunHistory![0].outcomes);
-    expect(fromTitle.profile.history[0].score).toEqual(fromMenu.profile.history[0].score);
-  }, 900_000);   // two absences are worked out here, with no regions compiled ahead
+    // what the profile keeps is the run as it stood at the save: the same as abandoning in that very second
+    const twin = await playedRun(); expect(dispatch(twin, { id: 'abandon-twin-10d', type: 'abandon' } as never, saved).ok).toBe(true);
+    expect(fromTitle.profile.history[0].score).toEqual(twin.profile.history[0].score);
+    expect(fromTitle.profile.history[0].stones).toEqual(twin.profile.history[0].stones);
+    expect(fromTitle.profile.humanRunHistory![0].outcomes).toEqual(twin.profile.humanRunHistory![0].outcomes);
+    // the function has no way to work time out: it does not know the simulation
+    const source = read('../src/game/title-actions.ts').replace(/^\/\/.*$/gm, '');
+    expect(source).not.toMatch(/settle|return-report|from '\.\/sim'/);
+  });
+
+  it('closes a run whose 14 days are over as "expired" at its last hour, never as abandoned, and at once', async () => {
+    const { abandonSavedRun, runExpiry } = await import('../src/game/title-actions');
+    const gs = await playedRun(); const id = gs.run!.id; const expiry = runExpiry(gs.run!);
+    expect(expiry).toBe(T0 + 14 * 24 * 3600_000);
+    // one millisecond before the end the run can still be abandoned
+    const early = await playedRun(); expect(abandonSavedRun(early, expiry - 1)).toEqual({ ok: true, ending: 'abandoned' });
+    const began = performance.now();
+    expect(abandonSavedRun(gs, expiry + 3 * 24 * 3600_000)).toEqual({ ok: true, ending: 'expired' });
+    expect(performance.now() - began).toBeLessThan(3000);
+    expect(gs.run).toBeNull();
+    expect(gs.profile.history[0]).toMatchObject({ runId: id, ending: 'expired', endedAt: expiry });
+    // nobody is certified as a survivor of an ending that was not worked out
+    const people = gs.profile.humanRunHistory![0].outcomes;
+    expect(people.survived).toBe(0); expect(people.total).toBeGreaterThan(0);
+    expect(people.unresolved + people.dead + people.evacuated).toBe(people.total);
+    expect(people.unresolved).toBeGreaterThan(0);
+  });
+
+  it('is not refused when the device clock was set back behind the save', async () => {
+    const { abandonSavedRun } = await import('../src/game/title-actions');
+    const gs = await playedRun(); const saved = gs.run!.clock.lastSimAt;
+    expect(abandonSavedRun(gs, saved - 5 * 60_000)).toEqual({ ok: true, ending: 'abandoned' });
+    expect(gs.profile.history[0].endedAt).toBe(saved);
+  });
 
   it('is wired on the title screen behind a second, explicit confirmation', () => {
     const title = read('../src/ui/Title.tsx'), panels = read('../src/ui/TitlePanels.tsx'), app = read('../src/App.tsx');
     expect(title).toContain(">Abandon this run…</button>");
     expect(title).toContain("openAbandon('menu')");
-    expect(panels).toContain('>Confirm abandon</button>');
+    expect(panels).toContain("onClick={onConfirm}>{over ? 'Confirm close' : 'Confirm abandon'}</button>");
     expect(panels).toContain('This cannot be undone.');
     // the confirm button is not the default action of the panel: Enter must not abandon a run
-    expect(/<button[^>]*data-primary[^>]*>Confirm abandon/.test(panels)).toBe(false);
-    expect(app).toContain("resume('abandon')");
-    expect(app).toContain('abandonSavedRun(');
+    expect(/<button[^>]*data-primary[^>]*onClick=\{onConfirm\}/.test(panels)).toBe(false);
+    expect(/<button[^>]*onClick=\{onConfirm\}[^>]*data-primary/.test(panels)).toBe(false);
+    expect(app).toContain('onAbandon={abandon}');
+    expect(app).toContain('abandonSavedRun(savedGs, Date.now())');
+    // the wait screen of Continue is not part of abandoning: no worker, no cover, no chronicle to click away
+    const body = app.slice(app.indexOf('const abandon = () => {'), app.indexOf('const resume = () => {'));
+    expect(body.length).toBeGreaterThan(100);
+    expect(body).not.toMatch(/Worker|setProgress|behindVeil|showVeil|settleWithReturn/);
+    expect(body).toContain('setSummary(null)');
+    // and the menu it returns to offers a new run at once
+    expect(title).toContain("disabled={!!run}");
+    expect(panels).toContain('The run ends at once, as it was last saved. The time you were away is not worked out.');
   });
 });
 
@@ -328,7 +370,11 @@ describe('what the title screen says', () => {
       'How to play', 'Saved game', 'Full screen', 'Leave full screen', 'Abandon this run…', 'Abandon this run?', 'One run at a time.',
       'The 14 days', 'Keyboard and mouse', 'Touch screen', 'About this game',
       'Download a backup file', 'Restore from a backup file…', 'Replace my save with this backup', 'Backup restored.',
-      'In this browser', 'In the backup file', 'No run in progress.', 'This cannot be undone.', 'Ending the run…',
+      'In this browser', 'In the backup file', 'No run in progress.', 'This cannot be undone.',
+      'The run ends at once, as it was last saved. The time you were away is not worked out.', 'Run abandoned. You can start a new run.',
+      'The run is closed: its 14 days were over. You can start a new run.', 'Close this run…', 'Close this run?', 'Confirm close',
+      'Closing wipes all run items, home and unsecured cash.',
+      'The 14 days of this run are over. Continue shows how it ended; closing it skips that wait.',
       'RUN CHRONICLE · THE RUN HAS ENDED',
     ];
     for (const line of fixed) expect(translateVi(line), line).not.toBe(line);

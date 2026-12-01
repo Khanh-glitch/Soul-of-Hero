@@ -105,7 +105,7 @@ export default function Title({
 }: {
   gs: GameState;
   onContinue: () => void;
-  /** End the run in progress without opening the game (the time away is worked out first, as for Continue). */
+  /** End the run in progress without opening the game: at once, as it was saved (the time away is not worked out). */
   onAbandon: () => void;
   /** Replace the save with a backup file that has been read and checked. Resolves to a line to show on failure. */
   onRestore: (backup: GoodBackup) => Promise<string | null>;
@@ -232,7 +232,7 @@ export default function Title({
           </button>}
           <button data-primary={run ? undefined : true} className={run ? 'btn' : 'btn gold'} style={{ fontSize: 15, width: 264, padding: run ? undefined : '7px 8px 8px' }} disabled={!!run} title={run ? 'Finish (evacuate/abandon) your current run first' : ''} onClick={openSelect}>New run</button>
           {run && (over
-            ? <div className="title-hint" style={{ maxWidth: 330 }}>The 14 days of this run are over. Continue to see how it ended.</div>
+            ? <div className="title-hint" style={{ display: 'flex', alignItems: 'center', gap: 6, maxWidth: 400 }}><span>The 14 days are over. Continue to see how it ended, or</span><button className="btn sm" onClick={() => openAbandon('menu')}>Close this run…</button></div>
             : <div className="title-hint" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span>One run at a time.</span><button className="btn sm" onClick={() => openAbandon('menu')}>Abandon this run…</button></div>)}
           <div style={{ display: 'flex', gap: 5, width: 264 }}>
             <button className="btn" style={{ fontSize: 12, flex: 1, padding: '5px 4px 6px' }} onClick={() => { click(); setMode('history'); }}>Profile &amp; history</button>
