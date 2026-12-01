@@ -37,6 +37,7 @@ import { ITEMS, RECIPES } from './catalog';
 import { BAL, type HandbookLedger, type RunState } from './core';
 import type { Receipt } from './presentation-cues';
 import type { L, Lang } from './i18n';
+import { valuesOf } from './values';
 
 // ---------------------------------------------------------------------------
 // Receipt helpers
@@ -116,7 +117,7 @@ function storedInChest(r: RunState | undefined, detail: string): boolean {
   if (!m || m[1] !== 'inv' || m[2] === 'inv') return false;
   if (!r) return true;
   const holds = (e: { kind: string; owner?: string; c?: string } | undefined) => playerOwned(e) && e!.c === m[2];
-  return Object.values(r.entities).some(holds) || Object.values(r.veyraOffscreenEntities ?? {}).some(holds);
+  return valuesOf(r.entities).some(holds) || valuesOf(r.veyraOffscreenEntities ?? {}).some(holds);
 }
 const isMedicine = (key: string) => { const f = ITEMS[key]?.food as { hp?: number; hunger?: number; thirst?: number } | undefined; return !!f && (f.hp ?? 0) > 0 && !f.hunger && !f.thirst; };
 const isWargear = (recipe: string) => { const cat = ITEMS[RECIPES[recipe]?.out ?? '']?.cat; return cat === 'weapon' || cat === 'armor'; };

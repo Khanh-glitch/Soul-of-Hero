@@ -6,6 +6,7 @@ import { BAL, TILE, WW } from '../game/core';
 import { roofRoom, restEligible, restForecast, countItem, owned } from '../game/engine';
 import { Panel } from './common';
 import type { Api } from './common';
+import { valuesOf } from '../game/values';
 
 const HOUR = 3600000;
 const HOUR_LABEL = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -37,7 +38,7 @@ export function RestPanel({ api, eid }: { api: Api; eid: string }) {
   }
 
   const room = roofRoom(r, bed.x!, bed.y!);
-  const chests = Object.values(r.entities).filter(e => e.kind === 'struct' && ['chest_small', 'chest_large'].includes(e.type!) && owned(e) && (e.hp ?? 0) > 0 && e.c && Math.hypot(e.x - bed.x!, e.y - bed.y!) <= BAL.restV1.bedChestRadiusTiles * TILE && room.cells.has(Math.floor(e.y / TILE) * WW + Math.floor(e.x / TILE)));
+  const chests = valuesOf(r.entities).filter(e => e.kind === 'struct' && ['chest_small', 'chest_large'].includes(e.type!) && owned(e) && (e.hp ?? 0) > 0 && e.c && Math.hypot(e.x - bed.x!, e.y - bed.y!) <= BAL.restV1.bedChestRadiusTiles * TILE && room.cells.has(Math.floor(e.y / TILE) * WW + Math.floor(e.x / TILE)));
   const chest = chests.find(c => c.id === chestId) ?? chests[0] ?? null;
   const contents = chest?.c ? r.custody[chest.c]?.slots.filter(Boolean) ?? [] : [];
   const chosen = picked.map(uid => contents.find(s => s!.uid === uid)).filter(Boolean) as NonNullable<typeof contents[number]>[];

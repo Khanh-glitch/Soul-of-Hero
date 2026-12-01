@@ -47,6 +47,7 @@ import { withHumanNavigationRead, humanNavigation } from './human-navigation';
 import { humanShelter, humanShelterContext, type HumanShelterContext } from './human-shelter';
 import {consolidatePantry,joinStoredStacks} from './human-pantry';
 import { liveItemId, liveItemPer } from './final-item-set';
+import { valuesOf } from './values';
 
 export const HUMAN_WORLD_VERSION = 'human-world-v1';
 
@@ -652,7 +653,7 @@ export function seedPopulation(r: RunState, hw: HumanWorld, sites: { id: string;
   if (!authoredEvacPositions) {
     const o = r.sourceMap?.veyra?.originAu;
     const ox = o ? Math.round(o[0] / 0.5) : 0, oy = o ? Math.round(o[1] / 0.5) : 0;
-    for (const e of Object.values(r.entities)) {
+    for (const e of valuesOf(r.entities)) {
       if (e.kind === 'evac' && e.poi && e.tx !== undefined && e.ty !== undefined) evacPositions[e.poi] = [e.tx + ox, e.ty + oy];
     }
   }
@@ -794,11 +795,11 @@ let rosterScope: { people: HumanWorld['people']; list: HumanRecord[]; epoch: num
 const sharedRoster = (hw: HumanWorld) => rosterScope && rosterScope.people === hw.people && rosterScope.epoch === rosterEpoch ? rosterScope.list : undefined;
 export function withHumanRoster<T>(hw: HumanWorld | undefined, work: () => T): T {
   if (!hw || sharedRoster(hw)) return work();
-  const previous = rosterScope; rosterScope = { people: hw.people, list: Object.values(hw.people), epoch: rosterEpoch };
+  const previous = rosterScope; rosterScope = { people: hw.people, list: valuesOf(hw.people), epoch: rosterEpoch };
   try { return work(); } finally { rosterScope = previous; }
 }
-/** Same residents in the same order as Object.values(hw.people); always a fresh array. */
-function humanRoster(hw: HumanWorld): HumanRecord[] { return sharedRoster(hw)?.slice() ?? Object.values(hw.people); }
+/** Same residents in the same order as valuesOf(hw.people); always a fresh array. */
+function humanRoster(hw: HumanWorld): HumanRecord[] { return sharedRoster(hw)?.slice() ?? valuesOf(hw.people); }
 /** Called once before a long catch-up (Continue after an absence). It changes nothing that a rule, a save
  *  or a report can see: every resident keeps the same fields, in the same order, with the same values.
  *  It only tells the engine how these records are about to be used, because a catch-up reads the fields
@@ -813,7 +814,7 @@ function humanRoster(hw: HumanWorld): HumanRecord[] { return sharedRoster(hw)?.s
 const KNOWN_HUMAN_STATES = new Map<string, HumanState>((['IDLE', 'MOVING', 'WORKING', 'FIGHTING', 'DOWNED', 'DEAD', 'EVACUATED', 'BLOCKED', 'ON_VESSEL'] as HumanState[]).map(s => [s, s]));
 const LAYOUT_HINT_A = Symbol('catch-up layout hint'), LAYOUT_HINT_B = Symbol('catch-up layout hint');
 export function prepareHumansForCatchUp(hw: HumanWorld): void {
-  for (const h of Object.values(hw.people)) {
+  for (const h of valuesOf(hw.people)) {
     const state = KNOWN_HUMAN_STATES.get(h.state); if (state) h.state = state;
     const record = h as unknown as Record<symbol, unknown>;
     record[LAYOUT_HINT_A] = 0; record[LAYOUT_HINT_B] = 0; delete record[LAYOUT_HINT_A]; delete record[LAYOUT_HINT_B];
@@ -1095,7 +1096,7 @@ export function humanHarvest(r: RunState, hw: HumanWorld, h: HumanRecord, tx: nu
  *  NPCs never deplete these — they are the player's exploration reward, not a shared harvest node. */
 function isPlayerExplorationSource(r: RunState, key: string, tx: number, ty: number): boolean {
   // G1B chest sources are keyed by their g1b sid; any source sitting on a G1B chest tile is protected.
-  for (const e of Object.values(r.entities)) {
+  for (const e of valuesOf(r.entities)) {
     if (e.g1b && e.tx === tx && e.ty === ty) return true;
     // Authored static loot caches (kind 'loot', not G1B-derived) are also player exploration.
     if (e.kind === 'loot' && !e.g1b && e.tx === tx && e.ty === ty) return true;
@@ -1515,7 +1516,7 @@ export function humanRepairOffers(r: RunState, h: HumanRecord, now: number) {
     if (!item || item.qty !== 1 || item.production || item.dur === undefined || item.dur < 0) return [];
     const def = ITEMS[item.key], rule = def.repair;
     if (!rule || !def.dur || item.dur > def.dur / 2 || !materialPayment(C(r,'inv'),rule.cost)) return [];
-    const station = Object.values(r.entities).find(e => e.kind === 'struct' && e.type === rule.station && e.station && owned(e) &&
+    const station = valuesOf(r.entities).find(e => e.kind === 'struct' && e.type === rule.station && e.station && owned(e) &&
       (e.hp ?? 1) > 0 && (e.floor ?? 0) === h.floor && Math.hypot(r.player.x-e.x,r.player.y-e.y) <= 3*TILE &&
       Math.hypot(body.x-e.x,body.y-e.y) <= 3*TILE && clearPhysicalLine(r,body,e,true,true) && clearPhysicalLine(r,r.player,e,true,true));
     return station ? [{item,station,cost:rule.cost,max:def.dur}] : [];
@@ -1639,7 +1640,7 @@ function retreatHuman(r: RunState, hw: HumanWorld, h: HumanRecord, now: number):
   const origin = r.sourceMap?.veyra?.originAu;
   const ox = origin ? Math.round(origin[0] / 0.5) : 0, oy = origin ? Math.round(origin[1] / 0.5) : 0;
   const px = ox + Math.floor(r.player.x / TILE), py = oy + Math.floor(r.player.y / TILE);
-  const grid = blockGrid(r), occupied = new Set(Object.values(hw.people).filter(v => v.actorId !== h.actorId && v.state !== 'DEAD' && v.state !== 'EVACUATED').map(v => humanCellKey(v.floor, v.gx, v.gy)));
+  const grid = blockGrid(r), occupied = new Set(valuesOf(hw.people).filter(v => v.actorId !== h.actorId && v.state !== 'DEAD' && v.state !== 'EVACUATED').map(v => humanCellKey(v.floor, v.gx, v.gy)));
   const dx = Math.sign(h.gx - px) || (h.actorId.charCodeAt(1) % 2 ? 1 : -1), dy = Math.sign(h.gy - py);
   const options = [[dx * 6, dy * 6], [dx * 5, dy * 3], [dx * 4, dy * -2], [dx * 7, 0], [0, dy * 7]];
   for (const [sx, sy] of options) {
@@ -1907,7 +1908,7 @@ export function commandHuman(r:RunState,hw:HumanWorld,h:HumanRecord,id:string,or
   if(order==='hold'){hold();return {ok:true,msg:'Holding this position.'};}
   if(order==='engage'){begin('fight',target);return {ok:true,msg:'Approaching the visible threat.'};}
   const o=r.sourceMap?.veyra?.originAu,ox=o?Math.round(o[0]/.5):0,oy=o?Math.round(o[1]/.5):0;
-  const grid=blockGrid(r),occupied=new Set(Object.values(hw.people).filter(p=>p!==h&&p.state!=='DEAD'&&p.state!=='EVACUATED').map(p=>humanCellKey(p.floor,p.gx,p.gy)));
+  const grid=blockGrid(r),occupied=new Set(valuesOf(hw.people).filter(p=>p!==h&&p.state!=='DEAD'&&p.state!=='EVACUATED').map(p=>humanCellKey(p.floor,p.gx,p.gy)));
   let route:HumanIntent['route']|null=null;
   if(order==='home') {
     begin('move','home');stepReturnHome(r,hw,h,now,occupied);
@@ -1941,7 +1942,7 @@ function incidentWitnesses(r:RunState,hw:HumanWorld,victim:HumanRecord,aggressor
   const a=aggressor==='player'?r.player:attacker?.floor===victim.floor&&!attacker.transit?pos(attacker):undefined;
   const local=(p:{x:number;y:number})=>p.x>=0&&p.y>=0&&p.x<WW*TILE&&p.y<WH*TILE;
   if(!a || !local(v) || !local(a))return [];
-  return Object.values(hw.people).filter(h=>{
+  return valuesOf(hw.people).filter(h=>{
     if(h===victim || h===attacker || h.floor!==victim.floor || h.transit || ['DEAD','DOWNED','ON_VESSEL','EVACUATED'].includes(h.state))return false;
     const w=pos(h);return local(w)&&Math.hypot(w.x-v.x,w.y-v.y)<=8*TILE&&Math.hypot(w.x-a.x,w.y-a.y)<=8*TILE&&clearPhysicalLine(r,w,v,true)&&clearPhysicalLine(r,w,a,true);
   }).map(h=>h.actorId);
@@ -1997,7 +1998,7 @@ export function observeRobbedDeposit(r:RunState,cid:string,itemUid:string,now:nu
   if(!hw || !id)return;
   const inc=hw.incidents[id],h=inc?.victim?hw.people[inc.victim]:null;
   if(!h || inc.recoveredAt!==undefined || !inc.property?.includes(itemUid) || h.transit || ['DEAD','DOWNED','EVACUATED'].includes(h.state))return;
-  const chest=Object.values(r.entities).find(e=>e.c===cid&&isRecoveryChest(e));
+  const chest=valuesOf(r.entities).find(e=>e.c===cid&&isRecoveryChest(e));
   if(!chest || !r.custody[cid]?.slots.some(s=>s?.uid===itemUid&&s.qty===inc.robbedQuantity))return;
   const [tx,ty]=humanEntityTile(r,chest),floor=chest.floor??0;
   if(h.floor!==floor || floor!==(r.veyraFloor??0) || Math.hypot(h.gx-tx,h.gy-ty)>8)return;
@@ -2915,7 +2916,7 @@ function resolveElderContact(r: RunState, hw: HumanWorld, elder: ElderAssault, e
   const ox = o ? Math.round(o[0] / 0.5) : 0, oy = o ? Math.round(o[1] / 0.5) : 0;
   let humans = 0, structures = 0, downed = 0, skippedLocal = 0, interposed = 0, ammoSpent = 0;
   const inBlast: HumanRecord[] = [];
-  for (const h of Object.values(hw.people)) {
+  for (const h of valuesOf(hw.people)) {
     if (h.state === 'DEAD' || h.state === 'EVACUATED' || h.state === 'ON_VESSEL') continue;
     if (h.floor !== 0) continue;
     if (Math.hypot(h.gx - ev.targetGx, h.gy - ev.targetGy) > radius) continue;
@@ -2993,7 +2994,7 @@ function resolveElderContact(r: RunState, hw: HumanWorld, elder: ElderAssault, e
     receipt(r, now, 'elder.volley', `${elder.elderId}:${volleyShots.length}guards:${Math.round(volleyShots.reduce((n, s) => n + s.dmg, 0))}dmg:${volleyShots.map(s => s.guardId).join(',')}`);
   }
   const impacted: Entity[] = [];
-  for (const e of [...Object.values(r.entities), ...Object.values(r.veyraOffscreenEntities ?? {})]) {
+  for (const e of [...valuesOf(r.entities), ...valuesOf(r.veyraOffscreenEntities ?? {})]) {
     const isStore=e.kind==='bag' && !!e.owner && hw.communities[e.owner]?.storeEntityId===e.id;
     if ((!isStore && e.kind!=='struct') || e.hp===undefined || e.hp<=0)continue;
     if ((e.floor ?? 0) !== 0) continue;
@@ -3150,7 +3151,7 @@ export function finalizeHumanOutcomes(r: RunState, hw: HumanWorld, now: number):
   // assault wave to be resolved. An early end (evacuation/abandon) never certifies those left behind.
   const atRunEnd = runHours(r, now) >= BAL.run.maxRunHours - 1e-9;
   const coverage = elderCoverage(hw);
-  for (const h of Object.values(hw.people)) {
+  for (const h of valuesOf(hw.people)) {
     summary.total++;
     if (h.outcome) {
       if (h.outcome === 'EVACUATED') summary.evacuated++;
@@ -3185,7 +3186,7 @@ export function humanHistoryAggregate(hw: HumanWorld): { schema: string; total: 
 }
 function countOutcomes(hw: HumanWorld): HumanOutcomeSummary {
   const s: HumanOutcomeSummary = { total: 0, evacuated: 0, survived: 0, dead: 0, unresolved: 0 };
-  for (const h of Object.values(hw.people)) {
+  for (const h of valuesOf(hw.people)) {
     s.total++;
     const o = h.outcome ?? (h.state === 'EVACUATED' ? 'EVACUATED' : h.state === 'DEAD' ? 'DEAD' : 'UNRESOLVED');
     if (o === 'EVACUATED') s.evacuated++; else if (o === 'DEAD') s.dead++; else if (o === 'SURVIVED_ON_ISLAND') s.survived++; else s.unresolved++;
@@ -3722,7 +3723,7 @@ export function depositHumanOutputs(r: RunState, h: HumanRecord, now: number): v
   if(h.harvestJob?.phase==='delivery'&&Object.values(h.workOutputs).some(q=>q>0)&&!moved){
     h.nextThinkAt=Number.MAX_SAFE_INTEGER;
     const e=comm.storeEntityId?findRunEntity(r,comm.storeEntityId):undefined;
-    if(e){const [sx,sy]=humanEntityTile(r,e),occupied=new Set(Object.values(r.humanWorld!.people).filter(p=>p.actorId!==h.actorId&&!['DEAD','EVACUATED'].includes(p.state)).map(p=>humanCellKey(p.floor,p.gx,p.gy))),nav=humanNavigation(r,occupied);
+    if(e){const [sx,sy]=humanEntityTile(r,e),occupied=new Set(valuesOf(r.humanWorld!.people).filter(p=>p.actorId!==h.actorId&&!['DEAD','EVACUATED'].includes(p.state)).map(p=>humanCellKey(p.floor,p.gx,p.gy))),nav=humanNavigation(r,occupied);
       const step=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({tx:h.gx+dx,ty:h.gy+dy,floor:h.floor})).find(p=>Math.abs(p.tx-sx)+Math.abs(p.ty-sy)>=2&&nav.legalEdge(h,p));
       if(step){h.intent={intentId:h.harvestJob.id,actorId:h.actorId,kind:'move',target:'store-wait',preconditions:['full store; carry goods while leaving access clear'],reserved:[],startAt:now,dueAt:now,route:[step]};h.state='MOVING';}
     }
@@ -4163,7 +4164,7 @@ export function stepHumanCombat(r: RunState, hw: HumanWorld, now: number, hitCre
   const activeFloor = r.veyraFloor ?? 0;
   const o = r.sourceMap?.veyra?.originAu;
   const ox = o ? Math.round(o[0] / 0.5) : 0, oy = o ? Math.round(o[1] / 0.5) : 0;
-  const people=Object.values(hw.people);
+  const people=valuesOf(hw.people);
   // 1. Creatures damage humans in their attack range.
   for (const m of r.creatures) {
     if (m.state !== 'attack') continue;

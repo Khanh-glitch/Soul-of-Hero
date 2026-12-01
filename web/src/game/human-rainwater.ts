@@ -9,6 +9,7 @@ import {materialPayment} from './material-payment';
 import {windowOrigin} from '../veyra05/continuity';
 import {isVeyra05Layout} from '../veyra05/scenes';
 import {getWindowWorld,getWindowWorldForGlobalTile} from '../veyra05/window';
+import { valuesOf } from './values';
 export const NO_LOCAL_BANK='I need water; no reachable potable bank was found in my local catchment.';
 export function communityBarrel(r:RunState,c:Community){
   const e=findRunEntity(r,c.rainBarrelId);return e?.type==='barrel'&&e.kind==='struct'&&e.owner===c.id&&(e.hp??0)>0?e:undefined;
@@ -36,7 +37,7 @@ function lawful(r:RunState,hw:HumanWorld,c:Community,gx:number,gy:number,entitie
   const {tile,cls}=globalCellTileAndClass(r,gx,gy,0,entities);
   if(cls!==0||[T.DEEP,T.SHALLOW,T.RIVER,T.CLIFF,T.PWALL,T.LAVA,T.FLOOR,T.ICE,T.ROAD,T.BRIDGE].includes(tile))return false;
   if(inside&&(r.veyraFloor??0)===0&&(!r.player.dead&&Math.floor(r.player.x/TILE)===lx&&Math.floor(r.player.y/TILE)===ly||r.creatures.some(m=>m.state!=='dead'&&(m.floor??0)===0&&Math.floor(m.x/TILE)===lx&&Math.floor(m.y/TILE)===ly)))return false;
-  return !entities.some(e=>{if((e.floor??0)!==0)return false;const [x,y]=humanEntityTile(r,e);return x===gx&&y===gy;})&&!Object.values(hw.people).some(p=>!p.transit&&p.floor===0&&!['DEAD','EVACUATED'].includes(p.state)&&(p.gx===gx&&p.gy===gy||p.motion?.toGx===gx&&p.motion?.toGy===gy));
+  return !entities.some(e=>{if((e.floor??0)!==0)return false;const [x,y]=humanEntityTile(r,e);return x===gx&&y===gy;})&&!valuesOf(hw.people).some(p=>!p.transit&&p.floor===0&&!['DEAD','EVACUATED'].includes(p.state)&&(p.gx===gx&&p.gy===gy||p.motion?.toGx===gx&&p.motion?.toGy===gy));
 }
 export function rainSite(r:RunState,hw:HumanWorld,c:Community){
   if(!c.storeTile)return;const [x,y]=c.storeTile,es=allRunEntities(r);

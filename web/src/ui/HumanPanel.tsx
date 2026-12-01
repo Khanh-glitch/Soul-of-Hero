@@ -8,6 +8,7 @@ import { BAL, type Stack } from '../game/core';
 import { CREATURES } from '../game/catalog';
 import type { HumanRecord } from '../game/humanworld';
 import { POI_ARCH } from '../veyra05/poi-arch.generated';
+import { valuesOf } from '../game/values';
 
 /** Settlement ids ("po_greywater") are engine keys; a player reads the place name. */
 const placeName = (poi: string | undefined) => poi ? POI_ARCH[poi]?.name ?? poi.replace(/^po_/, '').replace(/_/g, ' ') : '';
@@ -82,7 +83,7 @@ function ContactPanel({ api, actorId, onClose }: { api: Api; actorId: string; on
   const cargoCount=(s:Stack)=>cargoQty===''?s.qty:Number(cargoQty);
   const cargoUnavailable=(s:Stack)=>!!h.intent?.delivery||!!s.production||!Number.isSafeInteger(cargoCount(s))||cargoCount(s)<1||cargoCount(s)>s.qty;
   const cargo=r.custody[h.inv.cartId];
-  const targets = visible === 'Companion' ? [...r.creatures,...Object.values(hw.people)].filter(t=>canPointOut(r,h,t,api.now())).map(t=>
+  const targets = visible === 'Companion' ? [...r.creatures,...valuesOf(hw.people)].filter(t=>canPointOut(r,h,t,api.now())).map(t=>
     'actorId' in t ? {id:t.actorId,name:t.name} : {id:t.id,name:CREATURES[t.type]?.name??'Creature'}) : [];
   const visibleTarget = targets.find(t=>t.id===orderTarget)?.id ?? '';
   return <Panel title={<><span data-notr>{h.name}</span>{' · '}<span>{JOB_WORD(h.occupation)}</span></>} onClose={onClose} className="scroll" style={{ right: 6, top: 42, width: 242, maxHeight: 276, overflowY: 'auto', fontSize: 11, lineHeight: 1.2 }} testId="human-panel">

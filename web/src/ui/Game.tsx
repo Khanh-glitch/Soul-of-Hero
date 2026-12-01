@@ -19,6 +19,7 @@ import { getWindowWorld } from '../veyra05/window';
 import { activeFloor, onActiveFloor, stairAt, applyFloor, storeyLabel } from '../veyra05/floors';
 import { windowOrigin, playerGlobalAu } from '../veyra05/continuity';
 import { qaFillPack, qaPrepareFullPack, qaSetSecuredCash } from '../game/qa-fixtures';
+import { valuesOf } from '../game/values';
 const SAVE_TOAST: Record<string, string> = {
   'invalid-state': 'Save refused: the game state failed an integrity check. Your last good save is kept.',
   'serialize-error': 'Save failed: the snapshot could not be prepared. Your last good save is kept.',
@@ -33,6 +34,7 @@ import { routeContext, receiptSounds, watchSecond, watchFast, newWatch } from '.
 import { receiptHasRoute, receiptRoute, intentRoute, refusalRoute, panelSound, QUIET_INTENTS } from '../game/sfx/route';
 import { save, saveSync, saveDetailed, lastSaveOutcome } from '../game/persist';
 import { prebuildRegions, regionPrebuildStats } from '../veyra05/region-prebuild';
+import { createFrameMeter, frameMeterLine } from './frame-meter';
 import { autosaveDecision, AUTOSAVE_MIN_MS, AUTOSAVE_STILL_MS } from '../game/autosave-policy';
 import { Slot, Bar, Icon, Mark, PanelGuard, mkIntent, type Api, type PanelState } from './common';
 import { gameDrew } from './veil';
@@ -95,6 +97,8 @@ export default function Game({
   onRunEnd: () => void;
 }) {
   const vp = useVisualPrefs();
+  const meterRef = useRef<HTMLDivElement | null>(null);   // the frame meter's text; present only while the setting is on
+  const stageScaleRef = useRef(1);
   useEffect(() => { applyCssTheme(); setVolume(gs.profile.settings.volume, gs.profile.settings.muted || getPrefs().muted); }, [gs, vp.muted]);
   const cvRef = useRef<HTMLCanvasElement>(null); const stageRef = useRef<HTMLDivElement>(null);
   const [, setFrame] = useState(0); const rerender = useCallback(() => setFrame(f => f + 1), []);
@@ -290,7 +294,7 @@ export default function Game({
     const now = Date.now();
     const sourceRun = gs.run;
     const sourceStack = type === 'move' && payload.to === 'inv' && payload.from !== 'inv' && sourceRun?.custody[payload.from]?.slots[payload.fs];
-    const sourceEntity = sourceStack && sourceRun ? Object.values(sourceRun.entities).find(e => e.c === payload.from || e.station?.outC === payload.from || e.station?.fuelC === payload.from) : undefined;
+    const sourceEntity = sourceStack && sourceRun ? valuesOf(sourceRun.entities).find(e => e.c === payload.from || e.station?.outC === payload.from || e.station?.fuelC === payload.from) : undefined;
     const sourceBefore = sourceStack && sourceRun ? { key: sourceStack.key, uid: sourceStack.uid, qty: sourceStack.qty, x: sourceEntity?.x ?? sourceRun.player.x, y: sourceEntity?.y ?? sourceRun.player.y } : null;
     // An input arriving before a frame must not precede elapsed world events.
     const ready = syncWorld(gs, now);
@@ -383,6 +387,7 @@ export default function Game({
   // The view takes the window's shape (640x360 up to 768x400) so a browser window that is not exactly 16:9 has no bars;
   // game rules keep the 640x360 frame in its centre (see game/viewport.ts).
   const [scale, setScale] = useState(1); const [off, setOff] = useState({ x: 0, y: 0 }); const [view, setView] = useState({ w: VIEW_W, h: VIEW_H });
+  stageScaleRef.current = scale;
   useEffect(() => {
     const fit = () => {
       const f = computeStageView(window.innerWidth, window.innerHeight, { stageScale: vp.stageScale, stageView: vp.stageView });
@@ -509,7 +514,7 @@ export default function Game({
           else if(e.code==='KeyE' && !ITEMS[s?.key||'']?.creatorCore && !panelRef.current) interact();
           break;
         }
-        case 'KeyF': { if (panelRef.current) break; if(r.player.vehicle){act('vehicleExit',{});break;} if(e.altKey){e.preventDefault();interact(true);break;} if(e.shiftKey || r.player.pulling){const c = Object.values(r.entities).find(x => x.kind === 'cart' && onActiveFloor(r, x) && Math.hypot(x.x-r.player.x,x.y-r.player.y)<34); if(c) act('grabCart',{eid:c.id}); else if(r.player.pulling) act('grabCart',{eid:r.player.pulling}); else toast('No cart within reach.');} else if(target.current || r.layoutId?.startsWith('veyra05-')) { const c=!target.current && Object.values(r.entities).find(x=>x.kind==='cart' && onActiveFloor(r, x) && Math.hypot(x.x-r.player.x,x.y-r.player.y)<34); if(c) act('grabCart',{eid:c.id}); else interact(); } else {const c=Object.values(r.entities).find(x=>x.kind==='cart' && onActiveFloor(r, x) && Math.hypot(x.x-r.player.x,x.y-r.player.y)<34);if(c)act('grabCart',{eid:c.id});} break; }
+        case 'KeyF': { if (panelRef.current) break; if(r.player.vehicle){act('vehicleExit',{});break;} if(e.altKey){e.preventDefault();interact(true);break;} if(e.shiftKey || r.player.pulling){const c = valuesOf(r.entities).find(x => x.kind === 'cart' && onActiveFloor(r, x) && Math.hypot(x.x-r.player.x,x.y-r.player.y)<34); if(c) act('grabCart',{eid:c.id}); else if(r.player.pulling) act('grabCart',{eid:r.player.pulling}); else toast('No cart within reach.');} else if(target.current || r.layoutId?.startsWith('veyra05-')) { const c=!target.current && valuesOf(r.entities).find(x=>x.kind==='cart' && onActiveFloor(r, x) && Math.hypot(x.x-r.player.x,x.y-r.player.y)<34); if(c) act('grabCart',{eid:c.id}); else interact(); } else {const c=valuesOf(r.entities).find(x=>x.kind==='cart' && onActiveFloor(r, x) && Math.hypot(x.x-r.player.x,x.y-r.player.y)<34);if(c)act('grabCart',{eid:c.id});} break; }
         case 'KeyI': case 'KeyC': if (buildModeRef.current) exitBuild(); fieldActionsRef.current.add('survivor'); toggle(e.code === 'KeyC' ? 'craft' : 'inv'); break;
         case 'KeyM': toggle('map'); break;
         case 'KeyN': toggle('notes'); break;
@@ -528,7 +533,7 @@ export default function Game({
         case 'KeyU': enterBuild('upgrade'); break;
         case 'KeyX': enterBuild('reclaim'); break;
         case 'KeyV': enterBuild('repair'); break;
-        case 'KeyR': { const selected=activeStack(r); const t = Object.values(r.entities).find(x => x.type === 'research' && onActiveFloor(r, x) && Math.hypot(x.x - r.player.x, x.y - r.player.y) < 3 * TILE && clearWallLine(r, r.player, x)); if (t) setPanel({ kind: 'container', eid: t.id }); else toast('Research needs a Research Table within reach.'); break; }
+        case 'KeyR': { const selected=activeStack(r); const t = valuesOf(r.entities).find(x => x.type === 'research' && onActiveFloor(r, x) && Math.hypot(x.x - r.player.x, x.y - r.player.y) < 3 * TILE && clearWallLine(r, r.player, x)); if (t) setPanel({ kind: 'container', eid: t.id }); else toast('Research needs a Research Table within reach.'); break; }
         case 'Escape': if (buildModeRef.current) { exitBuild(); break; } if(coreAimRef.current || (r.player.action?.kind==='cast' && !r.player.action.done)){coreAimRef.current=null;setCoreAim(null);inp.current.skill=undefined;inp.current.cancel=true;break;} if (panelRef.current && getKeyboardPick()) { clearSlotInteraction(); setSel(null); break; } if (buildRef.current || reclaimRef.current || repairRef.current || upgradeRef.current) { setUpgradeMode(false); setBuildType(null); setReclaim(false); setRepairMode(false); } else if (panelRef.current) setPanel(null); else setPanel({ kind: 'menu' }); setSel(null); break;
         default: {
           const dm = e.code.match(/^Digit(\d)$/); if (!dm) break;
@@ -596,17 +601,19 @@ export default function Game({
     const cv = cvRef.current; const g = cv?.getContext('2d'); if (!cv || !g) return; g.imageSmoothingEnabled = false;
     const keepCrisp = () => { if (g.imageSmoothingEnabled) g.imageSmoothingEnabled = false; };   // resizing the canvas resets its drawing state
     void pfx.initPfx(); vfxDirector.init();
+    const meter = createFrameMeter(); let meterPrev = 0, meterSim = 0, meterDraw = 0;
     let last = performance.now(); let raf = 0; let uiAcc = 0, prebuildAcc = 1000, ambAcc = 0; let autosavedAt = last, movedAt = last, frameGap = 16.7, frameAt = last; let ended = false;
     const loop = (t: number) => {
       // Cap animation/input physics only; tick catches up autonomous wall time from lastSimAt.
       raf = requestAnimationFrame(loop); const dt = Math.min(50, t - last); last = t; const now = Date.now();
+      const meterOn = !!meterRef.current, meterStart = meterOn ? performance.now() : 0, meterGap = t - meterPrev; meterPrev = t;
       if (!gs.run) { if (!ended) { ended = true; if (!qaMode) save(gs); onRunEnd(); } return; }
       { const ta = touchAim.current, tp = gs.run?.player; if (ta && tp) mouse.current = { x: tp.x - Math.round(cam.x) + ta.x * 56, y: tp.y - Math.round(cam.y) + ta.y * 56 }; }
       const i = inp.current; i.mx = mouse.current.x + Math.round(cam.x); i.my = mouse.current.y + Math.round(cam.y); i.viewX=Math.round(cam.x)+viewInsetX(); i.viewY=Math.round(cam.y)+viewInsetY();   // "in view" for game rules is the 640x360 frame, whatever the window shows
       let simDt = dt; if (hitstop.current > 0) { hitstop.current -= dt; simDt = dt * 0.08; }
       const phaseBefore = phaseOf(gs.run, now);
       const wasDead = gs.run.player.dead;
-      tick(gs, i, simDt, now); i.attackPressed = false; i.roll = false; i.cancel = false; i.skill=undefined; i.skillAim=undefined;
+      { const at = meterOn ? performance.now() : 0; tick(gs, i, simDt, now); if (meterOn) meterSim = performance.now() - at; } i.attackPressed = false; i.roll = false; i.cancel = false; i.skill=undefined; i.skillAim=undefined;
       if (!gs.run) return;
       const phaseAfter = phaseOf(gs.run, now);
       if (!phaseWatch.current || phaseWatch.current.runId !== gs.run.id) phaseWatch.current = { runId: gs.run.id, phase: phaseAfter };
@@ -631,7 +638,7 @@ export default function Game({
         lastCueSeq.current = gs.run.receipts.at(-1)?.seq ?? lastCueSeq.current;
         // ATTENTION: fold one receipt batch into proportional feedback (L3 flares, L5 cinematics) before the feed sees it.
         const runNow = gs.run;
-        const dir = directCues(cues, runNow, type => Object.values(runNow.entities).filter(e => e.kind === 'struct' && e.type === type && (!e.owner || e.owner === 'player')).length <= 1);
+        const dir = directCues(cues, runNow, type => valuesOf(runNow.entities).filter(e => e.kind === 'struct' && e.type === type && (!e.owner || e.owner === 'player')).length <= 1);
         for (const c of dir.cinematics) setCines(cur => cur.some(x => x.id === c.id) ? cur : [...cur, c]);
         if (dir.flares.length) heldFlares.current.push(...dir.flares);
         for (const cue of cues) {
@@ -660,7 +667,9 @@ export default function Game({
       consumeFX(e => { if(!vfxDirector.onEvent(e,gs)) pfxFromSimEvent(e); sfx(e); if(e.type==='spiritDepart'){spiritTarget.current=null;setToasts(t=>t.filter(v=>!v.text.startsWith('Destination set.')));toast('Departed. The cart stays behind.');} else if(e.type==='spiritArrive'){setToasts(t=>t.filter(v=>!v.text.startsWith('Destination set.')&&!v.text.startsWith('Departed.')));toast('Arrived — Signature charge spent.','ok');scheduleSave();} else if (e.type === 'toast') toast(e.text); else if (e.type === 'hitstop') hitstop.current = Math.max(hitstop.current, e.ms); else if (e.type === 'banner') setBanner({ text: e.text, sub: e.sub, id: now }); else if (e.type === 'discover') setBanner({ text: e.name, sub: 'Discovered', id: now }); else if (e.type === 'region') setBanner(b => (b && now - b.id < 2500 ? b : { text: e.name, id: now })); else if (e.type === 'pickup') { fieldActionsRef.current.add('harvested'); scheduleSave(); } else if (e.type === 'struct.destroyed') scheduleSave(); });
       keepCrisp();
       const ghosts = buildModeRef.current && !panelRef.current && !playerAtSea(gs.run) ? hammerFrame(now, i.mx, i.my) : undefined;
-      if (!playerAtSea(gs.run)) draw(g, gs, now, dt, { buildType: buildRef.current, reclaim: reclaimRef.current || repairRef.current || upgradeRef.current, mouseX: i.mx, mouseY: i.my, target: target.current, time: t, working: panelRef.current?.kind === 'container', ghosts, ghostOnly: buildModeRef.current && (!!buildRef.current || isTemplateTool(buildToolRef.current) || !!hammer.current.pick?.edge) });
+      { const at = meterOn ? performance.now() : 0;
+        if (!playerAtSea(gs.run)) draw(g, gs, now, dt, { buildType: buildRef.current, reclaim: reclaimRef.current || repairRef.current || upgradeRef.current, mouseX: i.mx, mouseY: i.my, target: target.current, time: t, working: panelRef.current?.kind === 'container', ghosts, ghostOnly: buildModeRef.current && (!!buildRef.current || isTemplateTool(buildToolRef.current) || !!hammer.current.pick?.edge) });
+        if (meterOn) meterDraw = performance.now() - at; }
       // close container panels when walking away
       const P = panelRef.current; if (P?.eid && gs.run.entities[P.eid]) { const e = gs.run.entities[P.eid]; if ((Math.hypot(e.x - gs.run.player.x, e.y - gs.run.player.y) > 3.4 * TILE || (e.kind === 'struct' && !clearWallLine(gs.run, gs.run.player, e)))) setPanel(null); } else if (P?.eid && !gs.run.entities[P.eid]) setPanel(null);
       // VISUAL ARENA audio: listener follows the camera; music is scheduled at
@@ -680,6 +689,9 @@ export default function Game({
             threatNear: stillMs >= AUTOSAVE_STILL_MS && rr.creatures.some(m => (m.state === 'chase' || m.state === 'attack' || m.state === 'tell') && Math.hypot(m.x - pl.x, m.y - pl.y) < 190) });
           if (when !== 'wait') { autosavedAt = t; if (!qaMode) void saveDetailed(gs, { light: when === 'light' }).then(reportSave); }
         } }
+      // Frame meter (Menu > Display): written straight into its element twice a second; it costs nothing while it is off.
+      if (meterOn) { const reading = meter.add({ gapMs: meterGap, simMs: meterSim, drawMs: meterDraw, workMs: performance.now() - meterStart }); const el = meterRef.current;
+        if (reading && el) el.textContent = frameMeterLine(reading, { view: `${cv.width}×${cv.height} ×${Math.round(stageScaleRef.current * (window.devicePixelRatio || 1) * 100) / 100}`, objects: Object.keys(gs.run.entities).length + gs.run.creatures.length + Object.keys(gs.run.humanWorld?.people ?? {}).length }); }
       ambAcc += dt; if (ambAcc > 1000) {
         ambAcc = 0; setIssues(standingIssues(gs.run));
         // SOUND: background layers, machine and fire loops, body warnings, wildlife and the music mood, all re-derived
@@ -715,12 +727,12 @@ export default function Game({
       const hit = pickPlaced(r, wx, wy, editLayer, upgradeMode); const ents = hit ? [hit] : [];
       if (hit && upgradeMode && shiftHeld) {
         // Every piece of this kind within reach, nearest first; each one is its own upgrade and pays its own cost.
-        const same = Object.values(r.entities).filter(x => x.kind === 'struct' && x.type === hit.type && onActiveFloor(r, x) && Math.hypot(x.x - r.player.x, x.y - r.player.y) <= 4.6 * TILE).sort((a, b) => Math.hypot(a.x - r.player.x, a.y - r.player.y) - Math.hypot(b.x - r.player.x, b.y - r.player.y));
+        const same = valuesOf(r.entities).filter(x => x.kind === 'struct' && x.type === hit.type && onActiveFloor(r, x) && Math.hypot(x.x - r.player.x, x.y - r.player.y) <= 4.6 * TILE).sort((a, b) => Math.hypot(a.x - r.player.x, a.y - r.player.y) - Math.hypot(b.x - r.player.x, b.y - r.player.y));
         let done = 0; for (const x of same) if (quiet('upgradeStructure', { eid: x.id })) done++;
         if (done) { sfx({ type: 'build' }); scheduleSave(); toast(`Upgraded ${done} piece${done === 1 ? '' : 's'}`, 'ok'); rerender(); } else act('upgradeStructure', { eid: hit.id });
       }
       else if (ents[0]) act(upgradeMode ? 'upgradeStructure' : repairMode ? 'repairStructure' : 'reclaim', repairMode ? { eid: ents[0].id, material: shiftHeld ? 'iron_plate' : undefined } : { eid: ents[0].id });
-      else if (reclaim && editLayer === 'auto') { const cart=Object.values(r.entities).find(x=>x.kind==='cart'&&Math.hypot(x.x-wx,x.y-wy)<12); if(cart) act('reclaim',{eid:cart.id}); else toast('No matching structure there.'); }
+      else if (reclaim && editLayer === 'auto') { const cart=valuesOf(r.entities).find(x=>x.kind==='cart'&&Math.hypot(x.x-wx,x.y-wy)<12); if(cart) act('reclaim',{eid:cart.id}); else toast('No matching structure there.'); }
       else toast('No matching structure there. Use G to change layer.'); return;
     }
     const s = activeStack(r);
@@ -781,7 +793,7 @@ export default function Game({
   // approach -> mount -> accelerate -> steer -> stop -> dismount
   const runBikeDemo = useCallback(async () => {
     const rr = gs.run; if (!rr || bikeDemoState) return;
-    const b = Object.values(rr.entities).find(e => e.kind === 'vehicle' && e.vehicle);
+    const b = valuesOf(rr.entities).find(e => e.kind === 'vehicle' && e.vehicle);
     if (!b || !b.vehicle) { toast('Switch to Vehicle preset first.', 'bad'); return; }
     if ((b.hp ?? 0) <= 0) b.hp = BAL.motorbike.maxHp;
     if (b.vehicle.fuel <= 5) b.vehicle.fuel = 80;
@@ -919,7 +931,7 @@ export default function Game({
     }
     return null;
   })();
-  const contacts = !panel && !buildMode && !p.vehicle && r.humanWorld ? Object.values(r.humanWorld.people).filter(h => humanContact(r, h, now)) : [];
+  const contacts = !panel && !buildMode && !p.vehicle && r.humanWorld ? valuesOf(r.humanWorld.people).filter(h => humanContact(r, h, now)) : [];
   if (!panel && !buildMode) nearSurvivorRef.current = contacts.length > 0;
   const nearAnimal = findNearAnimal(r);
   const tgt = target.current; const targetEntity = tgt?.eid ? r.entities[tgt.eid] : undefined;
@@ -977,6 +989,7 @@ export default function Game({
   const coreAimStack = coreAim ? activeStack(r) : undefined;
   const coreAimWhy = coreAim && coreAimStack && coreAimStack.uid === coreAim.uid && ITEMS[coreAimStack.key]?.creatorCore ? coreCastBlock(r, coreAimStack, coreAim.mode, Date.now()) : null;
   return <div style={{ position: 'fixed', inset: 0, cursor: buildMode || buildType || reclaim || repairMode || upgradeMode ? 'cell' : 'crosshair' }} onMouseMove={onMouseMove} onMouseDown={onMouseDown} onMouseUp={onMouseUp} onContextMenu={e => e.preventDefault()}>
+    {vp.frameMeter && <div ref={meterRef} className="frame-meter" data-notr aria-hidden="true">… fps</div>}
     <div ref={stageRef} className={`stage ${touchOn ? 'stage--touch' : ''}`} data-view={`${view.w}x${view.h}`} style={{ width: view.w, height: view.h, transform: `translate(${off.x}px, ${off.y}px) scale(${scale})`, '--hud-zoom': resolveHudScale(scale, vp, touchOn) } as React.CSSProperties}>
       <canvas ref={cvRef} className="px" width={view.w} height={view.h} style={{ width: view.w, height: view.h, imageRendering: 'pixelated' }} />
       {voyage ? <VoyageView trip={voyage} at={r.clock.lastSimAt} onMenu={()=>setPanel({kind:'menu'})} /> : <>
@@ -1033,7 +1046,7 @@ export default function Game({
       {/* TOP-CENTER UNIFIED ATTENTION STACK: Elder Boss -> Airdrop -> Core Aim -> Stage Plaques */}
       <div className="hud hud-col hud-col--center" style={{ left: '50%', transform: 'translateX(-50%)', top: 4, pointerEvents: 'none' }}>
         {engaged && <ElderBossHUD m={engaged} />}
-        {!engaged && !fullScreen && Object.values(r.entities).filter(e => e.kind === 'airdrop' && e.airdrop).map(e => <AirdropCard key={e.id} e={e} now={now} stacks={e.c ? C(r, e.c).slots.filter(Boolean).length : 0} />)}
+        {!engaged && !fullScreen && valuesOf(r.entities).filter(e => e.kind === 'airdrop' && e.airdrop).map(e => <AirdropCard key={e.id} e={e} now={now} stacks={e.c ? C(r, e.c).slots.filter(Boolean).length : 0} />)}
         {coreAim && coreAimWhy && <div className="plate core-aim-chip core-aim-chip--blocked" data-testid="core-aim-blocked">{`${coreAimWhy} · RMB/Esc cancel`}</div>}
         {coreAim && !coreAimWhy && <div className="plate core-aim-chip" data-testid="core-aim-chip">
           {activeStack(r)?.key==='core_meteor' ? (coreAim.mode==='refined'?'Q: targeted meteor':'E: ten meteors in view') : activeStack(r)?.key==='core_dragon' ? (coreAim.mode==='refined'?'Q: fire tornado':'E: collect visible eligible foes') : activeStack(r)?.key==='core_demon' ? (coreAim.mode==='refined'?'Q: stationary beam':spiritTarget.current?.uid===activeStack(r)?.uid?'E: selected map destination':'E: select destination on M map') : activeStack(r)?.key==='core_mjolnir' ? (coreAim.mode==='refined'?'Q: five lightning strikes':'E: electrical attraction') : activeStack(r)?.key==='core_earthmother' ? (coreAim.mode==='refined'?'Q: ten trees on open ground':'E: binding roots and grass') : activeStack(r)?.key==='core_elsa' ? (coreAim.mode==='refined'?'Q: one-second ice ward':'E: freeze visible terrain') : (coreAim.mode==='refined'?'Q: timed bomb · release to throw':'E: burning projectile · release to cast')} · RMB/Esc cancel

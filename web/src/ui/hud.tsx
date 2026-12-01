@@ -356,6 +356,10 @@ export function PresentationPanel() {
         <button className={`btn sm ${p.reduceFlash ? 'gold' : ''}`} aria-pressed={p.reduceFlash} onClick={() => setPrefs({ reduceFlash: !p.reduceFlash })}>Reduce flashes {p.reduceFlash ? 'ON' : 'OFF'}</button>
         <button className={`btn sm ${p.highContrastHud ? 'gold' : ''}`} aria-pressed={p.highContrastHud} onClick={() => setPrefs({ highContrastHud: !p.highContrastHud })}>Solid HUD {p.highContrastHud ? 'ON' : 'OFF'}</button>
       </>)}
+      {group('Frame rate', <>
+        <button className={`btn sm ${p.frameMeter ? 'gold' : ''}`} aria-pressed={!!p.frameMeter} onClick={() => setPrefs({ frameMeter: !p.frameMeter })}>Frame meter {p.frameMeter ? 'ON' : 'OFF'}</button>
+      </>)}
+      <div className="lbl" style={{ fontSize: 8, color: 'var(--muted)', marginTop: 2, lineHeight: '9px' }}>Shows frames per second at the top of the screen, and how much of each frame the game and the drawing take.</div>
     </div>}
     {tab === 'sound' && <div role="tabpanel">
       {row('Music', 'music')}{row('Ambience', 'ambience')}{row('World', 'world')}{row('Combat', 'combat')}{row('Interface', 'ui')}

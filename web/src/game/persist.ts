@@ -18,6 +18,7 @@ import { BAL, SAVE_VERSION, WW, WH, TILE, type GameState, type Stack } from './c
 import { BUILD_KIT_VERSION, convertLegacyKit } from './legacy-walls';
 import { edgePos } from './edges';
 import { OIL_SEEP_AUTHORITY, SEEP_CELL } from './oil-seeps';
+import { valuesOf } from './values';
 const veyraRun = (r: any) => typeof r?.layoutId === 'string' && isVeyra05Layout(r.layoutId);
 /** G1B chest / card case / generator: a real approved source id at its resolved tile, one instance, coherent lifecycle. */
 function g1bEntityOk(r: any, e: any, offscreen: boolean, seen: Set<string>): boolean {
@@ -187,7 +188,7 @@ export function validate(raw: any): GameState | null {
   // Anything else (foreign ids, a partial stamped set, an unknown / future revision) is left for validation to reject.
   if (obj(r.g1b) && obj(r.g1b.far) && obj(r.entities) && obj(r.custody) && r.g1b.layout !== undefined && r.g1b.layout < G1B_LAYOUT_REVISION) {
     try {
-      const had = new Set<string>(); for (const e of [...Object.values(r.entities), ...Object.values(r.g1b.far)] as any[]) if (obj(e) && obj(e.g1b) && typeof e.g1b.sid === 'string') { if (had.has(e.g1b.sid)) return null; had.add(e.g1b.sid); }
+      const had = new Set<string>(); for (const e of [...valuesOf(r.entities), ...Object.values(r.g1b.far)] as any[]) if (obj(e) && obj(e.g1b) && typeof e.g1b.sid === 'string') { if (had.has(e.g1b.sid)) return null; had.add(e.g1b.sid); }
       if (r.g1b.layout === 2) {
         const batch2 = [...G1B_BASE_SOURCE_SITES.map(q => q.id), ...G1B_BATCH2_ECOLOGY.map(q => q.id), ...G1B_FIXTURES.map(q => q.id)];
         if (had.size !== batch2.length || !batch2.every(id => had.has(id))) return null;   // a Batch-2 save must carry exactly the recognized 557+6 set
@@ -208,7 +209,7 @@ export function validate(raw: any): GameState | null {
   // unstamped save (written before the layout stamp existed): recognised by holding exactly the round-1 set
   if (obj(r.g1b) && r.g1b.layout === undefined && obj(r.g1b.far) && obj(r.entities) && obj(r.custody)) {
     try {
-      const had = new Set<string>(); for (const e of [...Object.values(r.entities), ...Object.values(r.g1b.far)] as any[]) if (obj(e) && obj(e.g1b) && typeof e.g1b.sid === 'string') { if (had.has(e.g1b.sid)) return null; had.add(e.g1b.sid); }
+      const had = new Set<string>(); for (const e of [...valuesOf(r.entities), ...Object.values(r.g1b.far)] as any[]) if (obj(e) && obj(e.g1b) && typeof e.g1b.sid === 'string') { if (had.has(e.g1b.sid)) return null; had.add(e.g1b.sid); }
       const round1 = [...G1B_BASE_SOURCE_SITES.map(q => q.id), ...G1B_FIXTURES.map(q => q.id)];
       if (had.size === G1B_SOURCE_SITES.length + G1B_FIXTURES.length) r.g1b.layout = G1B_LAYOUT_REVISION;      // written by this build before the stamp existed
       else if (had.size === round1.length && round1.every(id => had.has(id))) g1bEnsureSources(r);
@@ -257,7 +258,7 @@ export function validate(raw: any): GameState | null {
   }
   // Item set v4: a resident's worn gear is embedded in the human ledger, not in a custody container, so the loop above
   // never sees it. A tool in a resident's hand follows the same rule: same uid, same fraction of durability.
-  if (obj(r.humanWorld) && obj(r.humanWorld.people)) for (const h of Object.values(r.humanWorld.people) as any[]) {
+  if (obj(r.humanWorld) && obj(r.humanWorld.people)) for (const h of valuesOf(r.humanWorld.people) as any[]) {
     if (!obj(h) || !obj(h.equip)) continue;
     for (const st of Object.values(h.equip) as any[]) {
       if (!obj(st) || typeof st.key !== 'string' || !isRetiredLive(st.key) || !has(ITEMS, st.key) || liveItemPer(st.key) !== 1) continue;
@@ -607,11 +608,11 @@ export function validate(raw: any): GameState | null {
     if (e.legacyJobs && (e.kind !== 'bag' || !STRUCTS[e.legacyJobs.stationType]?.station || !jobs(e.legacyJobs.queue, STRUCTS[e.legacyJobs.stationType].station!) || e.legacyJobs.queue.some((j: any) => j.reserved !== undefined))) return null;
   }
   if(r.airdrops!==undefined && (!obj(r.airdrops)||r.airdrops.version!=='airdrop-v1'||!supportsAirdrops(r.layoutId)||r.sourceLayoutVersion!==3||r.airdrops.mapDigest!==r.sourceMap?.mapDigest||r.airdrops.mapDigest!==mapDigest(world)||r.airdrops.seed!==r.seed||r.airdrops.runId!==r.id||r.airdrops.startedAt!==r.startedAt||!integer(r.airdrops.nextIndex)||r.airdrops.nextIndex>BAL.airdropV1.maxEvents||r.airdrops.nextIndex!==Array.from({length:BAL.airdropV1.maxEvents},(_,i)=>airdropTimes(r,i).signalAt).filter(t=>t<=r.clock.lastSimAt).length))return null;
-  if((Object.values(r.entities) as any[]).filter(e=>e.kind==='airdrop').length>1)return null;
+  if((valuesOf(r.entities) as any[]).filter(e=>e.kind==='airdrop').length>1)return null;
   if(r.player.vehicle!==undefined) {const e=r.entities[r.player.vehicle];if(typeof r.player.vehicle!=='string'||!e||e.kind!=='vehicle'||r.player.dead||r.player.pulling||r.spiritTransit||r.player.x!==e.x||r.player.y!==e.y)return null;}
-  if(([...Object.values(r.entities), ...Object.values(r.veyraOffscreenEntities || {})] as any[]).filter(e=>e.kind==='recycler').length>1)return null;
+  if(([...valuesOf(r.entities), ...valuesOf(r.veyraOffscreenEntities || {})] as any[]).filter(e=>e.kind==='recycler').length>1)return null;
   for(const [key,offer] of Object.entries(VENDOR_SPARES)){const stock=r.vendorStock[`spares:${key}`];if(stock!==undefined && (!integer(stock) || stock>offer.stock))return null;}
-  const allValidatedEntities = [...Object.values(r.entities), ...Object.values(r.veyraOffscreenEntities || {})] as any[];
+  const allValidatedEntities = [...valuesOf(r.entities), ...valuesOf(r.veyraOffscreenEntities || {})] as any[];
   // Broken circuits may legitimately refer to removed equipment; never create
   // the missing terminal or refill a tank during validation.
   for(const e of allValidatedEntities){
@@ -800,7 +801,7 @@ export function validate(raw: any): GameState | null {
       ) return null;
     }
   }
-  const activeEnts = veyraWw ? (Object.values(r.entities) as any[]).filter(e => onActiveFloor(r, e)) : (Object.values(r.entities) as any[]);
+  const activeEnts = veyraWw ? (valuesOf(r.entities) as any[]).filter(e => onActiveFloor(r, e)) : (valuesOf(r.entities) as any[]);
   const lootSites = new Set(activeStatics.filter(s => s.kind === 'loot').map(s => s.ty * WW + s.tx));
   if (r.depletedLootSites !== undefined && (!Array.isArray(r.depletedLootSites) || r.depletedLootSites.some((i: any) => !integer(i) || !lootSites.has(i)) || new Set(r.depletedLootSites).size !== r.depletedLootSites.length)) return null;
   if (r.creatorLootV1 !== undefined && (r.creatorLootV1 !== true || !['shipping_fresh','dev_delta_fresh'].includes(r.layoutId) || r.sourceLayoutVersion!==3)) return null;
@@ -1203,7 +1204,7 @@ export async function load(): Promise<LoadResult> {
       if (cm.state !== 'dead') nudgeOffSolidProp(cm, (cm as any).floor ?? 0);
     }
   }
-  const legacy = r && Object.values(r.entities).some(e => e.station?.queue.some(j => j.reserved === undefined) || e.legacyJobs?.queue.length);
+  const legacy = r && valuesOf(r.entities).some(e => e.station?.queue.some(j => j.reserved === undefined) || e.legacyJobs?.queue.length);
   // Say it once per run, not on every boot: the flag is consumed here and persisted by the next save.
   const retiredNotice = !!r?.migrated?.retiredRecipes && !r.migrated.retiredNoticeShown;
   const retired = retiredNotice ? r.migrated!.retiredRecipes! : 0;

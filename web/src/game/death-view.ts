@@ -1,5 +1,6 @@
 import { TILE, type Entity, type RunState, type Stack } from './core';
 import { windowOrigin } from '../veyra05/continuity';
+import { valuesOf } from './values';
 
 /** A bag is bound to a death by the engine alone: `player.deathBag`, written by `killPlayer`, or
  *  (saves from before that field) the death receipt. Never by distance to some other bag.
@@ -29,8 +30,8 @@ export function deathBagView(r: RunState): DeathBagView {
     const tx = Math.floor(r.player.x / TILE), ty = Math.floor(r.player.y / TILE);
     const own = (e: Entity, gx: number, gy: number) => e.kind === 'bag' && e.label === 'Your bag' && !e.owner && !e.parcel && !!e.c
       && Math.floor(e.x / TILE) === gx && Math.floor(e.y / TILE) === gy;
-    const here = Object.values(r.entities).find(e => own(e, tx, ty))
-      ?? Object.values(r.veyraOffscreenEntities ?? {}).find(e => own(e, tx + ox, ty + oy));
+    const here = valuesOf(r.entities).find(e => own(e, tx, ty))
+      ?? valuesOf(r.veyraOffscreenEntities ?? {}).find(e => own(e, tx + ox, ty + oy));
     if (!here) return { status: 'unverified', bagId: null, bag: null, stacks: [], cause: null };
     id = here.id; cause = 'Unknown cause';
   }

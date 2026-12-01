@@ -6,6 +6,7 @@ import { C, OIL_TEXT, oilAvailability, anyAuthorizedOilSource, authorizedOilSour
 import { recoveryFits } from './recycler';
 import { VEYRA_UNSOURCED_INPUTS } from './item-class';
 import { isVeyra05Layout } from '../veyra05/scenes';
+import { valuesOf } from './values';
 
 export type ReadinessState = 'ready' | 'waiting' | 'blocked';
 export type ReadinessCode = 'unknown' | 'dead' | 'resting' | 'expired' | 'busy' | 'materials' |
@@ -32,7 +33,7 @@ const missingLabel = (key: string, have: number, need: number) => `Get ${need - 
 
 /** Select a physically reachable owned station. Pass the returned entity ID to craft, never rely on engine's first-match fallback. */
 export function reachableStations(r: RunState, kind: string): Entity[] {
-  return Object.values(r.entities).filter(e =>
+  return valuesOf(r.entities).filter(e =>
     e.kind === 'struct' && !!e.station && STRUCTS[e.type ?? '']?.station === kind &&
     (e.owner === undefined || e.owner === 'player') && (e.hp ?? 1) > 0 &&
     Math.hypot(e.x - r.player.x, e.y - r.player.y) <= 3 * TILE &&
@@ -44,7 +45,7 @@ export function reachableStations(r: RunState, kind: string): Entity[] {
  *  stations `reachableStations` accepts, without the reach. This is what "unlocked" means on the craft screen. */
 export function ownedStationLevels(r: RunState): Record<string, number> {
   const best: Record<string, number> = {};
-  for (const e of Object.values(r.entities)) {
+  for (const e of valuesOf(r.entities)) {
     if (e.kind !== 'struct' || !e.station || !(e.owner === undefined || e.owner === 'player') || (e.hp ?? 1) <= 0) continue;
     const kind = STRUCTS[e.type ?? '']?.station; if (!kind) continue;
     best[kind] = Math.max(best[kind] ?? 0, e.station.level ?? 1);

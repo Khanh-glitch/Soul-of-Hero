@@ -23,6 +23,7 @@ import { compilePlan, roomAt, type ArchPlan, type CompiledPlan, type CompiledRoo
 import { AUTHORED_SITES } from './arch/sites';
 import { G1B_BASE_SOURCE_SITES, G1B_FIXTURES } from '../game/g1b-sources.generated';
 import { G1B_ECOLOGY_SOURCES } from '../game/g1b-ecology.generated';
+import { valuesOf } from '../game/values';
 /** Tiles procedural furniture must leave alone, per storey: each chest / fixture tile and ONE approach tile beside it.
  *  (Round 1 cleared all four neighbours, which cost 95 props; one approach tile is enough to reach and open a chest.) */
 const G1B_KEEP_CLEAR = new Map<number, [number, number][]>();
@@ -687,7 +688,7 @@ function archiveFloorState(r: RunState, ww: WindowWorld) {
   const store = (r.veyraFloorState ??= {});
   const s = (store[lv] ??= { sources: {}, doors: {} });
   s.sources = { ...r.sources };
-  for (const e of Object.values(r.entities)) {
+  for (const e of valuesOf(r.entities)) {
     if (e.kind === 'door' && e.tx !== undefined && entityFloor(e) === lv) {
       s.doors[`${e.tx},${e.ty}`] = !!e.open;
     }
@@ -728,7 +729,7 @@ export function applyFloor(gs: GameState, ww: WindowWorld, stack: FloorStack, le
   // Instantiate this floor's authored statics once; preserve prior door/loot/cash state
   for (const s of w.statics) {
     if (s.kind === 'loot' && depleted.has(s.ty * WW + s.tx)) continue;
-    const exists = Object.values(r.entities).some(e => e.tx === s.tx && e.ty === s.ty && e.kind === s.kind && entityFloor(e) === level);
+    const exists = valuesOf(r.entities).some(e => e.tx === s.tx && e.ty === s.ty && e.kind === s.kind && entityFloor(e) === level);
     if (exists) continue;
     const doorOpen = s.kind === 'door' ? !!store?.doors?.[`${s.tx},${s.ty}`] : false;
     const e = instantiateVeyraStatic(r, s, level, doorOpen);

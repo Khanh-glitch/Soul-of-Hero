@@ -3,6 +3,7 @@ import { CREATURES, SOURCES, PRIMORDIAL_ELDERS, PRIMORDIAL_TO_LEGACY_DOMAIN, ELD
 import { U, FRAME_W, FRAME_H, auToTile } from './frame';
 import { activeFloor, authoredPlan, type Level } from './floors';
 import type { WindowWorld } from './window';
+import { valuesOf } from '../game/values';
 
 export interface HabitatAnchorSpec {
   species: string;
@@ -137,7 +138,7 @@ function sampleWalkableLocalTile(
 
     // Respect territory cabinet spawn exclusion
     let nearClaim = false;
-    for (const e of Object.values(r.entities)) {
+    for (const e of valuesOf(r.entities)) {
       if (e.kind === 'struct' && e.type === 'claim' && e.tx !== undefined && e.ty !== undefined) {
         if (Math.hypot(e.tx - lx, e.ty - ly) < BAL.economy.claimSpawnExclusionTiles) {
           nearClaim = true;

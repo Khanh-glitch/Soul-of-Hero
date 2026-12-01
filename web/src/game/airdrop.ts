@@ -1,6 +1,7 @@
 /** Provisional Web adapter, not a certified Map landing contract. */
 import {BAL,HOUR,TILE,WW,WH,T,hash2,type RunState} from './core';
 import {getWorld,type World} from './world';
+import { valuesOf } from './values';
 
 export function airdropArea(tx:number,ty:number):string {const x=Math.min(2,Math.floor(tx*3/WW)),y=Math.min(2,Math.floor(ty*3/WH));return [['northwest','north','northeast'],['west','central','east'],['southwest','south','southeast']][y][x]+' sector';}
 export const supportsAirdrops=(layout:string)=>layout==='shipping_fresh'||layout==='dev_delta_fresh';
@@ -28,7 +29,7 @@ export function chooseAirdropSite(r:RunState,index:number,grid:Uint8Array):{tx:n
   const blocked=(i:number)=>[1,2,3,5].includes(grid[i]);if(blocked(start))return null;
   const seen=new Uint8Array(WW*WH),q=new Int32Array(WW*WH);let head=0,tail=0;q[tail++]=start;seen[start]=1;
   while(head<tail){const i=q[head++],x=i%WW,y=Math.floor(i/WW);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx<1||ny<1||nx>=WW-1||ny>=WH-1)continue;const j=ny*WW+nx;if(!seen[j]&&!blocked(j)){seen[j]=1;q[tail++]=j;}}}
-  const occupied=new Set(Object.values(r.entities).map(e=>Math.floor(e.y/TILE)*WW+Math.floor(e.x/TILE)));const radius=BAL.airdropV1.clearanceTiles;let best=-1,score=Infinity;const salt=eventHash(r,index);
+  const occupied=new Set(valuesOf(r.entities).map(e=>Math.floor(e.y/TILE)*WW+Math.floor(e.x/TILE)));const radius=BAL.airdropV1.clearanceTiles;let best=-1,score=Infinity;const salt=eventHash(r,index);
   for(let y=2;y<WH-2;y++)for(let x=2;x<WW-2;x++){const i=y*WW+x;if(!seen[i]||!airdropStaticEligible(w,x,y))continue;let ok=true;for(let dy=-radius;dy<=radius&&ok;dy++)for(let dx=-radius;dx<=radius;dx++){const j=(y+dy)*WW+x+dx;if(blocked(j)||occupied.has(j)){ok=false;break;}}if(!ok)continue;const h=hash2(x,y,salt);if(h<score){best=i;score=h;}}
   return best<0?null:{tx:best%WW,ty:Math.floor(best/WW)};
 }

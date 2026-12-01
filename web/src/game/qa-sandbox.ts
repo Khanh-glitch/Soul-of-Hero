@@ -17,6 +17,7 @@ import { supportsAirdrops } from './airdrop';
 import { U05_WORLD_LAYOUT_ID, isVeyra05Layout } from '../veyra05/scenes';
 import { getWindowWorld } from '../veyra05/window';
 import { syncFloor } from '../veyra05/floors';
+import { valuesOf } from './values';
 
 export type QaPresetId =
   | 'fresh'
@@ -105,7 +106,7 @@ function qaGroundOk(r: RunState, tx: number, ty: number, occupied?: Set<string>)
   return !(occupied ?? qaOccupied(r)).has(`${tx},${ty}`);
 }
 function qaOccupied(r: RunState): Set<string> {
-  return new Set(Object.values(r.entities).map(e => `${Math.floor(e.x / TILE)},${Math.floor(e.y / TILE)}`));
+  return new Set(valuesOf(r.entities).map(e => `${Math.floor(e.x / TILE)},${Math.floor(e.y / TILE)}`));
 }
 
 /** Tiles the player can walk to from (sx, sy) without leaving a box of `box` tiles around it. */
@@ -410,7 +411,7 @@ function provisionVehicles(gs: GameState, r: RunState, now: number) {
     if (bike) break;
     if (!vehicleClear(r, spot.x, spot.y, undefined, 'parking') || !vehicleClear(r, spot.x, spot.y, undefined, 'passable') || !vehicleExitPoint(r, spot.x, spot.y)) continue;
     const res = qaAction(gs, 'placeMotorbike', { x: spot.x, y: spot.y }, now);
-    if (res.ok) bike = Object.values(r.entities).find(e => e.kind === 'vehicle' && e.vehicle);
+    if (res.ok) bike = valuesOf(r.entities).find(e => e.kind === 'vehicle' && e.vehicle);
   }
   if (bike?.vehicle) {
     for (let i = 0; i < 2; i++) qaAction(gs, 'vehicleRefuel', { eid: bike.id }, now + i);
@@ -424,7 +425,7 @@ function provisionVehicles(gs: GameState, r: RunState, now: number) {
     if (cart) break;
     if (!farFromBike(spot.x, spot.y, 40)) continue;
     const res = qaAction(gs, 'placeCart', { x: spot.x, y: spot.y }, now + 4);
-    if (res.ok) cart = Object.values(r.entities).find(e => e.kind === 'cart');
+    if (res.ok) cart = valuesOf(r.entities).find(e => e.kind === 'cart');
   }
   if (cart?.c) addItem(r, cart.c, 'wood', 20);
   // The bike must still be mountable after the cart landed; otherwise the setup is reported, never faked.
@@ -743,7 +744,7 @@ export function triggerQaEvent(
       return { banner: { text: 'AIRDROP DESCENDING', sub: 'Watch the chute touchdown nearby · unlocks in 14s' } };
     }
     case 'unlock_airdrop': {
-      const ad = Object.values(r.entities).find(e => e.kind === 'airdrop' && e.airdrop);
+      const ad = valuesOf(r.entities).find(e => e.kind === 'airdrop' && e.airdrop);
       if (ad?.airdrop) {
         ad.airdrop.phase = 'open';
         ad.airdrop.landAt = now - 5000;
@@ -757,7 +758,7 @@ export function triggerQaEvent(
       return {};
     }
     case 'bike_states': {
-      const bike = Object.values(r.entities).find(e => e.kind === 'vehicle' && e.vehicle);
+      const bike = valuesOf(r.entities).find(e => e.kind === 'vehicle' && e.vehicle);
       if (bike?.vehicle) {
         if ((bike.hp ?? 0) <= 0) { bike.hp = BAL.motorbike.maxHp; bike.vehicle.fuel = 80; }
         else if (bike.vehicle.fuel > 0) { bike.vehicle.fuel = 0; }
@@ -770,7 +771,7 @@ export function triggerQaEvent(
 
 /** Helper to mount/dismount or cycle states cleanly in QA Animation Lab. */
 export function qaCycleBikeState(r: RunState): string {
-  const bike = Object.values(r.entities).find(e => e.kind === 'vehicle' && e.vehicle);
+  const bike = valuesOf(r.entities).find(e => e.kind === 'vehicle' && e.vehicle);
   if (!bike?.vehicle) return 'No bike deployed';
   if ((bike.hp ?? 0) <= 0) { bike.hp = BAL.motorbike.maxHp; bike.vehicle.fuel = 80; return 'READY (Fueled & Sound)'; }
   if (bike.vehicle.fuel > 0) { bike.vehicle.fuel = 0; return 'OUT OF FUEL (Dry Tank)'; }

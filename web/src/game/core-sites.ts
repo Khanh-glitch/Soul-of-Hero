@@ -4,12 +4,13 @@ import {blockGrid,clearPhysicalLine,effTile,entsAt,veyraOpenGround,propArtGrid} 
 import {boxHasPoint,boxMeetsRect} from '../veyra05/prop-collision';
 import {activeFloor} from '../veyra05/floors';
 import {edgeSolidPoint} from './edges';
+import { valuesOf } from './values';
 const tileOf=(v:number)=>Math.floor(v/TILE);
 export function solidFor(r: RunState, x: number, y: number, who: 'player' | 'creature' | 'cart') {
   const tx = tileOf(x), ty = tileOf(y); if (tx < 0 || ty < 0 || tx >= WW || ty >= WH) return true;
   const b = blockGrid(r)[ty * WW + tx];
   if (edgeSolidPoint(r, x, y)) return true;   // the 3 px strip of a thin wall, a fence or a closed door on a tile border
-  if((who==='cart'||(who==='player'&&!r.player.vehicle)) && Object.values(r.entities).some(e=>e.kind==='vehicle' && Math.hypot(e.x-x,e.y-y)<BAL.motorbike.radius))return true;
+  if((who==='cart'||(who==='player'&&!r.player.vehicle)) && valuesOf(r.entities).some(e=>e.kind==='vehicle' && Math.hypot(e.x-x,e.y-y)<BAL.motorbike.radius))return true;
   // Authored cargo constraints are additional to live collision, not a
   // substitute for opening a physical door or clearing a physical object.
   const w = getWorld(); const i=ty*WW+tx;

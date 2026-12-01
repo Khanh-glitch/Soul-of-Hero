@@ -4,6 +4,7 @@ import { C, connectedPower, countItem, industrialStatus } from '../game/engine';
 import { FURNACE_LINING, INDUSTRIAL_MODULE, ITEMS, STRUCTS, WORKBENCH_UPGRADE, WORKBENCH_UPGRADE_III } from '../game/catalog';
 import { reachableStations } from '../game/action-readiness';
 import { Icon, type Api } from './common';
+import { valuesOf } from '../game/values';
 
 function Inputs({ api, list }: { api: Api; list: [string, number][] }) {
   const r = api.gs.run!;
@@ -24,7 +25,7 @@ export function StationService({ api, e }: { api: Api; e: Entity }) {
   const upgrade = level === 1 ? WORKBENCH_UPGRADE : WORKBENCH_UPGRADE_III;
   const liningBench = furnace ? reachableStations(r, 'workbench').find(b => (b.station?.level ?? 1) >= FURNACE_LINING.benchLevel && Math.hypot(b.x - e.x, b.y - e.y) <= 3 * TILE) : null;
   const gear = C(r, 'inv').slots.map((s, slot) => ({ s, slot })).filter(({ s }) => s && s.qty === 1 && (ITEMS[s.key].repair || ITEMS[s.key].salvage));
-  const gens = bench ? Object.values(r.entities).filter(g => g.basePower && (g.owner === undefined || g.owner === 'player') && connectedPower(r, g, e)) : [];
+  const gens = bench ? valuesOf(r.entities).filter(g => g.basePower && (g.owner === undefined || g.owner === 'player') && connectedPower(r, g, e)) : [];
 
   return <div className={`station-service station-service--${e.type} scroll`}>
     {bench && <>

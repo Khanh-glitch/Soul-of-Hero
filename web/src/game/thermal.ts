@@ -6,6 +6,7 @@ import { BAL, T, dist, type Entity, type RunState } from './core';
 import { ITEMS, STRUCTS } from './catalog';
 import { C, owned, clearSegment } from './engine';
 import { climateAt, type Season } from './calendar';
+import { valuesOf } from './values';
 
 export type HeaterKind = 'campfire' | 'furnace';
 
@@ -74,7 +75,7 @@ export function heaterStatus(r: RunState, e: Entity): HeaterStatus | null {
 /** Only real, owned, living, in-range heaters with a line of sight (no solid wall between) count. */
 export function heatersInReach(r: RunState, env: { x: number; y: number }): { e: Entity; st: HeaterStatus }[] {
   const out: { e: Entity; st: HeaterStatus }[] = [];
-  for (const e of Object.values(r.entities)) {
+  for (const e of valuesOf(r.entities)) {
     if (e.kind !== 'struct' || !e.station || !e.type || !STRUCTS[e.type]?.warmth) continue;
     if (!owned(e) || (e.hp ?? 0) <= 0) continue;
     if (dist(e.x, e.y, env.x, env.y) >= K().sources.campfireBurning.radiusPx) continue;
@@ -207,7 +208,7 @@ export interface ThermalStatusView {
 /** Heaters within the same radius the evaluator uses, including the ones a wall blocks (shown, never counted). */
 export function heaterRows(r: RunState, env: { x: number; y: number }): HeaterRow[] {
   const rows: HeaterRow[] = [];
-  for (const e of Object.values(r.entities)) {
+  for (const e of valuesOf(r.entities)) {
     if (e.kind !== 'struct' || !e.station || !e.type || !STRUCTS[e.type]?.warmth) continue;
     if (!owned(e) || (e.hp ?? 0) <= 0) continue;
     if (dist(e.x, e.y, env.x, env.y) >= K().sources.campfireBurning.radiusPx) continue;

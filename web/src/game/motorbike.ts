@@ -4,6 +4,7 @@ import { BAL, TILE, WW, WH, T, type RunState } from './core';
 import { getWorld } from './world';
 import { blockGrid, effTile, clearPhysicalLine, veyraOpenGround } from './engine';
 import { edgeBoxHit } from './edges';
+import { valuesOf } from './values';
 
 export function vehicleCell(r:RunState,x:number,y:number,mode:'passable'|'parking'|'exit'='passable'):boolean {
   const w=getWorld(r.layoutId||'shipping'),v=w.vehicleGeometry,tx=Math.floor(x/TILE),ty=Math.floor(y/TILE);
@@ -18,7 +19,7 @@ export function vehicleClear(r:RunState,x:number,y:number,ignore?:string,mode:'p
   const radius=BAL.motorbike.radius;
   if(![[-radius,-radius],[-radius,radius],[radius,-radius],[radius,radius],[0,0]].every(([dx,dy])=>vehicleCell(r,x+dx,y+dy,mode)))return false;
   if(edgeBoxHit(r,x-radius,y-radius,x+radius,y+radius))return false;   // a thin wall, a fence or a closed door stops a bike
-  return !Object.values(r.entities).some(e=>e.id!==ignore && (e.kind==='vehicle'||e.kind==='cart') && Math.hypot(e.x-x,e.y-y)<radius*2);
+  return !valuesOf(r.entities).some(e=>e.id!==ignore && (e.kind==='vehicle'||e.kind==='cart') && Math.hypot(e.x-x,e.y-y)<radius*2);
 }
 
 /** A reachable dry exit is required at deployment and on the driven path. */
@@ -27,5 +28,5 @@ export function vehicleExitPoint(r:RunState,x:number,y:number,ignore?:string):{x
   return points.map(([dx,dy])=>({x:x+dx,y:y+dy})).find(q=>
     [[-3,-3],[-3,3],[3,-3],[3,3]].every(([dx,dy])=>vehicleCell(r,q.x+dx,q.y+dy,'exit')) &&
     clearPhysicalLine(r,{x,y},q,true) &&
-    !Object.values(r.entities).some(o=>o.id!==ignore&&(o.kind==='vehicle'||o.kind==='cart')&&Math.hypot(o.x-q.x,o.y-q.y)<10));
+    !valuesOf(r.entities).some(o=>o.id!==ignore&&(o.kind==='vehicle'||o.kind==='cart')&&Math.hypot(o.x-q.x,o.y-q.y)<10));
 }

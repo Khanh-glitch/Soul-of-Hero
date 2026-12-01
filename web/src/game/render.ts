@@ -23,6 +23,7 @@ import { effTile, sourceAt, darkness, weatherAt, isRagnarok, entsAt, buildReason
 import { airdropView } from './airdrop';
 import { lootSpriteKey } from './loot-ecology';
 import { vehicleView, vehicleVisualKey, refineryStateKey, pumpStateKey } from './industrial-art';
+import { valuesOf } from './values';
 const lootFamilyCache = new WeakMap<object, string | null>();
 /** B04-P4: the physical family sprite of a classed cache (memoised per entity; unclassed crates keep the generic art). */
 function lootFamilySprite(r: RunState, e: Entity): string | null {
@@ -277,7 +278,7 @@ export function draw(g: CanvasRenderingContext2D, gs: GameState, now: number, dt
     const col = tr.s === T.SNOW ? `rgba(65,85,120,${a + 0.25})` : tr.s === T.SAND ? `rgba(150,120,80,${a})` : tr.s === T.MARSH ? `rgba(30,30,20,${a + 0.1})` : tr.s === T.ASH ? `rgba(20,16,18,${a})` : tr.s === T.ROAD ? `rgba(90,60,40,${a * 0.7})` : `rgba(30,60,25,${a * 0.8})`;
     g.fillStyle = col; const px = Math.round(tr.x + Math.cos(tr.a + Math.PI / 2) * 1.5 * ((tr.t / 100) % 2 > 1 ? 1 : -1)), py = Math.round(tr.y); g.fillRect(px, py, 4, 2); g.fillRect(px + 1, py - 2, 2, 2); }
   // ground layer structures
-  const ents = Object.values(r.entities).filter(e => onActiveFloor(r, e));
+  const ents = valuesOf(r.entities).filter(e => onActiveFloor(r, e));
   // Coverage is world geometry, not part of the culled cabinet sprite. Canvas clips it to the viewport.
   if (o.buildType || o.reclaim) {
     const R=BAL.economy.claimRadius*TILE;
@@ -316,7 +317,7 @@ export function draw(g: CanvasRenderingContext2D, gs: GameState, now: number, dt
   // Humans — projected from the authoritative HumanWorld ledger, drawn once per actor.
   if (r.humanWorld) {
     const [ox, oy] = isVeyra05Layout(r.layoutId || '') ? windowOrigin(r) : [0, 0];
-    for (const h of Object.values(r.humanWorld.people)) {
+    for (const h of valuesOf(r.humanWorld.people)) {
       if (h.state === 'EVACUATED') continue;
       if (h.floor !== activeFloor(r)) continue;
       const pos = humanWorldPosition(h, now);

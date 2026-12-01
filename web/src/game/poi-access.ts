@@ -4,6 +4,7 @@ import { getWorld, type PoiDoorContract, type World } from './world';
 import { cardItemForClass, isAccessCard } from './final-item-set';
 import { ITEMS } from './catalog';
 import { edgeRect } from './edges';
+import { valuesOf } from './values';
 
 /** Binds a run to this gameplay adapter's geometry interpretation, independently of Map's digest. */
 export function poiContractDigest(w:World):string|undefined {
@@ -20,7 +21,7 @@ export function poiGeneratorContract(r:RunState,e:Entity):boolean {
 }
 export function poiGenerator(r:RunState, d:PoiDoorContract):Entity|undefined {
   if(!d.generator)return;
-  return Object.values(r.entities).find(e=>e.kind==='gen'&&e.tx===d.generator!.tx&&e.ty===d.generator!.ty);
+  return valuesOf(r.entities).find(e=>e.kind==='gen'&&e.tx===d.generator!.tx&&e.ty===d.generator!.ty);
 }
 export function poiPowered(r:RunState,d:PoiDoorContract,now:number):boolean {
   const g=poiGenerator(r,d);return !!g?.poiPower && g.power===1 && g.poiPower.expiresAt>now;
@@ -38,13 +39,13 @@ export function doorwayOccupied(r:RunState,e:Entity):boolean {
   const [ox,oy] = r.sourceMap?.veyra?.originAu ? [Math.round(r.sourceMap.veyra.originAu[0] / 0.5), Math.round(r.sourceMap.veyra.originAu[1] / 0.5)] : [0,0];
   const humans = Object.values((r as any).humanWorld?.people ?? {}) as {gx:number;gy:number;floor:number;state:string}[];
   const humanInDoor = humans.some(h => h.state !== 'DEAD' && h.state !== 'EVACUATED' && h.floor === (r.veyraFloor ?? 0) && Math.abs((h.gx-ox+0.5)*TILE-e.x)<TILE*.75 && Math.abs((h.gy-oy+0.5)*TILE-e.y)<TILE*.75);
-  return (!r.player.dead&&inDoor(r.player)) || r.creatures.some(c=>c.state!=='dead'&&((c as any).floor??0)===(r.veyraFloor??0)&&inDoor(c)) || Object.values(r.entities).some(o=>((o as any).floor??0)===(r.veyraFloor??0)&&(o.kind==='cart'||o.kind==='vehicle')&&inDoor(o)) || humanInDoor;
+  return (!r.player.dead&&inDoor(r.player)) || r.creatures.some(c=>c.state!=='dead'&&((c as any).floor??0)===(r.veyraFloor??0)&&inDoor(c)) || valuesOf(r.entities).some(o=>((o as any).floor??0)===(r.veyraFloor??0)&&(o.kind==='cart'||o.kind==='vehicle')&&inDoor(o)) || humanInDoor;
 }
 /** Idempotent chronological expiry; an occupied aperture remains open until clear. */
 export function advancePoiAccess(r:RunState,now:number):{closed:string[];expired:string[]} {
   const closed:string[]=[],expired:string[]=[];
-  for(const g of Object.values(r.entities))if(g.poiPower&&g.power===1&&g.poiPower.expiresAt<=now){g.power=0;expired.push(g.id);}
-  for(const e of Object.values(r.entities))if(e.kind==='door'&&e.open&&e.poiDoor){
+  for(const g of valuesOf(r.entities))if(g.poiPower&&g.power===1&&g.poiPower.expiresAt<=now){g.power=0;expired.push(g.id);}
+  for(const e of valuesOf(r.entities))if(e.kind==='door'&&e.open&&e.poiDoor){
     const d=poiDoorContract(r,e);if(!d)continue;
     const due=e.poiDoor.closeAt<=now || d.requirement==='power'&&!poiPowered(r,d,now);
     if(due&&!doorwayOccupied(r,e)){e.open=false;closed.push(e.id);}
