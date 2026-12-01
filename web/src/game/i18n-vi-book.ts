@@ -2165,10 +2165,15 @@ Saved game => Bản lưu
 One run at a time. => Mỗi lần chỉ chơi một ván.
 Abandon this run… => Bỏ ván này…
 Abandon this run? => Bỏ ván này?
-The 14 days of this run are over. Continue to see how it ended. => 14 ngày của ván này đã hết. Bấm Chơi tiếp để xem nó kết thúc ra sao.
+The 14 days are over. Continue to see how it ended, or => 14 ngày đã hết. Bấm Chơi tiếp để xem ván kết thúc ra sao, hoặc
+The 14 days of this run are over. Continue shows how it ended; closing it skips that wait. => 14 ngày của ván này đã hết. Chơi tiếp sẽ cho xem ván kết thúc ra sao; đóng ván thì không phải chờ.
+Close this run… => Đóng ván này…
+Close this run? => Đóng ván này?
+Confirm close => Xác nhận đóng ván
+Closing wipes all run items, home and unsecured cash. => Đóng ván sẽ xóa hết đồ, nhà và tiền chưa cất giữ của ván này.
+Secured cash, achievements and the run history stay in your profile. The run is listed there as lost to Ragnarok. => Tiền đã cất, thành tựu và lịch sử các ván vẫn ở trong hồ sơ. Ván này được ghi ở đó là bị Ragnarok nuốt.
 The {n} days have run out · away {} => {1} ngày đã hết · đã vắng {2}
 Build {} => Bản dựng {1}
-Ending the run… => Đang kết thúc ván…
 # how to play
 The 14 days => 14 ngày
 Keyboard and mouse => Bàn phím và chuột
@@ -2231,10 +2236,11 @@ Backup restored. => Đã khôi phục từ tệp sao lưu.
 Backup restored. Some notes in it could not be stored: the storage of this browser is full. => Đã khôi phục từ tệp sao lưu. Một số ghi chú trong tệp không lưu được vì bộ nhớ của trình duyệt này đã đầy.
 # abandon from the title
 Secured cash, achievements and the run history stay in your profile. The run is listed there as abandoned. => Tiền đã cất, thành tựu và lịch sử các ván vẫn ở trong hồ sơ. Ván này được ghi ở đó là đã bỏ.
-The time you were away is worked out first, as for Continue; then the run ends. => Game tính phần thời gian bạn vắng mặt trước, giống như khi Chơi tiếp; sau đó ván mới kết thúc.
+The run ends at once, as it was last saved. The time you were away is not worked out. => Ván kết thúc ngay, đúng như lần lưu gần nhất. Game không tính phần thời gian bạn vắng mặt.
+Run abandoned. You can start a new run. => Đã bỏ ván. Bạn có thể bắt đầu ván mới.
+The run is closed: its 14 days were over. You can start a new run. => Đã đóng ván: 14 ngày của ván đã hết. Bạn có thể bắt đầu ván mới.
 This cannot be undone. => Không hoàn tác được.
 The run was not abandoned. It is saved as it stands now. {} => Chưa bỏ được ván. Ván được lưu đúng như hiện giờ. {1}
-The run was not abandoned. Your previous save is unchanged. {} => Chưa bỏ được ván. Bản lưu trước của bạn vẫn nguyên. {1}
 RUN CHRONICLE · THE RUN HAS ENDED => NHẬT KÝ VÁN CHƠI · VÁN ĐÃ KẾT THÚC
 # Round 14 (release check): lines that were still shown in English.
 # "Parts" is an item name and stays as it is.

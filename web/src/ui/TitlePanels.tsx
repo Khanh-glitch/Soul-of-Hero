@@ -173,7 +173,10 @@ export function SavePanel({ gs, lang, onBack, onAbandon, onRestore, click }: {
       {gs.run && !picked && <>
         {heading('Run in progress')}
         {runIsOver(gs.run, now)
-          ? <div style={{ fontSize: 11, lineHeight: 1.25 }}>The 14 days of this run are over. Continue to see how it ended.</div>
+          ? <div className="flex items-center gap-2" style={{ marginTop: 3 }}>
+              <button className="btn danger" style={{ fontSize: 12, flex: 'none' }} onClick={() => { click(); onAbandon(); }}>Close this run…</button>
+              <span style={{ fontSize: 11, lineHeight: 1.25 }}>The 14 days of this run are over. Continue shows how it ended; closing it skips that wait.</span>
+            </div>
           : <div className="flex items-center gap-2" style={{ marginTop: 3 }}>
               <button className="btn danger" style={{ fontSize: 12, flex: 'none' }} onClick={() => { click(); onAbandon(); }}>Abandon this run…</button>
               <span style={{ fontSize: 10, lineHeight: 1.2, color: 'var(--muted)' }}>Ends the run without opening the game. You are asked once more.</span>
@@ -187,16 +190,19 @@ export function SavePanel({ gs, lang, onBack, onAbandon, onRestore, click }: {
 export function AbandonPanel({ gs, onBack, onConfirm }: { gs: GameState; onBack: () => void; onConfirm: () => void }) {
   const run = gs.run; const now = Date.now();
   if (!run) return null;
-  const away = now - run.clock.lastSimAt;
-  return <Shell title="Abandon this run?" onBack={onBack} style={{ left: 140, top: 60, width: 360 }}>
+  // A run whose 14 days are over cannot be abandoned any more; it can be closed without the wait of Continue.
+  const over = runIsOver(run, now);
+  return <Shell title={over ? 'Close this run?' : 'Abandon this run?'} onBack={onBack} style={{ left: 140, top: 60, width: 360 }}>
     <div style={{ marginTop: 4 }}><SaveSummary gs={gs} now={now} /></div>
-    <div style={{ fontSize: 12, lineHeight: 1.25, color: 'var(--warn)', marginTop: 6 }}>Abandon wipes all run items, home and unsecured cash.</div>
-    <div style={{ fontSize: 11, lineHeight: 1.25, marginTop: 3 }}>Secured cash, achievements and the run history stay in your profile. The run is listed there as abandoned.</div>
-    {away >= 120000 && <div style={{ fontSize: 11, lineHeight: 1.25, marginTop: 3, color: 'var(--muted)' }}>The time you were away is worked out first, as for Continue; then the run ends.</div>}
+    <div style={{ fontSize: 12, lineHeight: 1.25, color: 'var(--warn)', marginTop: 6 }}>{over ? 'Closing wipes all run items, home and unsecured cash.' : 'Abandon wipes all run items, home and unsecured cash.'}</div>
+    <div style={{ fontSize: 11, lineHeight: 1.25, marginTop: 3 }}>{over
+      ? 'Secured cash, achievements and the run history stay in your profile. The run is listed there as lost to Ragnarok.'
+      : 'Secured cash, achievements and the run history stay in your profile. The run is listed there as abandoned.'}</div>
+    <div style={{ fontSize: 11, lineHeight: 1.25, marginTop: 3, color: 'var(--muted)' }}>The run ends at once, as it was last saved. The time you were away is not worked out.</div>
     <div className="rule" style={{ margin: '8px 0 6px' }} />
     <div className="flex justify-between items-center">
       <span style={{ fontSize: 10, color: 'var(--muted)' }}>This cannot be undone.</span>
-      <button className="btn danger" style={{ fontSize: 12 }} onClick={onConfirm}>Confirm abandon</button>
+      <button className="btn danger" style={{ fontSize: 12 }} onClick={onConfirm}>{over ? 'Confirm close' : 'Confirm abandon'}</button>
     </div>
   </Shell>;
 }

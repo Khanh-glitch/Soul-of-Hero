@@ -740,6 +740,7 @@ Sửa kèm: nhật ký của một ván bị bỏ trước đây mang tiêu đ�
 
 1. **Khôi phục không quay ngược thời gian.** Đồng hồ của ván chạy theo giờ thật. Một ván khôi phục từ tệp sao lưu ba ngày trước sẽ tiếp tục từ bây giờ, như thể người chơi đã vắng ba ngày. Tệp sao lưu của một ván đã quá 14 ngày chỉ mở ra phần kết thúc của ván đó. Bảng hỏi lại có ghi điều này.
 2. **Bỏ ván sau khi vắng lâu vẫn phải chờ.** Game tính xong quãng thời gian vắng mặt (như khi bấm Chơi tiếp) rồi mới kết thúc ván, để kết quả giống hệt bỏ ván từ trong game. Trên máy kiểm: vắng 30 phút thì từ lúc xác nhận tới lúc hiện nhật ký là 23 giây (một lần đo). Vắng nhiều giờ sẽ lâu như Chơi tiếp. Trong lúc chờ có nút "Về màn hình chính" để thôi; khi đó ván chưa bị bỏ.
+   > **Cập nhật 01/12/2026:** luật này đã đổi theo yêu cầu sau buổi chơi thử. Bỏ ván từ màn hình chính nay kết thúc ván **ngay**, theo bản lưu gần nhất, không tính quãng vắng mặt; ván đã hết 14 ngày có nút "Đóng ván này…". Xem `web/ref/bible.md` §8.6, dòng 01/12/2026. Các dòng về bỏ ván ở mục này (bảng, số đo 23 giây, câu "14 ngày của ván này đã hết…") mô tả bản cũ.
 
 ### Kiểm thử
 
