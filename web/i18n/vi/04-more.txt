@@ -293,3 +293,13 @@ Soil water => Nước trong đất
 Scorched soil slows growth. => Đất cháy sém làm cây lớn chậm.
 Cold frame + raised soil: => Khung giữ ấm + đất đắp cao:
 Restore: 2 fiber + 1 Bitterleaf => Phục hồi: 2 sợi + 1 Bitterleaf
+# ---- craft order: tiers, and what is not unlocked yet (01/12/2026) ----
+Tier {n} => Bậc {1}
+Not unlocked yet => Chưa mở khóa
+× Not unlocked yet => × Chưa mở khóa
+Build a {N} first => Hãy dựng {1} trước
+Build an {N} first => Hãy dựng {1} trước
+Upgrade a {N} to level {n} first => Hãy nâng {1} lên cấp {2} trước
+Upgrade an {N} to level {n} first => Hãy nâng {1} lên cấp {2} trước
+No oil site in this world => Thế giới này không có mỏ dầu
+An ingredient has no source on this island => Có nguyên liệu chưa có nguồn trên đảo này
