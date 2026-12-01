@@ -8,6 +8,7 @@ import { connectedWorkLight,hasPowerFuel,authoredStationFootprint,globalCellTile
 import { VEYRA_RECYCLER_SITE } from './world';
 import { recoveryPlan, recoveryPlanFor } from './recycler';
 import type { HumanRecord, HumanWorld } from './humanworld';
+import { valuesOf } from './values';
 export type HumanJobKind = 'cook' | 'recycle' | 'repair_item' | 'garden' | 'medical' | 'engineer' | 'build' | 'guard';
 export interface HumanWorkTask {
   kind: HumanJobKind; entityId?: string; patientId?: string; itemUid?: string;
@@ -500,7 +501,7 @@ export function executeHumanWork(r: RunState, hw: HumanWorld, h: HumanRecord, no
     const lx=site.tx-ox,ly=site.ty-oy,local=site.floor===(r.veyraFloor??0)&&lx>=0&&lx<WW&&ly>=0&&ly<WH;
     const authored=cell.cls===2 && authoredStationFootprint(comm.poi,site.type,site.tx,site.ty,site.floor);
     const overlap=entities.some(e=>{if((e.floor??0)!==site.floor||['bag','drop'].includes(e.kind)||e.kind==='struct'&&['roof','floor'].includes(STRUCTS[e.type!]?.layer))return false;const [x,y]=humanEntityTile(r,e);return x===site.tx&&y===site.ty;});
-    if(overlap || (!authored && cell.cls!==0 && cell.cls!==4) || Object.values(hw.people).some(p=>!p.transit&&!['DEAD','EVACUATED'].includes(p.state)&&p.floor===site.floor&&((p.gx===site.tx&&p.gy===site.ty)||(p.motion?.toGx===site.tx&&p.motion.toGy===site.ty))) ||
+    if(overlap || (!authored && cell.cls!==0 && cell.cls!==4) || valuesOf(hw.people).some(p=>!p.transit&&!['DEAD','EVACUATED'].includes(p.state)&&p.floor===site.floor&&((p.gx===site.tx&&p.gy===site.ty)||(p.motion?.toGx===site.tx&&p.motion.toGy===site.ty))) ||
        local && ((!r.player.dead && Math.floor(r.player.x/TILE)===lx && Math.floor(r.player.y/TILE)===ly)||r.creatures.some(m=>m.state!=='dead'&&(m.floor??0)===site.floor&&Math.floor(m.x/TILE)===lx&&Math.floor(m.y/TILE)===ly)))return fail('worksite footprint obstructed');
     const slots=pack(r,h).slots,idx=slots.findIndex(s=>s?.key===item&&!s.production&&(s.dur??0)>0),used:{uid:string;qty:number}[]=[];
     let kit:Stack;

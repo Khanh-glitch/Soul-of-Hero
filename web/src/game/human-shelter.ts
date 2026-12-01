@@ -7,6 +7,7 @@ import {getWorld} from './world';
 import { authoredPlan, authoredPoiIds } from '../veyra05/floors';
 import { FRAME_W } from '../veyra05/frame';
 import type { Level, CompiledPlan, CompiledLevel } from '../veyra05/arch/plan';
+import { valuesOf } from './values';
 
 const layerRoofs = new WeakMap<CompiledLevel, Set<number>>();
 const plansByCell = new Map<string, CompiledPlan>();
@@ -29,7 +30,7 @@ const archivedEnclosures=new WeakMap<RunState,{physical:string;results:Map<strin
 const layerDoors=new WeakMap<CompiledLevel,Map<number,CompiledLevel['doors'][number]>>();
 export function humanShelterContext(r:RunState):HumanShelterContext {
   const liveDoors=new Map<string,boolean>();
-  for(const e of Object.values(r.entities))if(e.kind==='door')liveDoors.set(`${e.floor??0}:${e.tx},${e.ty}`,!!e.open);
+  for(const e of valuesOf(r.entities))if(e.kind==='door')liveDoors.set(`${e.floor??0}:${e.tx},${e.ty}`,!!e.open);
   const physical=JSON.stringify([r.layoutId,r.veyraFloor,r.sourceMap?.veyra?.originAu,[...liveDoors],r.veyraGlobalDoors,
     Object.entries(r.veyraGlobalFloorState??{}).map(([floor,state])=>[floor,state.doors]),
     Object.entries(r.veyraFloorState??{}).map(([floor,state])=>[floor,state.doors]),r.veyraGlobalTerrain]);
@@ -38,7 +39,7 @@ export function humanShelterContext(r:RunState):HumanShelterContext {
   // substep, not room topology. Reuse exact room results until an actual local
   // wall/roof/door/terrain/window change, detecting direct mutations as well.
   const localPhysical=JSON.stringify([r.layoutId,r.veyraFloor,r.sourceMap?.veyra?.originAu,getWorld().buildings,
-    Object.values(r.entities).filter(e=>e.kind==='door'||e.kind==='struct'&&(STRUCTS[e.type!]?.shelter||STRUCTS[e.type!]?.layer==='wall'||!!e.edge)).map(e=>[e.id,e.kind,e.type,e.tx,e.ty,e.floor,e.x,e.y,!!e.open,(e.hp??0)>0]),
+    valuesOf(r.entities).filter(e=>e.kind==='door'||e.kind==='struct'&&(STRUCTS[e.type!]?.shelter||STRUCTS[e.type!]?.layer==='wall'||!!e.edge)).map(e=>[e.id,e.kind,e.type,e.tx,e.ty,e.floor,e.x,e.y,!!e.open,(e.hp??0)>0]),
     Object.entries(r.terrain).map(([k,t])=>[k,!t.until||t.until>r.clock.simMs?t.t:undefined])]);
   let local=localEnclosures.get(r);if(local?.physical!==localPhysical){local={physical:localPhysical,results:new Map()};localEnclosures.set(r,local);}
   return {results:local.results,remoteResults:memo.results,liveDoors};

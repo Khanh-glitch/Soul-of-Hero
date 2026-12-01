@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { BAL, TILE, type RunState } from '../game/core';
 import { ITEMS, RECIPES, STRUCTS, isRecipeKnown, EQ_SLOTS, ARMOR_CAP, wornProtection } from '../game/catalog';
 import { C, countItem, invWeight, carryLimit, recipeOutputs } from '../game/engine';
-import { craftReadiness, structurePreparation, type CraftReadiness } from '../game/action-readiness';
+import { craftReadiness, craftLock, ownedStationLevels, structurePreparation, type CraftReadiness, type CraftLock } from '../game/action-readiness';
+import { craftSections, lockLine, shownTier } from './craft-order';
 import { getArt } from '../game/art';
 import { drawAdventurer } from '../game/avatar-presentation';
 import { Icon, Mark, iconUrl, type Api } from './common';
@@ -105,16 +106,22 @@ export function SurvivorScreen({
   // Recompute against the live world on each HUD refresh: fuel, queue and reach
   // can change during simulation without any React/GameState revision.
   const query = q.trim().toLowerCase();
+  const owned = ownedStationLevels(r);
   const entries = isStructCat
     ? (cat === 'stations' ? STATION_STRUCTS : DEVICE_STRUCTS)
       .filter(k => STRUCTS[k] && (!query || STRUCTS[k].name.toLowerCase().includes(query)))
-      .map(k => { const prep = structurePreparation(r, k); return { id: `S:${k}`, out: `st:${k}`, name: STRUCTS[k].name, status: prep.materials && !prep.sourceBlocked ? 'prepared' : 'blocked', short: prep.next, info: null as CraftReadiness | null }; })
+      .map(k => { const prep = structurePreparation(r, k); return { id: `S:${k}`, out: `st:${k}`, name: STRUCTS[k].name, status: prep.materials && !prep.sourceBlocked ? 'prepared' : 'blocked', short: prep.next, info: null as CraftReadiness | null, lock: null as CraftLock | null }; })
     : Object.entries(RECIPES)
       .filter(([k, rc]) => isRecipeKnown(r.knowledge.recipes, k) && (cat === 'all' || catOf(rc.out) === cat) && (!query || (rc.alias ?? ITEMS[rc.out].name).toLowerCase().includes(query)))
-      .map(([k, rc]) => { const info = craftReadiness(r, k, api.now()); return { id: k, out: rc.out, name: rc.alias ?? ITEMS[rc.out].name, status: info.state, short: info.next, info }; })
-      .sort((a, b) => ({ ready: 3, waiting: 2, blocked: 1 }[b.status] ?? 0) - ({ ready: 3, waiting: 2, blocked: 1 }[a.status] ?? 0));
-  const shown = onlyReady && !isStructCat ? entries.filter(e => e.status === 'ready') : entries;
-  const sel = pick && shown.some(e => e.id === pick) ? pick : shown[0]?.id ?? null;
+      .map(([k, rc]) => { const info = craftReadiness(r, k, api.now()); return { id: k, out: rc.out, name: rc.alias ?? ITEMS[rc.out].name, status: info.state, short: info.next, info, lock: craftLock(r, k, owned) }; });
+  const listed = onlyReady && !isStructCat ? entries.filter(e => e.status === 'ready') : entries;
+  // Order (ui/craft-order.ts): what the character has unlocked first, what she has not last; each part by tier.
+  // A tile keeps its place while the pack fills and empties; it moves only when a station is built or upgraded.
+  const sections = isStructCat ? [{ key: 'structs', locked: false, tier: 0, items: listed }] : craftSections(listed);
+  const shown = sections.flatMap(sec => sec.items);
+  const lockedCount = shown.filter(e => e.lock).length;
+  const sel = pick && shown.some(e => e.id === pick) ? pick : (shown.find(e => e.status === 'ready') ?? shown[0])?.id ?? null;
+  const selLock = sel ? shown.find(e => e.id === sel)?.lock ?? null : null;
   const hidden = isStructCat ? 0 : Object.keys(RECIPES).filter(k => !isRecipeKnown(r.knowledge.recipes, k) && (cat === 'all' || catOf(RECIPES[k].out) === cat)).length;
 
   const w = invWeight(r), lim = carryLimit(r), load = Math.min(1, w / lim);
@@ -190,21 +197,25 @@ export function SurvivorScreen({
           <span className="chip" style={{ color: 'var(--muted)' }}>{shown.length}{hidden ? ` · ${hidden} undiscovered` : ''}</span>
         </div>
         <div className="sv-tiles scroll">
-          {shown.map(e => <button key={e.id} className={`sv-tile ${sel === e.id ? 'on' : ''} ${e.status === 'ready' ? 'ok' : e.status === 'waiting' || e.status === 'prepared' ? 'wait' : 'no'}`} data-recipe={e.id} data-state={e.status} onClick={() => setPick(e.id)} title={`${e.name} · ${e.short}`} aria-label={`${e.name}: ${e.status === 'ready' ? 'Work now' : e.status === 'waiting' ? 'Can queue; will wait' : e.status === 'prepared' ? 'Materials prepared; select legal site' : 'Blocked'}; ${e.short}`}>
-            {e.out.startsWith('st:') ? <img className="px" src={iconUrl(e.out)} alt="" /> : <Icon k={e.out} size={20} />}
-            {!e.out.startsWith('st:') && RECIPES[e.id]?.qty > 1 && <b>{RECIPES[e.id].qty}</b>}
-            <i className="dot" aria-hidden="true" />
-          </button>)}
+          {sections.map((sec, n) => <Fragment key={sec.key}>
+            {!isStructCat && sec.locked && !sections[n - 1]?.locked && <div className="sv-tier sv-tier--lock" role="heading" aria-level={3} data-section="locked">{`Not unlocked yet · ${lockedCount}`}</div>}
+            {!isStructCat && <div className={`sv-tier ${sec.locked ? 'sv-tier--locked' : ''}`} role="heading" aria-level={4} data-section={sec.key}>{`Tier ${sec.tier}`}</div>}
+            {sec.items.map(e => <button key={e.id} className={`sv-tile ${sel === e.id ? 'on' : ''} ${e.status === 'ready' ? 'ok' : e.status === 'waiting' || e.status === 'prepared' ? 'wait' : 'no'} ${e.lock ? 'locked' : ''}`} data-recipe={e.id} data-state={e.status} data-locked={e.lock ?? undefined} onClick={() => setPick(e.id)} title={`${e.name} · ${e.lock ? lockLine(e.lock, RECIPES[e.id]) : e.short}`} aria-label={`${e.name}: ${e.status === 'ready' ? 'Work now' : e.status === 'waiting' ? 'Can queue; will wait' : e.status === 'prepared' ? 'Materials prepared; select legal site' : 'Blocked'}; ${e.lock ? lockLine(e.lock, RECIPES[e.id]) : e.short}`}>
+              {e.out.startsWith('st:') ? <img className="px" src={iconUrl(e.out)} alt="" /> : <Icon k={e.out} size={20} />}
+              {!e.out.startsWith('st:') && RECIPES[e.id]?.qty > 1 && <b>{RECIPES[e.id].qty}</b>}
+              <i className="dot" aria-hidden="true" />
+            </button>)}
+          </Fragment>)}
           {!shown.length && <div className="sv-empty">{onlyReady ? 'Nothing can begin working now. Turn off the filter to see why.' : hidden ? 'Explore, loot blueprints or research to learn more.' : 'Nothing here.'}</div>}
         </div>
         <div className="sv-state-key" aria-hidden="true"><span className="now">◆ Work now</span><span className="later">▤ Can queue · waits</span><span className="needs">× Missing requirement</span></div>
-        {sel && (sel.startsWith('S:') ? <StructDetail api={api} k={sel.slice(2)} /> : <RecipeDetail api={api} k={sel} readiness={craftReadiness(r, sel, api.now())} />)}
+        {sel && (sel.startsWith('S:') ? <StructDetail api={api} k={sel.slice(2)} /> : <RecipeDetail api={api} k={sel} lock={selLock} readiness={craftReadiness(r, sel, api.now())} />)}
       </section>
     </div>
   </div>;
 }
 
-function RecipeDetail({ api, k, readiness }: { api: Api; k: string; readiness: CraftReadiness }) {
+function RecipeDetail({ api, k, readiness, lock }: { api: Api; k: string; readiness: CraftReadiness; lock: CraftLock | null }) {
   const r = api.gs.run!; const rc = RECIPES[k]; const have = (i: string) => countItem(r, 'inv', i);
   const max = rc.station ? 1 : rc.ins.length ? Math.max(0, Math.min(...rc.ins.map(([i, n]) => Math.floor(have(i) / n)))) : 0;
   return <div className="sv-detail">
@@ -217,13 +228,16 @@ function RecipeDetail({ api, k, readiness }: { api: Api; k: string; readiness: C
     <div className="sv-dfoot">
       {rc.station ? <span className="chip" style={{ color: readiness.station ? readiness.level >= (rc.stationLevel ?? 1) ? 'var(--good)' : 'var(--bad)' : 'var(--warn)' }} title={readiness.station ? `Station at ${readiness.station.tx},${readiness.station.ty}, level ${readiness.level}` : 'No reachable station'}><img className="px" src={iconUrl(`st:${rc.station}`)} alt="" />{STRUCTS[rc.station].name}{rc.stationLevel ? ` L${rc.stationLevel}` : ''}</span> : <span className="chip" style={{ color: 'var(--paper)' }}>By hand</span>}
       <span className="chip" style={{ color: 'var(--paper)' }}>⏱ {rc.secs}s</span>
+      <span className="chip" style={{ color: 'var(--muted)' }} data-testid="recipe-tier">{`Tier ${shownTier(rc)}`}</span>
       {readiness.fuel !== 'not-needed' && readiness.station && <span className="chip" style={{ color: readiness.fuel !== 'empty' ? 'var(--good)' : 'var(--warn)' }}><Glyph k="fuel" c="currentColor" s={7} />{readiness.fuel === 'empty' ? 'No fuel' : readiness.fuel === 'burning' ? 'Burning' : 'Fuel stored'}</span>}
       {readiness.station && <span className="chip" style={{ color: readiness.queue >= 6 ? 'var(--bad)' : 'var(--muted)' }}>Queue {readiness.queue}/6</span>}
       {readiness.station && readiness.output === 'full' && <span className="chip" style={{ color: 'var(--warn)' }}>Output full</span>}
       {!rc.station && max > 1 && <span className="chip" style={{ color: 'var(--muted)' }}>can make {max}</span>}
       <button className="btn gold sv-go" disabled={!readiness.canSubmit} onClick={() => api.act('craft', { recipe: k, eid: readiness.station?.id })}>{rc.station ? readiness.state === 'waiting' ? 'Queue · waits' : 'Queue' : 'Craft'}</button>
     </div>
-    <div className={`sv-readiness sv-readiness--${readiness.state}`} role="status"><b>{readiness.state === 'ready' ? '◆' : readiness.state === 'waiting' ? '▤' : '×'} {readiness.short}</b><span>{readiness.next}</span></div>
+    {lock && readiness.state === 'blocked'
+      ? <div className="sv-readiness sv-readiness--blocked" role="status" data-testid="recipe-locked"><b>{'× Not unlocked yet'}</b><span>{lockLine(lock, rc)}</span></div>
+      : <div className={`sv-readiness sv-readiness--${readiness.state}`} role="status"><b>{readiness.state === 'ready' ? '◆' : readiness.state === 'waiting' ? '▤' : '×'} {readiness.short}</b><span>{readiness.next}</span></div>}
   </div>;
 }
 

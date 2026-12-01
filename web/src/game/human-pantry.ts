@@ -2,6 +2,7 @@ import {ITEMS} from './catalog';
 import {isAccessCard} from './final-item-set';
 import type {Container,Stack} from './core';
 import type {Community,HumanWorld} from './humanworld';
+import { valuesOf } from './values';
 
 /** Free one existing slot by moving a whole indistinguishable pantry lot.
  * Caller owns the physical unload transaction. Never retire a delivered UID:
@@ -14,7 +15,7 @@ export function consolidatePantry(bin:Container,comm:Community,hw:HumanWorld){
   const pairs=lots.flatMap(src=>lots.filter(dst=>src!==dst && src.key===dst.key && src.qty+dst.qty<=ITEMS[src.key].max).map(dst=>({src,dst})));
   if(!pairs.length)return;
   const locked=new Set(Object.keys(hw.robberyByUid??{}));
-  for(const h of Object.values(hw.people)){
+  for(const h of valuesOf(hw.people)){
     if(h.intent?.work?.itemUid)locked.add(h.intent.work.itemUid);
     for(const id of h.intent?.reserved??[])locked.add(id);
     for(const id of h.intent?.work?.patchLots??[])locked.add(id);

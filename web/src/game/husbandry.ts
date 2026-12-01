@@ -2,6 +2,7 @@ import { TILE, WW, WH, uid, clamp, type Creature, type Entity, type GameState, t
 import { CREATURES, ITEMS } from './catalog';
 import { FRAME_W, FRAME_H, U } from '../veyra05/frame';
 import { isVeyra05Layout } from '../veyra05/scenes';
+import { valuesOf } from './values';
 
 /** SOH_PROVISIONAL: Feed nutrition values per single item consumed from a pen's Feed & Water Trough. */
 export const FEED_NUTRITION: Record<string, number> = {
@@ -161,7 +162,7 @@ function buildUnifiedGlobalStructIndex(r: RunState): {
     arr.push(e);
   };
 
-  for (const e of Object.values(r.entities)) {
+  for (const e of valuesOf(r.entities)) {
     if (e.kind !== 'struct' || e.tx === undefined || e.ty === undefined) continue;
     const fl = ((e as any).floor ?? 0) as number;
     addStruct(e, ox + e.tx, oy + e.ty, fl);

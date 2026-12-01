@@ -6,6 +6,7 @@ import { C, OIL_TEXT, oilAvailability, anyAuthorizedOilSource, authorizedOilSour
 import { recoveryFits } from './recycler';
 import { VEYRA_UNSOURCED_INPUTS } from './item-class';
 import { isVeyra05Layout } from '../veyra05/scenes';
+import { valuesOf } from './values';
 
 export type ReadinessState = 'ready' | 'waiting' | 'blocked';
 export type ReadinessCode = 'unknown' | 'dead' | 'resting' | 'expired' | 'busy' | 'materials' |
@@ -32,12 +33,36 @@ const missingLabel = (key: string, have: number, need: number) => `Get ${need - 
 
 /** Select a physically reachable owned station. Pass the returned entity ID to craft, never rely on engine's first-match fallback. */
 export function reachableStations(r: RunState, kind: string): Entity[] {
-  return Object.values(r.entities).filter(e =>
+  return valuesOf(r.entities).filter(e =>
     e.kind === 'struct' && !!e.station && STRUCTS[e.type ?? '']?.station === kind &&
     (e.owner === undefined || e.owner === 'player') && (e.hp ?? 1) > 0 &&
     Math.hypot(e.x - r.player.x, e.y - r.player.y) <= 3 * TILE &&
     clearWallLine(r, r.player, e)
   );
+}
+
+/** The best level of each kind of workstation the character can call her own, wherever it stands: the same
+ *  stations `reachableStations` accepts, without the reach. This is what "unlocked" means on the craft screen. */
+export function ownedStationLevels(r: RunState): Record<string, number> {
+  const best: Record<string, number> = {};
+  for (const e of valuesOf(r.entities)) {
+    if (e.kind !== 'struct' || !e.station || !(e.owner === undefined || e.owner === 'player') || (e.hp ?? 1) <= 0) continue;
+    const kind = STRUCTS[e.type ?? '']?.station; if (!kind) continue;
+    best[kind] = Math.max(best[kind] ?? 0, e.station.level ?? 1);
+  }
+  return best;
+}
+
+/** Why a known recipe is out of the character's reach for now, whatever she carries; null = unlocked. */
+export type CraftLock = 'station' | 'level' | 'oil' | 'source';
+export function craftLock(r: RunState, key: string, owned: Record<string, number> = ownedStationLevels(r)): CraftLock | null {
+  const rc = RECIPES[key]; if (!rc) return null;
+  const lacks = (k: string) => rc.ins.some(([i, n]) => i === k && countItem(r, 'inv', i) < n);
+  if (oilAvailability(r) === 'NO_SITE_IN_WORLD' && (rc.station === 'oil_pump' || lacks('crude_petroleum'))) return 'oil';
+  if (r.layoutId && isVeyra05Layout(r.layoutId) && VEYRA_UNSOURCED_INPUTS.some(lacks)) return 'source';
+  if (!rc.station) return null;
+  const level = owned[rc.station] ?? 0;
+  return level <= 0 ? 'station' : level < requiredStationLevel(rc) ? 'level' : null;
 }
 
 function fuelState(r: RunState, e: Entity | null, kind?: string | null): CraftReadiness['fuel'] {

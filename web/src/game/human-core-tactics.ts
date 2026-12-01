@@ -4,6 +4,7 @@ import { basicCoreReach } from './core-ray';
 import { clearPhysicalLine, coreCastBlock } from './engine';
 import type { CoreMode } from './g1b';
 import { humanWorldPosition, playerAtSea, type HumanRecord } from './humanworld';
+import { valuesOf } from './values';
 
 type Point={x:number;y:number};
 const storm=BAL.creatorCoreMjolnir;
@@ -67,7 +68,7 @@ export function safeAreaAim(r:RunState,h:HumanRecord,origin:Point,aim:Point,core
     return Math.hypot(p.x-origin.x-t*dx,p.y-origin.y-t*dy)<=radius && clearPhysicalLine(r,origin,p,true);
   };
   if(h.intent?.target!=='player' && !r.player.dead && exposed(r.player) && !playerAtSea(r))return false;
-  for(const p of Object.values(r.humanWorld!.people)){
+  for(const p of valuesOf(r.humanWorld!.people)){
     if(p===h || p.actorId===h.intent?.target || p.floor!==h.floor || p.transit || p.state==='DEAD' || p.state==='EVACUATED')continue;
     const pos=humanWorldPosition(p);
     if(exposed({x:origin.x+(pos.gx-h.gx-.5)*TILE,y:origin.y+(pos.gy-h.gy-.5)*TILE}))return false;

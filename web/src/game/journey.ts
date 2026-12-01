@@ -35,6 +35,7 @@ import {
   type AnchorHint, type FieldLesson, type FieldStep,
 } from './handbook';
 import { getLang, T, type Lang } from './i18n';
+import { valuesOf } from './values';
 
 export type FeedbackLevel = 1 | 2 | 3 | 4 | 5;
 
@@ -66,8 +67,8 @@ export interface DailyDef {
   offlineOk?: boolean;
   anchor?: AnchorHint;
 }
-const owns = (r: RunState, types: string[]) => Object.values(r.entities).some(e => e.kind === 'struct' && types.includes(e.type || '') && (!e.owner || e.owner === 'player'));
-const ownsAny = (r: RunState) => Object.values(r.entities).some(e => e.kind === 'struct' && (!e.owner || e.owner === 'player'));
+const owns = (r: RunState, types: string[]) => valuesOf(r.entities).some(e => e.kind === 'struct' && types.includes(e.type || '') && (!e.owner || e.owner === 'player'));
+const ownsAny = (r: RunState) => valuesOf(r.entities).some(e => e.kind === 'struct' && (!e.owner || e.owner === 'player'));
 /** distinct-key counter: rebuilding the same tile / re-harvesting cannot inflate variety goals */
 const distinct = (seen: Set<string>, key: string) => { if (seen.has(key)) return 0; seen.add(key); return 1; };
 
@@ -276,7 +277,7 @@ function bootstrapLegacyCapabilities(r: RunState, caps: DailyCapabilityDates) {
     survivingBuildCounts.set(bt, (survivingBuildCounts.get(bt) ?? 0) + 1);
   }
   const liveTypeCounts = new Map<string, number>();
-  for (const e of [...Object.values(r.entities), ...Object.values(r.veyraOffscreenEntities || {})]) {
+  for (const e of [...valuesOf(r.entities), ...valuesOf(r.veyraOffscreenEntities || {})]) {
     if (e.kind === 'struct' && e.type && (!e.owner || e.owner === 'player')) {
       liveTypeCounts.set(e.type, (liveTypeCounts.get(e.type) ?? 0) + 1);
     }

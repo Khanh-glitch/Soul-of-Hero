@@ -11,6 +11,7 @@
  *  The per-tile collision grid (`blockGrid`) knows nothing of edge pieces: a tile next to a thin wall stays free. */
 import { TILE, WW, WH, type Entity, type RunState } from './core';
 import { STRUCTS } from './catalog';
+import { valuesOf } from './values';
 
 export type EdgeSide = 'n' | 'w';
 export type CellSide = 'n' | 'e' | 's' | 'w';
@@ -57,7 +58,7 @@ export function edgeRect(tx: number, ty: number, side: EdgeSide): [number, numbe
 function build(r: RunState): EdgeCache {
   const floor = r.veyraFloor ?? 0;
   const c: EdgeCache = { run: r, floor, count: 0, move: new Uint8Array(0), sight: new Uint8Array(0), seal: new Uint8Array(0), at: new Map() };
-  for (const e of Object.values(r.entities)) {
+  for (const e of valuesOf(r.entities)) {
     if (!isEdgeEntity(e) || (e.floor ?? 0) !== floor || e.tx === undefined || e.ty === undefined) continue;
     const kind = edgeKindOf(e); if (!kind) continue;
     if (!c.count) { c.move = new Uint8Array(WW * WH); c.sight = new Uint8Array(WW * WH); c.seal = new Uint8Array(WW * WH); }

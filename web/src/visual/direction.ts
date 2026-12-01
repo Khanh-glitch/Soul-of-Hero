@@ -97,6 +97,7 @@ export interface VisualPrefs {
   muted: boolean;
   touchControls: TouchPref;   // on-screen stick and buttons: 'auto' shows them on phones and tablets
   hudScale: HudScalePref;     // size of the always-visible HUD: 'auto' enlarges it when the window is small
+  frameMeter?: boolean;       // a line of frame-rate figures at the top of the screen (ui/frame-meter.ts); off unless switched on
 }
 export type TouchPref = 'auto' | 'on' | 'off';
 export type StageViewPref = 'wide' | 'classic';

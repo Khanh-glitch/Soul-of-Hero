@@ -20,6 +20,7 @@ import { decorKit } from './art-nature';
 import { activeFloor, isSolidVeyraProp, getSolidPropFootprint, type FloorLayer } from './floors';
 import { measureArt, type ArtRow } from './prop-collision';
 import { PROP_ART } from './prop-art';
+import { valuesOf } from '../game/values';
 
 export function isSolidFootprintPlaced(layer: FloorLayer | undefined, tx: number, ty: number, kind: string): boolean {
   if (!layer) return false;
@@ -228,7 +229,7 @@ function items(g: CanvasRenderingContext2D): comp.DepthItem[] {
   const vx0 = Math.max(0, Math.floor(cx / TILE) - 1), vx1 = Math.min(WW - 1, Math.floor((cx + viewW) / TILE) + 1);
   const vy0 = Math.max(0, Math.floor(cy / TILE) - 1), vy1 = Math.min(WH - 1, Math.floor((cy + viewH) / TILE) + 2);
   const occupied = new Set<number>();
-  for (const e of Object.values(r.entities)) {
+  for (const e of valuesOf(r.entities)) {
     if (e.tx !== undefined && e.ty !== undefined) occupied.add(e.ty * WW + e.tx);
     else occupied.add(Math.floor(e.y / TILE) * WW + Math.floor(e.x / TILE));
   }
@@ -377,7 +378,7 @@ function findWalkWaypoints(targetGlobalTx: number, targetGlobalTy: number): [num
   const ww = getWindowWorld(r.layoutId || 'shipping');
   const activeLayer = ww.floors.layers.get(activeFloor(r));
   const doorTiles = new Set<number>();
-  for (const e2 of Object.values(r.entities)) if (e2.kind === 'door' && e2.tx !== undefined && e2.ty !== undefined && (((e2 as any).floor ?? 0) === ((r as any).veyraFloor ?? 0))) doorTiles.add(e2.ty * WW + e2.tx);
+  for (const e2 of valuesOf(r.entities)) if (e2.kind === 'door' && e2.tx !== undefined && e2.ty !== undefined && (((e2 as any).floor ?? 0) === ((r as any).veyraFloor ?? 0))) doorTiles.add(e2.ty * WW + e2.tx);
   for (const st of w.statics) if (st.kind === 'door') doorTiles.add(st.ty * WW + st.tx);
   const blocked = (tx: number, ty: number) => {
     const i = ty * WW + tx, t = w.tiles[i];

@@ -828,6 +828,21 @@ Soil water => Nước trong đất
 Scorched soil slows growth. => Đất cháy sém làm cây lớn chậm.
 Cold frame + raised soil: => Khung giữ ấm + đất đắp cao:
 Restore: 2 fiber + 1 Bitterleaf => Phục hồi: 2 sợi + 1 Bitterleaf
+# ---- craft order: tiers, and what is not unlocked yet (01/12/2026) ----
+Tier {n} => Bậc {1}
+Not unlocked yet => Chưa mở khóa
+× Not unlocked yet => × Chưa mở khóa
+Build a {N} first => Hãy dựng {1} trước
+Build an {N} first => Hãy dựng {1} trước
+Upgrade a {N} to level {n} first => Hãy nâng {1} lên cấp {2} trước
+Upgrade an {N} to level {n} first => Hãy nâng {1} lên cấp {2} trước
+No oil site in this world => Thế giới này không có mỏ dầu
+An ingredient has no source on this island => Có nguyên liệu chưa có nguồn trên đảo này
+Frame rate => Tốc độ khung hình
+Frame meter ON => Đồng hồ khung hình BẬT
+Frame meter OFF => Đồng hồ khung hình TẮT
+Frame meter => Đồng hồ khung hình
+Shows frames per second at the top of the screen, and how much of each frame the game and the drawing take. => Hiện số khung hình mỗi giây ở mép trên màn hình, cùng phần thời gian mỗi khung mà trò chơi và việc vẽ chiếm.
 # ---- the engine's "why not" messages ----
 A level 2 workbench must be within reach of you and the furnace. => Cần một bàn chế tạo cấp 2 trong tầm với của bạn và của lò.
 A level 2 workbench must be within reach of you and the generator. => Cần một bàn chế tạo cấp 2 trong tầm với của bạn và của máy phát.

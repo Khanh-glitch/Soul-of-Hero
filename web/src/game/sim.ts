@@ -4,6 +4,7 @@ import { hasEdges, edgeBoxHit, edgeBlocksMove, edgeBlocksStep, edgeBetween } fro
 import {propArtGrid} from './engine';
 import {boxHasPoint} from '../veyra05/prop-collision';
 import {slideMove, slideRoll,type SlideMemory} from './slide';
+import { valuesOf } from './values';
 export {groveCells,spiritDestination} from './core-sites';
 import {swingTiming,castTiming} from './combat-timing';
 import {basicCoreRay,coreRayProjectile,type CoreEffectCast} from './core-ray';
@@ -369,7 +370,7 @@ export function releaseCoreEffect(gs:GameState,cast:CoreEffectCast,now:number){
   type Contact={id:string;x:number;y:number;land:(amount:number,kb:number,from:{x:number;y:number})=>void};
   const bodies:Contact[]=[];
   for(const m of r.creatures)if(m.state!=='dead' && (m.floor??0)===fl && !m.elder?.submerged && !m.atk?.burrow)bodies.push({id:m.id,x:m.x,y:m.y,land:(n,k)=>damageCreature(gs,m,n,a,now,k,player?undefined:owner)});
-  if(r.humanWorld){const [ox,oy]=windowOrigin(r);for(const h of Object.values(r.humanWorld.people)){
+  if(r.humanWorld){const [ox,oy]=windowOrigin(r);for(const h of valuesOf(r.humanWorld.people)){
     if(h.actorId===owner || h.floor!==fl || h.transit || h.state==='DEAD' || h.state==='EVACUATED' || caster&&(caster.protectedPeople.includes(h.actorId)||caster.community&&caster.community===h.community))continue;
     const pos=humanWorldPosition(h),hx=(pos.gx-ox)*TILE,hy=(pos.gy-oy)*TILE;
     if(dist(x,y,hx,hy)>e.punchRange+2*e.chainRange)continue;
@@ -576,7 +577,7 @@ function resolveSwing(gs: GameState, now: number, slot: number, a: number) {
   // Their positions are global tiles, so project them through the active window origin.
   if (r.humanWorld) {
     const [ox, oy] = windowOrigin(r);
-    for (const h of Object.values(r.humanWorld.people)) {
+    for (const h of valuesOf(r.humanWorld.people)) {
       if (h.state === 'DEAD' || h.state === 'EVACUATED' || h.floor !== activeFloor(r)) continue;
       const hx = (h.gx - ox + 0.5) * TILE, hy = (h.gy - oy + 0.5) * TILE;
       const dd = dist(p.x, p.y, hx, hy) - 8;
@@ -1329,12 +1330,12 @@ function turretTargets(r: RunState, e: Entity, now: number, active: number, rang
 }
 function turretContactWindow(r: RunState, now: number): boolean {
   const active=BAL.ai.activeRadiusTiles*TILE; const range = weatherAt(r,now)==='fog' ? 60 : weatherAt(r,now)==='storm' ? 72 : 96;
-  for (const e of Object.values(r.entities)) { if (!e.turret) continue; if (turretStatus(r,e)!=='Ready') continue; if (turretTargets(r,e,now,active,range).length) return true; }
+  for (const e of valuesOf(r.entities)) { if (!e.turret) continue; if (turretStatus(r,e)!=='Ready') continue; if (turretTargets(r,e,now,active,range).length) return true; }
   return false;
 }
 function tickTurrets(gs: GameState, dtMs: number, now: number) {
   const r=gs.run!, active=BAL.ai.activeRadiusTiles*TILE;
-  for (const e of Object.values(r.entities)) { const t=e.turret; if (!t) continue; t.cooldown=Math.max(0,t.cooldown-dtMs); t.tracking=false; if (turretStatus(r,e)!=='Ready') continue;
+  for (const e of valuesOf(r.entities)) { const t=e.turret; if (!t) continue; t.cooldown=Math.max(0,t.cooldown-dtMs); t.tracking=false; if (turretStatus(r,e)!=='Ready') continue;
     const range = weatherAt(r,now)==='fog' ? 60 : weatherAt(r,now)==='storm' ? 72 : 96;
     const targets=turretTargets(r,e,now,active,range); const m=targets[0]; if (!m) continue; t.tracking=true;
     const a=Math.atan2(m.y-e.y,m.x-e.x); t.angle=a; if (t.cooldown>0) continue;
@@ -1406,7 +1407,7 @@ export function tickProj(gs: GameState, dtMs: number, now: number, opts?: { iner
   const r = gs.run!; const p = r.player; const dt = dtMs / 1000; const g = blockGrid(r), art = propArtGrid(r);
   const [humanOx, humanOy] = r.humanWorld ? windowOrigin(r) : [0, 0];
   // Build the local body list once, not a full population scan per two-pixel substep.
-  const bodies=PROJ.some(q=>q.from!=='enemy')&&r.humanWorld?Object.values(r.humanWorld.people).filter(h=>h.floor===activeFloor(r)&&!h.transit&&h.gx>=humanOx&&h.gx<humanOx+WW&&h.gy>=humanOy&&h.gy<humanOy+WH).map(h=>{
+  const bodies=PROJ.some(q=>q.from!=='enemy')&&r.humanWorld?valuesOf(r.humanWorld.people).filter(h=>h.floor===activeFloor(r)&&!h.transit&&h.gx>=humanOx&&h.gx<humanOx+WW&&h.gy>=humanOy&&h.gy<humanOy+WH).map(h=>{
     const pos=humanWorldPosition(h);return {h,x:(pos.gx-humanOx)*TILE,y:(pos.gy-humanOy)*TILE};
   }):[];
   for (let i = PROJ.length - 1; i >= 0; i--) {
@@ -1543,7 +1544,7 @@ function explode(gs:GameState, pr:Proj, now:number, playerPresent=true) {
   for(const m of r.creatures)if(m.state!=='dead' && (m.floor??0)===fl && reaches(m.x,m.y))damageCreature(gs,m,pr.dmg,Math.atan2(m.y-pr.y,m.x-pr.x),now,rock?190:160,owner);
   if(r.humanWorld){
     const [ox,oy]=windowOrigin(r);
-    for(const h of Object.values(r.humanWorld.people)){
+    for(const h of valuesOf(r.humanWorld.people)){
       if(h.actorId===owner || h.state==='DEAD' || h.state==='EVACUATED' || h.floor!==fl)continue;
       const pos=humanWorldPosition(h),x=(pos.gx-ox)*TILE,y=(pos.gy-oy)*TILE;
       if(reaches(x,y))applyHumanDamage(r,r.humanWorld,h,pr.dmg,Math.atan2(y-pr.y,x-pr.x),now,source,owner??'player',fl);
@@ -1569,7 +1570,7 @@ export function tickHaz(gs: GameState, dtMs: number, now: number, offlineHumanOn
     const repeat=burnPool?500:h.effect==='natureRoot'?BAL.creatorCoreEarthmother.rootTickMs:h.effect==='spiritBeam'?BAL.creatorCoreDemon.beamTickMs:0;
     if ((h.owner==='player'||humanCaster) && h.dmg>0 && r.humanWorld) {
       const [ox,oy]=windowOrigin(r);
-      for(const person of Object.values(r.humanWorld.people)){
+      for(const person of valuesOf(r.humanWorld.people)){
         if(person.actorId===h.owner||person.transit||person.state==='DEAD'||person.state==='EVACUATED'||person.floor!==fl)continue;
         const key=`human_${person.actorId}`,last=(h as any)[key];
         if(!repeat && last)continue;
@@ -1751,11 +1752,11 @@ function advanceWorld(gs: GameState, start: number, end: number, report?: string
       dt = territoryBoundary(r, dt);
       dt = tenderBoundary(r, isWet(weather), dt, t);
       for (const tree of r.natureTrees||[]) if(tree.until>r.clock.simMs)dt=Math.min(dt,tree.until-r.clock.simMs);
-      for(const e of Object.values(r.entities)){if(e.poiPower&&e.power===1&&e.poiPower.expiresAt>t)dt=Math.min(dt,e.poiPower.expiresAt-t);if(e.open&&e.poiDoor&&e.poiDoor.closeAt>t)dt=Math.min(dt,e.poiDoor.closeAt-t);}
+      for(const e of valuesOf(r.entities)){if(e.poiPower&&e.power===1&&e.poiPower.expiresAt>t)dt=Math.min(dt,e.poiPower.expiresAt-t);if(e.open&&e.poiDoor&&e.poiDoor.closeAt>t)dt=Math.min(dt,e.poiDoor.closeAt-t);}
       for(const e of allRunEntities(r)){if(e.open&&e.electricDoor?.releaseUntil&&e.electricDoor.releaseUntil>t)dt=Math.min(dt,e.electricDoor.releaseUntil-t);}
       for (const due of Object.values(r.lootRespawnAt || {})) if (due > t) dt = Math.min(dt, due - t);
-      for (const st of Object.values(r.sources)) { if (st.fire && st.fire > r.clock.simMs) dt = Math.min(dt, st.fire - r.clock.simMs); if(st.fireSpreadAt && st.fireSpreadAt > r.clock.simMs) dt = Math.min(dt, st.fireSpreadAt - r.clock.simMs); }
-      for (const terrain of Object.values(r.terrain)) if (terrain.until && terrain.until > r.clock.simMs) dt = Math.min(dt, terrain.until - r.clock.simMs);
+      for (const st of valuesOf(r.sources)) { if (st.fire && st.fire > r.clock.simMs) dt = Math.min(dt, st.fire - r.clock.simMs); if(st.fireSpreadAt && st.fireSpreadAt > r.clock.simMs) dt = Math.min(dt, st.fireSpreadAt - r.clock.simMs); }
+      for (const terrain of valuesOf(r.terrain)) if (terrain.until && terrain.until > r.clock.simMs) dt = Math.min(dt, terrain.until - r.clock.simMs);
       if (!(dt > 0)) return;
       dt = Math.min(end - t, Math.max(dt, 0.001));
       // These device updates mutate fuel/jobs/crops, never entity membership.
@@ -1881,7 +1882,7 @@ export function tick(gs: GameState, inp: Input, dtMs: number, now: number) {
     if (activeFloor(r) === 0) maybeSlideVeyraWindow(gs, markDirty);
     tickCreatures(gs, dtMs, now);
   }
-  if(r.humanWorld){const [ox,oy]=windowOrigin(r);for(const h of Object.values(r.humanWorld.people))if((h.iceUntil??0)>now && !h.transit && h.state!=='DEAD' && h.state!=='EVACUATED' && h.floor===activeFloor(r))freezeAura(r,(h.gx-ox+.5)*TILE,(h.gy-oy+.5)*TILE,now);}
+  if(r.humanWorld){const [ox,oy]=windowOrigin(r);for(const h of valuesOf(r.humanWorld.people))if((h.iceUntil??0)>now && !h.transit && h.state!=='DEAD' && h.state!=='EVACUATED' && h.floor===activeFloor(r))freezeAura(r,(h.gx-ox+.5)*TILE,(h.gy-oy+.5)*TILE,now);}
   if (r.humanWorld) stepHumanCombat(r, r.humanWorld, now, (m, dmg, angle, attacker) => damageCreature(gs, m, dmg, angle, now,130,attacker.actorId), (h, dmg) => { const [ox, oy] = windowOrigin(r); hurtPlayer(gs, dmg, (h.gx - ox + 0.5) * TILE, (h.gy - oy + 0.5) * TILE, h.name, now, 200); }, (shot) => spawnHumanShot(gs, shot), cast=>releaseCoreEffect(gs,cast,now));
   tickDragonDive(gs, dtMs, now);
   tickTurrets(gs, dtMs, now);
@@ -1891,7 +1892,7 @@ export function tick(gs: GameState, inp: Input, dtMs: number, now: number) {
   stepFires(gs, now, dtMs);
   // drops: physics + magnet + auto pickup through the dispatcher
   const p = r.player;
-  for (const e of Object.values(r.entities)) {
+  for (const e of valuesOf(r.entities)) {
     if (e.kind !== 'drop' || !onActiveFloor(r, e)) continue;
     if (e.vx || e.vy) { e.x += e.vx! * dtMs / 1000; e.y += e.vy! * dtMs / 1000; e.vx! *= 0.88; e.vy! *= 0.88; if (Math.abs(e.vx!) + Math.abs(e.vy!) < 2) { e.vx = 0; e.vy = 0; } }
     if (atSea || p.dead || e.manual) continue; // G1B: something put down on purpose stays put; F picks it up
@@ -1966,7 +1967,7 @@ export function settle(gs: GameState, now: number, silent = false, interruptTran
   if(clearedProjectiles){PROJ.splice(0,PROJ.length,...keptProj);receipt(r,start,'offline.projectiles_cleared',String(clearedProjectiles));}
   // No target observation/windup playback is certified during absence. A
   // paid shot can finish; an uncommitted swing must be telegraphed anew.
-  if(markOffline && r.humanWorld)for(const h of Object.values(r.humanWorld.people))if(h.intent){delete h.intent.swing;delete h.intent.coreCast;}
+  if(markOffline && r.humanWorld)for(const h of valuesOf(r.humanWorld.people))if(h.intent){delete h.intent.swing;delete h.intent.coreCast;}
   if(markOffline && r.humanWorld)prepareHumansForCatchUp(r.humanWorld);
   migrateLootRespawn(r, end);
   if (start > r.clock.lastSimAt && now >= start) r.clock.lastSimAt = start;
@@ -1975,7 +1976,7 @@ export function settle(gs: GameState, now: number, silent = false, interruptTran
   initializeCabinets(r);
   markDirty(); // Continue may replace the run object while retaining its ID.
   let sheltered = !playerAtSea(r) && isSheltered(r, p.x, p.y); p.sheltered = sheltered;
-  for (const e of Object.values(r.entities)) if (e.turret) e.turret.tracking = false;
+  for (const e of valuesOf(r.entities)) if (e.turret) e.turret.tracking = false;
   // Bounded, deterministic playback starts only at saved positions with actual
   // local evidence. Other roaming/combat remains unresolved, not fabricated.
   for (const m of r.creatures) forgetAnimalTrail(m);
@@ -2006,7 +2007,7 @@ export function settle(gs: GameState, now: number, silent = false, interruptTran
   const startHp = p.hp, startHunger = p.hunger, startThirst = p.thirst;
   // W07-R: turrets that were armed, supplied and wired when the player left (evaluated at the start, not at return).
   const standbyTurrets = allRunEntities(r).filter(t => t.turret?.enabled && t.c && countItem(r, t.c, 'arrow') > 0).filter(t => allRunEntities(r).some(g => g.basePower && powerAllocation(r, g, false).includes(t)));
-  const territoryBefore = new Map(Object.values(r.entities).filter(e=>e.kind==='struct' && (e.owner===undefined||e.owner==='player') && e.hp!==undefined).map(e=>[e.id,{name:STRUCTS[e.type!]?.name||e.type||'Structure',hp:e.hp!}]));
+  const territoryBefore = new Map(valuesOf(r.entities).filter(e=>e.kind==='struct' && (e.owner===undefined||e.owner==='player') && e.hp!==undefined).map(e=>[e.id,{name:STRUCTS[e.type!]?.name||e.type||'Structure',hp:e.hp!}]));
   // Minute-sized survival integration, not frame replay; world helper splits further at weather/fire boundaries.
   while (t < end) {
     progress?.((t-start)/gap);
@@ -2028,7 +2029,7 @@ export function settle(gs: GameState, now: number, silent = false, interruptTran
     // exposed at the existing fire radius. Continuous damage approximates online
     // ticks; knockback/combat cannot be reconstructed from an absent input stream.
     resolveFires(gs,t,false);
-    for (const st of Object.values(r.sources)) {
+    for (const st of valuesOf(r.sources)) {
       if (st.fire && st.fire > r.clock.simMs) dtMs=Math.min(dtMs,st.fire-r.clock.simMs);
       if (st.fireSpreadAt && st.fireSpreadAt > r.clock.simMs) dtMs=Math.min(dtMs,st.fireSpreadAt-r.clock.simMs);
     }
@@ -2091,7 +2092,7 @@ export function settle(gs: GameState, now: number, silent = false, interruptTran
       if(HAZ.length)tickHaz(gs,dtMs,until,true);
       defenseFrames++; r.clock.defenseFrames = defenseFrames;
     } else {
-      for (const e of Object.values(r.entities)) { const tc = e.turret; if (tc) tc.cooldown = Math.max(0, tc.cooldown - dtMs); }
+      for (const e of valuesOf(r.entities)) { const tc = e.turret; if (tc) tc.cooldown = Math.max(0, tc.cooldown - dtMs); }
     }
     // If this settlement slice contained cast-off, integrate shore exposure
     // only until the manifest left. Passage is provisioned from the vessel hold.
@@ -2135,7 +2136,7 @@ export function settle(gs: GameState, now: number, silent = false, interruptTran
   if (clearedHazards && !silent) report.push(`${clearedHazards} hostile hazard${clearedHazards > 1 ? 's' : ''} in flight at logout dissipated while you were away — none of them can strike you after return.`);
   if (clearedProjectiles && !silent) report.push(`${clearedProjectiles} hostile projectile${clearedProjectiles > 1 ? 's' : ''} in flight at logout lost effect while you were away — they cannot strike you after return.`);
   if (!silent) for(const [id,before] of territoryBefore) { const e=r.entities[id]; if(e && e.hp!==undefined && e.hp<before.hp-0.01) report.push(`${before.name}: ${Math.round(before.hp)} → ${Math.round(e.hp)} HP while away (upkeep decay or actual impact).`); }
-  if (!silent) for(const c of Object.values(r.entities)) if(c.type==='claim' && c.c && c.cabinet) {
+  if (!silent) for(const c of valuesOf(r.entities)) if(c.type==='claim' && c.c && c.cabinet) {
     const amounts=BAL.territory.materials.map((k:string)=>[k,countItem(r,c.c!,k)] as const).filter(([,q]:readonly [string,number])=>q>0);
     const credit=Object.entries(c.cabinet.credit).filter(([,q])=>q>1e-9).map(([k,q])=>`${q.toFixed(2)} ${ITEMS[k].name}`).join(', ');
     const f=territoryForecast(r,c), remaining=f.funded?(Number.isFinite(f.hours)?`${f.hours.toFixed(1)} h`:'unlimited'):'unfunded';
@@ -2183,7 +2184,7 @@ export function bearTrapPrompt(r: RunState, e: Entity): string {
 export function findInteract(gs: GameState, now: number): Interact | null {
   const r = gs.run!; const p = r.player; if (p.dead || playerAtSea(r)) return null; let best: Interact | null = null; let bd = 30;
   const fx0 = p.x + Math.cos(p.aim) * 6, fy0 = p.y + Math.sin(p.aim) * 6;
-  for (const e of Object.values(r.entities)) {
+  for (const e of valuesOf(r.entities)) {
     if ((e.kind === 'drop' && !e.manual) || !onActiveFloor(r, e)) continue; const d = dist(fx0, fy0, e.x, e.y); if (d > bd || !clearInteraction(r, e)) continue;
     let label = ''; let kind = e.kind as string;
     if (e.kind === 'drop') { const s0 = C(r, e.c!)?.slots[0]; if (!s0) continue; label = `Pick up ${ITEMS[s0.key].name}${s0.qty > 1 ? ' ×' + s0.qty : ''}`; bd = d; best = { kind, label, eid: e.id, x: e.x, y: e.y }; continue; }
@@ -2214,7 +2215,7 @@ export function findInteract(gs: GameState, now: number): Interact | null {
     bd = d; best = { kind, label, eid: e.id, x: e.x, y: e.y };
   }
   if (r.humanWorld) {
-    for (const h of Object.values(r.humanWorld.people)) {
+    for (const h of valuesOf(r.humanWorld.people)) {
       const body = humanContact(r, h, now); if (!body) continue;
       const { x, y } = body, d = dist(fx0, fy0, x, y);
       if (d > bd) continue;

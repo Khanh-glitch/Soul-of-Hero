@@ -21,6 +21,7 @@ import type { RunState } from './core';
 import { C, homeStatus } from './engine';
 import type { Cue } from './presentation-cues';
 import { ACH_META, type FeedbackLevel } from './journey';
+import { valuesOf } from './values';
 
 export interface Flare { id: string; title: string; detail: string; icon?: string; x: number; y: number; born: number; accent: string }
 export interface Cinematic { id: string; eyebrow: string; title: string; detail: string; icon?: string; accent: string; tone: 'elder' | 'world' | 'crown' | 'evac' }
@@ -115,7 +116,7 @@ export function eldersWakeCinematic(runId: string): Cinematic {
 export interface Issue { id: string; sig: string; label: string; fix: string; icon: string; x: number; y: number; severity: 1 | 2 | 3 }
 export function standingIssues(r: RunState): Issue[] {
   const out: Issue[] = [];
-  for (const e of Object.values(r.entities)) {
+  for (const e of valuesOf(r.entities)) {
     if (e.kind !== 'struct' || (e.owner && e.owner !== 'player')) continue;
     const st = e.station; const name = STRUCTS[e.type || '']?.name ?? 'Station';
     if (st && st.queue.length) {

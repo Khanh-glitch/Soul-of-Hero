@@ -8,6 +8,7 @@ import type { Cinematic, Flare, Issue } from '../game/attention';
 import { T, type Lang } from '../game/i18n';
 import { Icon } from './common';
 import { formatDistance, type DestinationView } from '../game/map-atlas';
+import { valuesOf } from '../game/values';
 
 // ---------------------------------------------------------------------------
 // WAYMARK — the smart journey tracker.
@@ -112,7 +113,7 @@ export function findAnchor(r: RunState, a: AnchorHint | undefined, now: number):
   const P = r.player;
   if (a.kind === 'struct') {
     let best: { x: number; y: number; label: string } | null = null; let bd = 1e9;
-    for (const e of Object.values(r.entities)) if (e.kind === 'struct' && a.types.includes(e.type || '') && (!e.owner || e.owner === 'player')) { const dd = Math.hypot(e.x - P.x, e.y - P.y); if (dd < bd) { bd = dd; best = { x: e.x, y: e.y, label: '' }; } }
+    for (const e of valuesOf(r.entities)) if (e.kind === 'struct' && a.types.includes(e.type || '') && (!e.owner || e.owner === 'player')) { const dd = Math.hypot(e.x - P.x, e.y - P.y); if (dd < bd) { bd = dd; best = { x: e.x, y: e.y, label: '' }; } }
     return best;
   }
   if (a.kind === 'source') {

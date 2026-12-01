@@ -9,6 +9,7 @@ import { C, darkness, effTile, homeStatus, isSheltered, isWet, offlineSurvivalEs
 import { calendarAt, phaseBoundaryAt } from './calendar';
 import { thermalEnv, thermalEvaluate, heaterRows, heatersInReach, coldPartsFor, insulationOf, targetFromParts, fuelItemsMs, coldCrossingMs, thermalStep, coldDamageActive, type HeaterRow, type ThermalEnv } from './thermal';
 import { getWorld } from './world';
+import { valuesOf } from './values';
 
 export const DEPARTURE_VERSION = 'departure-readiness-v1';
 /** Bounded read horizon (R12): the lesser of 24 h and the remaining run. */
@@ -195,7 +196,7 @@ export function departureReadiness(r: RunState, now: number): DepartureReadiness
     if (row.status === 'out_of_fuel') notHeating.push(`${row.kind === 'campfire' ? 'Campfire' : 'Furnace'} …${row.id.slice(-4)} has no paid fuel: not heating.`);
     if (row.status === 'blocked_by_wall') notHeating.push(`${row.kind === 'campfire' ? 'Campfire' : 'Furnace'} …${row.id.slice(-4)} is behind a wall: shown, not counted.`);
   }
-  const stations = Object.values(r.entities).filter(e => e.kind === 'struct' && e.station && e.type && STRUCTS[e.type] && (e.owner === undefined || e.owner === 'player') && (e.hp ?? 1) > 0)
+  const stations = valuesOf(r.entities).filter(e => e.kind === 'struct' && e.station && e.type && STRUCTS[e.type] && (e.owner === undefined || e.owner === 'player') && (e.hp ?? 1) > 0)
     .filter(e => Math.hypot(e.x - p.x, e.y - p.y) <= 6 * TILE)
     .sort((a, b) => a.id.localeCompare(b.id)).slice(0, 4);
   const nearbyStations = stations.map(e => {

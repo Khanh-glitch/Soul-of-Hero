@@ -48,6 +48,7 @@ import { repairHumanGear, humanContact, newHumanWorld, seedPopulation, tickNeeds
 import { NPC_POI_CENSUS } from './npc-census';
 // CAL-01: one authoritative two-year/eight-season calendar (pure; engine-free module).
 import { CALENDAR_VERSION, runClockMs, calendarAt, climateAt, climateAtPx, climateFromCell, cropSeasonFactor, normalizeCalendarLedger, phaseBoundaryAt, phaseMs, phaseCount, seasonTransitionsBetween, seasonWeatherWeights, seasonLabel, calendarView, seasonOfPhase, type Season, type CalendarLedgerV1 } from './calendar';
+import { valuesOf } from './values';
 
 export type Intent = { id: string; type: string; [k: string]: any };
 export type Result = { ok: true; receipt: string; msg?: string } | { ok: false; reason: string; dup?: boolean };
@@ -150,7 +151,7 @@ export function mkContainer(r: RunState, kind: string, n: number): Container { c
 export function chooseLegalSpawn(r:RunState, candidateMask?:Uint8Array): {tx:number;ty:number;name:string}|null {
   if (candidateMask && candidateMask.length!==WW*WH) throw Error('SPAWN_CANDIDATE_MASK_SIZE');
   const w=getWorld(), fl=activeFloor(r); markDirty();const grid=blockGrid(r), n=WW*WH;
-  const safe=(x:number,y:number)=>{const i=y*WW+x;return x>2&&y>2&&x<WW-3&&y<WH-3&&grid[i]===0&&w.economyMap.walkable[i]&&![T.TOXIC,T.ASH,T.SNOW].includes(effTile(r,x,y))&&!r.sources[i]?.fire&&!Object.values(r.entities).some(e=>onActiveFloor(r,e)&&e.type==='spikes'&&e.tx===x&&e.ty===y)&&!r.creatures.some(m=>m.state!=='dead'&&((m as any).floor??0)===fl&&Math.hypot(m.x-(x*TILE+8),m.y-(y*TILE+8))<10*TILE);};
+  const safe=(x:number,y:number)=>{const i=y*WW+x;return x>2&&y>2&&x<WW-3&&y<WH-3&&grid[i]===0&&w.economyMap.walkable[i]&&![T.TOXIC,T.ASH,T.SNOW].includes(effTile(r,x,y))&&!r.sources[i]?.fire&&!valuesOf(r.entities).some(e=>onActiveFloor(r,e)&&e.type==='spikes'&&e.tx===x&&e.ty===y)&&!r.creatures.some(m=>m.state!=='dead'&&((m as any).floor??0)===fl&&Math.hypot(m.x-(x*TILE+8),m.y-(y*TILE+8))<10*TILE);};
   const mask=candidateMask ?? w.spawnEligible;
   const eligible=(tx:number,ty:number)=>{if(mask&&!mask[ty*WW+tx])return false;if(!safe(tx,ty))return false;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(!safe(tx+dx,ty+dy))return false;
     const seen=new Uint8Array(n),q=new Int32Array(n),depth=new Uint8Array(n);let head=0,tail=0;const start=ty*WW+tx;q[tail++]=start;seen[start]=1;let wood=false,stone=false,food=false,water=false,sites=0;
@@ -433,7 +434,7 @@ export function trySpawnCreature(r: RunState, _now: number, avoidX: number, avoi
   if (Math.hypot(tx * TILE - avoidX, ty * TILE - avoidY) < avoidTiles * TILE) return false;
   for (const s of w.starts) if (Math.hypot(s.tx - tx, s.ty - ty) < 12) return false;
   if (blockedAt(r, tx, ty)) return false;
-  for (const e of Object.values(r.entities)) if (e.kind === 'struct' && e.type === 'claim' && Math.hypot(e.tx! - tx, e.ty! - ty) < BAL.economy.claimSpawnExclusionTiles) return false;
+  for (const e of valuesOf(r.entities)) if (e.kind === 'struct' && e.type === 'claim' && Math.hypot(e.tx! - tx, e.ty! - ty) < BAL.economy.claimSpawnExclusionTiles) return false;
   const type = opts[Math.floor(rngNext(r) * opts.length)];
   const d = CREATURES[type];
   if (!d) return false;
@@ -650,7 +651,7 @@ export function blockGrid(r: RunState) {
   for (const k in r.terrain) { const i = +k; arr[i] = cellClass(r, i % WW, (i / WW) | 0); }
   for (const k in r.sources) { const i = +k; arr[i] = cellClass(r, i % WW, (i / WW) | 0); }
   for (const tree of r.natureTrees || []) arr[tree.ty * WW + tree.tx] = 2;
-  for (const e of Object.values(r.entities)) {
+  for (const e of valuesOf(r.entities)) {
     if (!onActiveFloor(r, e) || e.tx === undefined) continue; const i = e.ty! * WW + e.tx;
     if (e.kind === 'struct') { const d = STRUCTS[e.type!]; if (d.block && !e.edge && !(e.type!.startsWith('door') && e.open)) arr[i] = 3;
       if (e.ladder && (e.hp ?? 0) > 0) for (const j of ladderTiles(e)) if (arr[j] === 1) arr[j] = 6; }
@@ -704,7 +705,7 @@ export function ladderPlan(r: RunState, type: string, tx: number, ty: number): {
 let tileIndex: Map<number, Entity[]> | null = null; let tileIndexRun: RunState | null = null; let tileIndexFloor = 0;
 export function entsAt(r: RunState, tx: number, ty: number): Entity[] {
   const fl = activeFloor(r);
-  if (!tileIndex || tileIndexRun !== r || tileIndexFloor !== fl) { tileIndex = new Map(); tileIndexRun = r; tileIndexFloor = fl; /* keyed by run object + active floor */ for (const e of Object.values(r.entities)) if (onActiveFloor(r, e) && e.tx !== undefined && e.kind !== 'drop' && e.kind !== 'bag' && e.kind !== 'cart') { const i = e.ty! * WW + e.tx; const l = tileIndex.get(i); if (l) l.push(e); else tileIndex.set(i, [e]); } }
+  if (!tileIndex || tileIndexRun !== r || tileIndexFloor !== fl) { tileIndex = new Map(); tileIndexRun = r; tileIndexFloor = fl; /* keyed by run object + active floor */ for (const e of valuesOf(r.entities)) if (onActiveFloor(r, e) && e.tx !== undefined && e.kind !== 'drop' && e.kind !== 'bag' && e.kind !== 'cart') { const i = e.ty! * WW + e.tx; const l = tileIndex.get(i); if (l) l.push(e); else tileIndex.set(i, [e]); } }
   return tileIndex.get(ty * WW + tx) || [];
 }
 /** Authoritative SOH coverage: nearest valid owned cabinet, stable ID tie-break (unified across Veyra onscreen + offscreen ledgers). */
@@ -717,7 +718,7 @@ export function cabinetSupported(r: RunState, c: Entity) {
   const [ox, oy] = r.layoutId && isVeyra05Layout(r.layoutId) ? windowOrigin(r) : [0, 0];
   const [cx, cy] = territoryTileCoord(r, c, ox, oy);
   const cfl = (c as any).floor ?? 0;
-  const all = [...Object.values(r.entities), ...Object.values(r.veyraOffscreenEntities || {})];
+  const all = [...valuesOf(r.entities), ...valuesOf(r.veyraOffscreenEntities || {})];
   return all.some(e => e.kind === 'struct' && ['floor_wood', 'floor_stone'].includes(e.type || '') && owned(e) && (e.hp ?? 0) > 0 && ((e as any).floor ?? 0) === cfl && (() => { const [ex, ey] = territoryTileCoord(r, e, ox, oy); return ex === cx && ey === cy; })());
 }
 function nearestCabinetAtGlobal(r: RunState, cabinets: Entity[], gx: number, gy: number, fl: number, ox: number, oy: number) {
@@ -734,18 +735,18 @@ function nearestCabinetAtGlobal(r: RunState, cabinets: Entity[], gx: number, gy:
 }
 export function claimAt(r: RunState, tx: number, ty: number) {
   const [ox, oy] = r.layoutId && isVeyra05Layout(r.layoutId) ? windowOrigin(r) : [0, 0];
-  const all = [...Object.values(r.entities), ...Object.values(r.veyraOffscreenEntities || {})];
+  const all = [...valuesOf(r.entities), ...valuesOf(r.veyraOffscreenEntities || {})];
   return nearestCabinetAtGlobal(r, all.filter(e => cabinetSupported(r, e)), ox + tx, oy + ty, activeFloor(r), ox, oy);
 }
 /** Synchronize legacy ownership hints with the same geometric coverage authority. */
 export function refreshTerritoryLinks(r:RunState) {
-  for(const e of Object.values(r.entities)) if(e.kind==='struct' && owned(e) && e.tx!==undefined && e.ty!==undefined) {
+  for(const e of valuesOf(r.entities)) if(e.kind==='struct' && owned(e) && e.tx!==undefined && e.ty!==undefined) {
     const c=claimAt(r,e.tx,e.ty); if(c && c.id!==e.id)e.claim=c.id; else delete e.claim;
   }
 }
 /** Add empty storage to existing totems without moving a single old stack. */
 export function initializeCabinets(r: RunState) {
-  for (const e of [...Object.values(r.entities), ...Object.values(r.veyraOffscreenEntities || {})]) if(e.kind==='struct' && e.type==='claim' && !e.cabinet) {
+  for (const e of [...valuesOf(r.entities), ...valuesOf(r.veyraOffscreenEntities || {})]) if(e.kind==='struct' && e.type==='claim' && !e.cabinet) {
     if(!e.c) e.c=mkContainer(r,'chest',24).id;
     e.cabinet={credit:{},legacy:true};
   }
@@ -753,7 +754,7 @@ export function initializeCabinets(r: RunState) {
 type TerritoryPlan = { structures:Entity[]; cabinets:Entity[]; assigned:Map<string,Entity|null>; forecast:Map<string,{rates:Record<string,number>;hours:number;funded:boolean;count:number}> };
 export function planTerritory(r:RunState):TerritoryPlan {
   const [ox, oy] = r.layoutId && isVeyra05Layout(r.layoutId) ? windowOrigin(r) : [0, 0];
-  const all=[...Object.values(r.entities), ...Object.values(r.veyraOffscreenEntities || {})];
+  const all=[...valuesOf(r.entities), ...valuesOf(r.veyraOffscreenEntities || {})];
   const structures=all.filter(e=>e.kind==='struct'&&owned(e)&&(e.hp??0)>0&&(e.maxHp??0)>0&&e.tx!==undefined&&e.ty!==undefined);
   const cabinets=structures.filter(e=>cabinetSupported(r,e)), assigned=new Map<string,Entity|null>();
   const forecast=new Map<string,{rates:Record<string,number>;hours:number;funded:boolean;count:number}>();
@@ -797,7 +798,7 @@ export function homeStatus(r: RunState) {
 /** Nearest owned structure to a tile, for the contextual HUD. */
 export function nearestHomeStructure(r: RunState, tx: number, ty: number, maxTiles = 6) {
   let best: Entity | null = null, bestD = Infinity;
-  for (const e of Object.values(r.entities)) {
+  for (const e of valuesOf(r.entities)) {
     if (e.kind !== 'struct' || (e.owner !== undefined && e.owner !== 'player') || e.tx === undefined || e.ty === undefined || e.hp === undefined || STRUCTS[e.type!]?.item) continue;
     const d = Math.hypot(e.tx - tx, e.ty - ty);
     if (d <= maxTiles && (d < bestD || (d === bestD && e.id.localeCompare(best!.id) < 0))) { best = e; bestD = d; }
@@ -1582,7 +1583,7 @@ export function airdropBoundary(r:RunState,t:number,dt:number):number {
   for(const m of r.creatures)if(m.knows?.kind==='stimulus'&&m.knows.expiresAt!>t)dt=Math.min(dt,m.knows.expiresAt!-t);
   if(!r.airdrops)return dt;
   if(r.airdrops.nextIndex<BAL.airdropV1.maxEvents){const n=airdropTimes(r,r.airdrops.nextIndex).signalAt;if(n>t)dt=Math.min(dt,n-t);}
-  for(const e of Object.values(r.entities))if(e.kind==='airdrop'&&e.airdrop){const a=e.airdrop;for(const n of [a.descentAt,a.landAt,a.unlockAt,a.expiresAt])if(n>t)dt=Math.min(dt,n-t);}
+  for(const e of valuesOf(r.entities))if(e.kind==='airdrop'&&e.airdrop){const a=e.airdrop;for(const n of [a.descentAt,a.landAt,a.unlockAt,a.expiresAt])if(n>t)dt=Math.min(dt,n-t);}
   return dt;
 }
 export function stepAirdrops(r:RunState,at:number,report?:string[]) {
@@ -1597,12 +1598,12 @@ export function stepAirdrops(r:RunState,at:number,report?:string[]) {
     const zone=airdropArea(site.tx,site.ty);
     receipt(r,at,'airdrop.signal',`${index}:${zone}`);say(`Airdrop incoming near ${zone}; exact landing unknown.`);
   }
-  for(const e of Object.values(r.entities)){if(e.kind!=='airdrop'||!e.airdrop)continue;const a=e.airdrop;
+  for(const e of valuesOf(r.entities)){if(e.kind!=='airdrop'||!e.airdrop)continue;const a=e.airdrop;
     if(a.phase==='signal'&&at>=a.descentAt){a.phase='descending';receipt(r,at,'airdrop.descent',String(a.index));}
     if(a.phase==='descending'&&at>=a.landAt){
       markDirty();const grid=blockGrid(r),rad=BAL.airdropV1.clearanceTiles,tx=e.tx!,ty=e.ty!;
       let clear=airdropStaticEligible(getWorld(r.layoutId||'shipping'),tx,ty);
-      for(let dy=-rad;dy<=rad&&clear;dy++)for(let dx=-rad;dx<=rad;dx++){const i=(ty+dy)*WW+tx+dx;if([1,2,3,5].includes(grid[i])||Object.values(r.entities).some(v=>v.id!==e.id&&Math.floor(v.x/TILE)===tx+dx&&Math.floor(v.y/TILE)===ty+dy)||r.natureTrees?.some(v=>v.tx===tx+dx&&v.ty===ty+dy)){clear=false;break;}}
+      for(let dy=-rad;dy<=rad&&clear;dy++)for(let dx=-rad;dx<=rad;dx++){const i=(ty+dy)*WW+tx+dx;if([1,2,3,5].includes(grid[i])||valuesOf(r.entities).some(v=>v.id!==e.id&&Math.floor(v.x/TILE)===tx+dx&&Math.floor(v.y/TILE)===ty+dy)||r.natureTrees?.some(v=>v.tx===tx+dx&&v.ty===ty+dy)){clear=false;break;}}
       if(!r.player.dead&&Math.abs(r.player.x-e.x)<(rad+1)*TILE&&Math.abs(r.player.y-e.y)<(rad+1)*TILE)clear=false;
       if(r.creatures.some(m=>m.state!=='dead'&&Math.abs(m.x-e.x)<(rad+1)*TILE&&Math.abs(m.y-e.y)<(rad+1)*TILE))clear=false;
       if(!clear){receipt(r,at,'airdrop.aborted',String(a.index));say(`Airdrop ${a.index+1} aborted: landing obstructed.`);removeEntity(r,e);continue;}
@@ -1622,7 +1623,7 @@ export function renewableLoot(site: StaticEnt): [string, number][] {
  * 'open': a tile within interaction range is reachable with no door opened. 'door-required': only reachable if every door is opened.
  * 'unreachable': not reachable even then. Never grants access: this only measures geometry. */
 export function lootSiteAccess(r: RunState, site: StaticEnt): PhysicalAccess {
-  const doorTiles = new Set(Object.values(r.entities).filter(e => e.kind === 'door' && e.tx !== undefined && e.ty !== undefined).map(e => e.ty! * WW + e.tx!));
+  const doorTiles = new Set(valuesOf(r.entities).filter(e => e.kind === 'door' && e.tx !== undefined && e.ty !== undefined).map(e => e.ty! * WW + e.tx!));
   const start = Math.floor(r.player.y / TILE) * WW + Math.floor(r.player.x / TILE);
   const near = (i: number) => { const x = i % WW, y = (i / WW) | 0; return Math.hypot(x - site.tx, y - site.ty) <= 2.2; };
   const reach = (allowDoors: boolean): boolean => {
@@ -1653,7 +1654,7 @@ const G1B_ID_CACHE = new WeakMap<RunState, string[]>(); // derived index only (n
 export function g1bEntities(r: RunState): Entity[] {
   const off = r.g1b?.far, ids = G1B_ID_CACHE.get(r);
   if (ids) { const out: Entity[] = []; let ok = true; for (const id of ids) { const e = r.entities[id] || off?.[id]; if (!e?.g1b) { ok = false; break; } out.push(e); } if (ok) return out; }
-  const out: Entity[] = []; for (const e of Object.values(r.entities)) if (e.g1b) out.push(e); for (const e of Object.values(off || {})) if (e.g1b) out.push(e);
+  const out: Entity[] = []; for (const e of valuesOf(r.entities)) if (e.g1b) out.push(e); for (const e of Object.values(off || {})) if (e.g1b) out.push(e);
   out.sort((a, b) => a.g1b!.sid < b.g1b!.sid ? -1 : a.g1b!.sid > b.g1b!.sid ? 1 : 0); // one order whether scanned or indexed
   G1B_ID_CACHE.set(r, out.map(e => e.id)); return out;
 }
@@ -1738,7 +1739,7 @@ function seedGreywaterButtress(r:RunState){
   const plan=authoredPlan('po_greywater');
   const north=plan?.plan.rooms.find(q=>q.id==='po_greywater.wall_n'),apron=plan?.levels.get(0)?.rooms.find(q=>q.id==='po_greywater.apron');
   if(!comm||!north||!apron)return;
-  const all=allRunEntities(r),people=Object.values(hw.people);
+  const all=allRunEntities(r),people=valuesOf(hw.people);
   for(let gx=1623;gx>=1587;gx--){
     const gy=1161,i=gy*FRAME_W+gx;
     if(!north.rects.some(([x,y,w,h])=>gx>=x&&gx<x+w&&gy-1>=y&&gy-1<y+h)||!apron.cells.includes(i))continue;
@@ -1764,7 +1765,7 @@ function seedOreYardLighting(r:RunState){
   const all=allRunEntities(r),occupied=new Set(all.map(e=>{const p=entityGlobalCoords(r,e);return `${p.floor}:${p.gtx},${p.gty}`;}));
   // Choose an unobstructed three-cell strip on the authored yard, not a station,
   // doorway, resource, resident spawn or warehouse tile.
-  for(const h of Object.values(r.humanWorld!.people))occupied.add(`${h.floor}:${h.gx},${h.gy}`);
+  for(const h of valuesOf(r.humanWorld!.people))occupied.add(`${h.floor}:${h.gx},${h.gy}`);
   const clear=(x:number,y:number)=>{const b=globalBaseGeometry(x,y,0,sourceRulesOf(r.sourceMap));
     return room.cells.includes(y*FRAME_W+x)&&!occupied.has(`0:${x},${y}`)&&b&&!b.source&&!b.solidProp&&!b.statics.length&&globalCellTileAndClass(r,x,y,0,all).cls===0;};
   const [ox,oy]=windowOrigin(r);
@@ -1805,7 +1806,7 @@ function seedHookGarden(r:RunState){
  */
 export function g1bEnsureSources(r: RunState): number {
   if (!r.g1b) return 0;
-  const have = new Set<string>(); for (const e of Object.values(r.entities)) if (e.g1b) have.add(e.g1b.sid); for (const e of Object.values(r.g1b.far)) if (e.g1b) have.add(e.g1b.sid);
+  const have = new Set<string>(); for (const e of valuesOf(r.entities)) if (e.g1b) have.add(e.g1b.sid); for (const e of Object.values(r.g1b.far)) if (e.g1b) have.add(e.g1b.sid);
   const o = r.sourceMap?.veyra?.originAu; const ox = o ? Math.round(o[0] / 0.5) : 0, oy = o ? Math.round(o[1] / 0.5) : 0; let added = 0;
   const put = (sid: string, kind: 'chest' | 'card' | 'gen', gx: number, gy: number, level: number, label: string, slots: number, fill?: string, variant?: string) => {
     if (have.has(sid)) return; added++;
@@ -1881,7 +1882,7 @@ export function stepG1b(r: RunState, now: number) {return timedWorldWork('stepG1
   const [ox, oy] = g1bWindowOrigin(r);
   for (const [id, d] of pending) {
     if (d.closeAt > now) continue; const gate = G1B_GATES.find(q => q.id === id); if (!gate) { delete r.g1b.doors[id]; continue; }
-    const e = Object.values(r.entities).find(v => v.kind === 'door' && ((v as any).floor ?? 0) === 0 && v.tx === gate.door[0] - ox && v.ty === gate.door[1] - oy);
+    const e = valuesOf(r.entities).find(v => v.kind === 'door' && ((v as any).floor ?? 0) === 0 && v.tx === gate.door[0] - ox && v.ty === gate.door[1] - oy);
     if (!e) { const gi = gate.door[1] * 4000 + gate.door[0]; if (r.veyraGlobalDoors && gi in r.veyraGlobalDoors) r.veyraGlobalDoors[gi] = false; delete r.g1b.doors[id]; continue; }
     if (!e.open) { delete r.g1b.doors[id]; continue; }
     if (doorwayOccupied(r, e)) continue; // never closes on a body; retried at the next settlement
@@ -1958,7 +1959,7 @@ export function lootCooldown(site: StaticEnt, r?:RunState): number {
 export function renewableStock(r:RunState,site:StaticEnt,cycle:number):[string,number][] {return [...renewableLoot(site),...lootRoll(r,site,cycle)];}
 /** Retire an authored public loot instance only after an actual final withdrawal. */
 function retireEmptyLoot(r: RunState, cid: string, now: number) {
-  const e = Object.values(r.entities).find(v => v.kind === 'loot' && v.c === cid && onActiveFloor(r, v));
+  const e = valuesOf(r.entities).find(v => v.kind === 'loot' && v.c === cid && onActiveFloor(r, v));
   const c = r.custody[cid];
   if (!e || e.g1b || !c || c.slots.some(Boolean) || !Number.isInteger(e.tx) || !Number.isInteger(e.ty)) return;
   const w = getWorld(r.layoutId || 'shipping');
@@ -1998,7 +1999,7 @@ export function stepLootRespawn(r: RunState, now: number) {return timedWorldWork
     if (timers[index] === undefined) continue;
     if (timers[index] > now) continue;
     // Never spawn on a newly built physical object; retry at later settlement.
-    if (Object.values(r.entities).some(e => e.tx === site.tx && e.ty === site.ty && ['loot','struct','door','gen','recycler'].includes(e.kind))) continue;
+    if (valuesOf(r.entities).some(e => e.tx === site.tx && e.ty === site.ty && ['loot','struct','door','gen','recycler'].includes(e.kind))) continue;
     const e: Entity = { id: uid(r, 'e'), kind: 'loot', x: site.tx * TILE + 8, y: site.ty * TILE + 8, tx: site.tx, ty: site.ty, poi: site.poi, label: site.label };
     const c = mkContainer(r, 'loot', lootSlots(r)); e.c = c.id;
     if (r.veyraFloor) (e as any).floor = r.veyraFloor;
@@ -2316,7 +2317,7 @@ export function respawn(gs: GameState, now: number): Result {
   const r = gs.run!; const p = r.player; if (!p.dead) return { ok: false, reason: 'Not dead.' };
   const isVeyra = !!r.layoutId && isVeyra05Layout(r.layoutId);
   const ww = isVeyra ? getWindowWorld(r.layoutId!) : null;
-  const beds = Object.values(r.entities).filter(e => e.kind === 'struct' && e.type === 'bed_straw' && owned(e) && (e.hp ?? 0) > 0);
+  const beds = valuesOf(r.entities).filter(e => e.kind === 'struct' && e.type === 'bed_straw' && owned(e) && (e.hp ?? 0) > 0);
   // Preserve the bed as the preferred wake point, switching to the bed's storey on Veyra so collision & hazards match.
   const safeBedPoint = (x: number, y: number) => {
     const w = getWorld(), fl = activeFloor(r), grid = blockGrid(r);
@@ -2324,7 +2325,7 @@ export function respawn(gs: GameState, now: number): Result {
       const tx = Math.floor((x + dx) / TILE), ty = Math.floor((y + dy) / TILE);
       if (tx < 1 || ty < 1 || tx >= WW - 1 || ty >= WH - 1) return false;
       const i = ty * WW + tx, t = effTile(r, tx, ty);
-      if ([1, 2, 3, 5].includes(grid[i]) || !w.economyMap.walkable[i] || [T.DEEP, T.LAVA, T.TOXIC].includes(t) || (r.sources[i]?.fire ?? 0) > r.clock.simMs || Object.values(r.entities).some(e => onActiveFloor(r, e) && e.type === 'spikes' && e.tx === tx && e.ty === ty)) return false;
+      if ([1, 2, 3, 5].includes(grid[i]) || !w.economyMap.walkable[i] || [T.DEEP, T.LAVA, T.TOXIC].includes(t) || (r.sources[i]?.fire ?? 0) > r.clock.simMs || valuesOf(r.entities).some(e => onActiveFloor(r, e) && e.type === 'spikes' && e.tx === tx && e.ty === ty)) return false;
     }
     return !r.creatures.some(m => m.state !== 'dead' && ((m as any).floor ?? 0) === fl && Math.hypot(m.x - x, m.y - y) < 12);
   };
@@ -2522,11 +2523,11 @@ export function buildReason(gs: GameState, type: string, tx: number, ty: number,
     if (!hasAll(r, 'inv', d.cost)) return 'Missing materials: ' + d.cost.filter(([k, q]) => countItem(r, 'inv', k) < q).map(([k, q]) => `${ITEMS[k].name} ${countItem(r, 'inv', k)}/${q}`).join(', ');
     return null;
   }
-  if (Object.values(r.entities).some(e=>e.kind==='vehicle' && Math.abs(e.x-(tx*TILE+8))<TILE && Math.abs(e.y-(ty*TILE+8))<TILE)) return 'Move the motorbike away before building here.';
-  if (type === 'farm_controller' && !Object.values(r.entities).some(e=>e.kind==='struct' && e.type==='workbench' && e.station && owned(e) && (e.station.level ?? 1)>=2 && near(r,e,3) && dist(e.x,e.y,tx*TILE+8,ty*TILE+8)<=3*TILE)) return 'Build near your level 2 workbench.';
+  if (valuesOf(r.entities).some(e=>e.kind==='vehicle' && Math.abs(e.x-(tx*TILE+8))<TILE && Math.abs(e.y-(ty*TILE+8))<TILE)) return 'Move the motorbike away before building here.';
+  if (type === 'farm_controller' && !valuesOf(r.entities).some(e=>e.kind==='struct' && e.type==='workbench' && e.station && owned(e) && (e.station.level ?? 1)>=2 && near(r,e,3) && dist(e.x,e.y,tx*TILE+8,ty*TILE+8)<=3*TILE)) return 'Build near your level 2 workbench.';
   if (type === 'oil_pump' && (activeFloor(r) !== 0 || !authorizedOilSource(r, tx, ty))) { const a = oilAvailability(r, tx, ty); return a === 'NO_SITE_IN_WORLD' ? OIL_TEXT.noSiteWorld : a === 'SITE_DRY' ? OIL_TEXT.dry : OIL_TEXT.notOnSite; }
-  if (type === 'oil_pump' && !Object.values(r.entities).some(e=>e.kind==='struct' && e.type==='workbench' && e.station && owned(e) && (e.station.level ?? 1)>=BAL.oilPumpV1.requiresWorkbenchLevel && near(r,e,3) && dist(e.x,e.y,tx*TILE+8,ty*TILE+8)<=3*TILE)) return 'Build near your level 2 workbench.';
-  if (type === 'refinery' && !Object.values(r.entities).some(e=>e.kind==='struct' && e.type==='workbench' && e.station && owned(e) && (e.station.level ?? 1)>=BAL.oilRefineryV1.requiresWorkbenchLevel && near(r,e,3) && dist(e.x,e.y,tx*TILE+8,ty*TILE+8)<=3*TILE)) return 'Build near your level 2 workbench.';
+  if (type === 'oil_pump' && !valuesOf(r.entities).some(e=>e.kind==='struct' && e.type==='workbench' && e.station && owned(e) && (e.station.level ?? 1)>=BAL.oilPumpV1.requiresWorkbenchLevel && near(r,e,3) && dist(e.x,e.y,tx*TILE+8,ty*TILE+8)<=3*TILE)) return 'Build near your level 2 workbench.';
+  if (type === 'refinery' && !valuesOf(r.entities).some(e=>e.kind==='struct' && e.type==='workbench' && e.station && owned(e) && (e.station.level ?? 1)>=BAL.oilRefineryV1.requiresWorkbenchLevel && near(r,e,3) && dist(e.x,e.y,tx*TILE+8,ty*TILE+8)<=3*TILE)) return 'Build near your level 2 workbench.';
   if (!Number.isInteger(tx) || !Number.isInteger(ty) || tx < 1 || ty < 1 || tx >= WW - 1 || ty >= WH - 1) return 'Out of bounds.';
   if (dist(p.x, p.y, tx * TILE + 8, ty * TILE + 8) > 4.6 * TILE) return 'Too far away.';
   // A roof is laid on top of the walls, so it can go up from either side of them: the whole room can be roofed from outside.
@@ -2552,7 +2553,7 @@ export function buildReason(gs: GameState, type: string, tx: number, ty: number,
   if (type === 'escrow' && !claimAt(r,tx,ty)) return 'Escrow requires an owned territory cabinet.';
   if (type === 'claim' && !here.some(e=>e.kind==='struct' && ['floor_wood','floor_stone','floor_iron'].includes(e.type||'') && owned(e) && (e.hp??0)>0)) return 'Place the cabinet on an intact owned foundation.';
   if (d.need === 'free') {
-    const claims = Object.values(r.entities).filter(e => e.kind === 'struct' && e.type === 'claim');
+    const claims = valuesOf(r.entities).filter(e => e.kind === 'struct' && e.type === 'claim');
     if (claims.length >= BAL.economy.maxClaims) return `Claim limit reached (${BAL.economy.maxClaims}).`;
     if (claims.some(c => c.tx===tx && c.ty===ty)) return 'A cabinet already occupies this tile.';
   }
@@ -2630,7 +2631,7 @@ export function dispatch(gs: GameState, it: Intent, now: number): Result {
     // Only a successful withdrawal/use/drop can empty a public crate. Its authored
     // site remains recorded even after the physical entity and container disappear.
     const source = it.type === 'move' ? it.from : (it.type === 'drop' || it.type === 'useItem') ? it.c : undefined;
-    if (typeof source === 'string') { retireEmptyLoot(r, source, now); const e=Object.values(r.entities).find(e=>e.kind==='airdrop'&&e.c===source);if(e){if(!C(r,source).slots.some(Boolean)){receipt(r,now,'airdrop.empty',String(e.airdrop!.index));removeEntity(r,e);}else if(e.airdrop!.phase==='open'){e.airdrop!.phase='partial';receipt(r,now,'airdrop.partial',String(e.airdrop!.index));}} }
+    if (typeof source === 'string') { retireEmptyLoot(r, source, now); const e=valuesOf(r.entities).find(e=>e.kind==='airdrop'&&e.c===source);if(e){if(!C(r,source).slots.some(Boolean)){receipt(r,now,'airdrop.empty',String(e.airdrop!.index));removeEntity(r,e);}else if(e.airdrop!.phase==='open'){e.airdrop!.phase='partial';receipt(r,now,'airdrop.partial',String(e.airdrop!.index));}} }
     // Keep elderStones synchronized immediately across every committed inventory mutation (pickup/move/drop/takeAll),
     // never lagging behind the 500ms discovery pulse.
     if (gs.run === r && r.custody['inv']) {
@@ -2739,7 +2740,7 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
         const c=r.humanWorld!.communities[e.owner!],keys=new Set(RECIPES[offer.recipe].ins.map(([k])=>k));
         const plain=(v:Stack|null):v is Stack=>!!v&&keys.has(v.key)&&Object.keys(v).every(k=>['key','qty','uid'].includes(k));
         for(const [i,src] of dest.slots.entries()){
-          if(!plain(src)||c.cargoLedger?.[src.uid]?.length||Object.values(r.humanWorld!.people).some(h=>h.intent?.work?.itemUid===src.uid||h.intent?.reserved.includes(src.uid)))continue;
+          if(!plain(src)||c.cargoLedger?.[src.uid]?.length||valuesOf(r.humanWorld!.people).some(h=>h.intent?.work?.itemUid===src.uid||h.intent?.reserved.includes(src.uid)))continue;
           const dst=dest.slots.find(v=>v!==src&&plain(v)&&v.key===src.key&&v.qty+src.qty<=ITEMS[src.key].max);
           if(dst){dst.qty+=src.qty;dest.slots[i]=null;bin=i;receipt(r,now,'human.kitchen.repack',JSON.stringify({containerId:dest.id,key:src.key,qty:src.qty,fromUid:src.uid,intoUid:dst.uid}));break;}
         }
@@ -2939,7 +2940,7 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
       if (s.upg) return fail(`Upgrade in progress: ${Math.ceil((s.upg.readyAt - now) / 1000)}s left.`);
       const lvl = coreLevel(s); if (lvl >= 3) return fail('This Core is already Lv3.');
       const to = (lvl + 1) as 2 | 3, rule = CORE_V2.upgrade[to];
-      const bench = Object.values(r.entities).find(e => e.kind === 'struct' && e.type === 'workbench' && e.station && owned(e) && (e.station.level ?? 1) >= rule.benchLevel && near(r, e, 3));
+      const bench = valuesOf(r.entities).find(e => e.kind === 'struct' && e.type === 'workbench' && e.station && owned(e) && (e.station.level ?? 1) >= rule.benchLevel && near(r, e, 3));
       if (!bench) return fail(`Stand at your level ${rule.benchLevel} Workbench.`);
       const bill = sp.bills[to]; const missing = bill.filter(([k, q]) => countItem(r, 'inv', k) < q);
       if (missing.length) return fail(`Missing ${missing.map(([k, q]) => `${ITEMS[k].name} ×${q - countItem(r, 'inv', k)}`).join(', ')}.`);
@@ -2952,7 +2953,7 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
       settleCore(s, now); const sp = CORE_SPECS[s.key]; if (!sp) return fail('This Core cannot be repaired.');
       if (s.upg) return fail('Wait for the upgrade to finish.');
       if (coreDur(s) >= CORE_V2.maxDur) return fail('This Core is at full durability.');
-      const bench = Object.values(r.entities).find(e => e.kind === 'struct' && e.type === 'workbench' && e.station && owned(e) && near(r, e, 3));
+      const bench = valuesOf(r.entities).find(e => e.kind === 'struct' && e.type === 'workbench' && e.station && owned(e) && near(r, e, 3));
       if (!bench) return fail('Stand at your Workbench.');
       const bill = CORE_REPAIR_BILL[sp.tier]; const missing = bill.filter(([k, q]) => countItem(r, 'inv', k) < q);
       if (missing.length) return fail(`Missing ${missing.map(([k, q]) => `${ITEMS[k].name} ×${q - countItem(r, 'inv', k)}`).join(', ')}.`);
@@ -3007,7 +3008,7 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
           remaining -= n;
         }
         if (s.qty === 0) from.slots[it.fs] = null;
-        if (to.kind === 'cart' && cartWeight(r, to.id) > cartLimit(Object.values(r.entities).find(e => e.kind === 'cart' && e.c === to.id))) pushLog(r, now, 'The cart is overloaded — it will crawl.', 'red');
+        if (to.kind === 'cart' && cartWeight(r, to.id) > cartLimit(valuesOf(r.entities).find(e => e.kind === 'cart' && e.c === to.id))) pushLog(r, now, 'The cart is overloaded — it will crawl.', 'red');
         pruneEmptyBag(r, from.id);
         if(from.id==='inv'&&to!==from)observeRobbedDeposit(r,to.id,s.uid,now);
         return ok('move', `${s.key}x${moved} ${from.id}->${to.id}`);
@@ -3089,7 +3090,7 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
       if (it.field === 'enabled' && typeof it.value === 'boolean') e.turret.enabled = it.value;
       else if (it.field === 'generatorId' && typeof it.value === 'string') {
         if (it.value) { const gen = r.entities[it.value]; if (!gen?.basePower || gen.type !== 'base_generator' || !owned(gen) || !connectedPower(r,gen,e)) return fail('Generator must be connected by a clear valid power route.');
-          if (gen.basePower.network!=='wire-v1' && Object.values(r.entities).filter(o=>o.id!==e.id && o.turret?.generatorId===gen.id).length >= (gen.basePower.capacity??1)) return fail('Generator capacity is full.'); }
+          if (gen.basePower.network!=='wire-v1' && valuesOf(r.entities).filter(o=>o.id!==e.id && o.turret?.generatorId===gen.id).length >= (gen.basePower.capacity??1)) return fail('Generator capacity is full.'); }
         e.turret.generatorId = it.value || undefined;
       } else return fail('Invalid turret setting.');
       return ok('turret.configure', `${e.id}:${it.field}`);
@@ -3348,7 +3349,7 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
       // Source provenance: only a bag created by THIS motorbike (same entity and UID) may take its cargo. Other bags are never mixed in.
       const src={vehicleId:e.id,vehicleUid:e.deployed.uid};
       const sameSrc=(b:Entity)=>b.vehicleSource?.vehicleId===src.vehicleId&&b.vehicleSource?.vehicleUid===src.vehicleUid;
-      const onSpot=Object.values(r.entities).filter(x=>x.kind==='bag'&&x.c&&Math.floor(x.x/TILE)===tx&&Math.floor(x.y/TILE)===ty);
+      const onSpot=valuesOf(r.entities).filter(x=>x.kind==='bag'&&x.c&&Math.floor(x.x/TILE)===tx&&Math.floor(x.y/TILE)===ty);
       if(onSpot.some(b=>!sameSrc(b))) return fail('Another bag is on the ground beside the motorbike. Nothing was moved.');
       const existing=onSpot.find(sameSrc);
       if(existing){ const free=C(r,existing.c!).slots.filter(sl=>!sl).length; if(free<picks.length) return fail('This motorbike bag is full. Take items out first; nothing was moved.'); }
@@ -3387,7 +3388,7 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
     }
     case 'cabinetRepair': {
       const c=r.entities[it.eid]; if(!c || !cabinetSupported(r,c) || !c.c || !near(r,c,2.2) || !clearInteraction(r,c))return fail('Use your supported cabinet within reach.');
-      let repaired=0; for(const e of Object.values(r.entities).sort((a,b)=>a.id.localeCompare(b.id))) {
+      let repaired=0; for(const e of valuesOf(r.entities).sort((a,b)=>a.id.localeCompare(b.id))) {
         if(e.kind!=='struct'||!owned(e)||!e.hp||!e.maxHp||e.hp>=e.maxHp||STRUCTS[e.type!]?.item||claimAt(r,e.tx!,e.ty!)?.id!==c.id)continue;
         const cost=structureRepairCost(e);if(!cost.length||!hasAll(r,c.c,cost))continue;
         for(const [k,q] of cost)removeItem(r,c.c,k,q);const before=e.hp;e.hp=Math.min(e.maxHp,e.hp+Math.ceil(e.maxHp/4));repaired++;receipt(r,now,'territory.repair',`${e.id}:${before}->${e.hp}:${cost.map(([k,q])=>`${k}x${q}`).join(',')}`);
@@ -3523,7 +3524,7 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
     case 'generator': {
       const e = r.entities[it.eid]; if (!e || e.kind !== 'gen' || !near(r, e, 2.2) || !clearInteraction(r,e)) return fail('Generator out of reach or blocked.');
       if(!poiGeneratorContract(r,e))return fail('No authorized local circuit for this generator.');
-      if(e.power===1&&!e.poiPower&&getWorld(r.layoutId||'shipping').poiAccess?.doors.some(d=>d.generator?.tx===e.tx&&d.generator?.ty===e.ty&&Object.values(r.entities).some(o=>o.kind==='door'&&o.tx===d.tx&&o.ty===d.ty&&!o.locked)))return fail('Legacy circuit already unlocked; existing access is preserved.');
+      if(e.power===1&&!e.poiPower&&getWorld(r.layoutId||'shipping').poiAccess?.doors.some(d=>d.generator?.tx===e.tx&&d.generator?.ty===e.ty&&valuesOf(r.entities).some(o=>o.kind==='door'&&o.tx===d.tx&&o.ty===d.ty&&!o.locked)))return fail('Legacy circuit already unlocked; existing access is preserved.');
       if(e.poiPower && e.power===1 && e.poiPower.expiresAt>now){e.poiPower.pausedMs=e.poiPower.expiresAt-now;e.power=0;const change=advancePoiAccess(r,now);if(change.closed.length)markDirty();for(const id of change.closed)receipt(r,now,'poi.door.close',id);return ok('poi.power.pause',`${e.id}:remaining=${e.poiPower.pausedMs}`,`Generator off; ${Math.ceil(e.poiPower.pausedMs/1000)} seconds reserved.`);}
       if(e.poiPower?.pausedMs){e.poiPower.runAt=now;e.poiPower.runMs=e.poiPower.pausedMs;e.poiPower.expiresAt=now+e.poiPower.pausedMs;delete e.poiPower.pausedMs;e.power=1;return ok('poi.power.resume',`${e.id}:until=${e.poiPower.expiresAt}`,'Generator resumed without another canister.');}
       if (countItem(r, 'inv', 'fuel_can') < 1) return fail('Generator needs one physical Fuel Canister.');
@@ -3672,7 +3673,7 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
         // It never needs pack room, so a full inventory cannot destroy or refuse a paid item.
         if (typeof it.id !== 'string' || !it.id) return fail('Purchase needs an id.');
         const receipt = `spend:${r.id}:${it.id}:${v.price}`;
-        if (gs.profile.profileReceipts.includes(receipt) || Object.values(r.entities).some(x => x.parcel?.purchaseId === it.id)) return fail('This purchase was already paid.');
+        if (gs.profile.profileReceipts.includes(receipt) || valuesOf(r.entities).some(x => x.parcel?.purchaseId === it.id)) return fail('This purchase was already paid.');
         if (gs.profile.securedCash < v.price) return fail(`Needs ${v.price} secured cash (you have ${gs.profile.securedCash}).`);
         gs.profile.securedCash -= v.price; r.vendorStock[item]--; gs.profile.profileReceipts.push(receipt);
         spawnParcel(r, e.x, e.y, now, item, it.id);
@@ -3702,7 +3703,7 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
         if(it.value === '') delete f[field];
         else {const target=r.entities[it.value]; const typeOK=field==='gardenId'? target?.type==='garden' : field==='barrelId'? target?.type==='barrel' : ['chest_small','chest_large'].includes(target?.type || '');
           if(!target || target.kind!=='struct' || !owned(target) || !typeOK || dist(e.x,e.y,target.x,target.y)>BAL.garden.tenderLinkTiles*TILE || !clearSegment(r,e,target)) return fail('Choose an owned, unobstructed matching structure within three tiles.');
-          if(Object.values(r.entities).some(other=>other.id!==e.id && other.farm?.[field]===target.id))return fail('That structure is already linked to another tender.');
+          if(valuesOf(r.entities).some(other=>other.id!==e.id && other.farm?.[field]===target.id))return fail('That structure is already linked to another tender.');
           f[field]=target.id;
         }
       } else return fail('Invalid tender setting.');
@@ -3802,7 +3803,7 @@ export function owned(e: Entity) { return e.owner === undefined || e.owner === '
 function validSlot(c: Container, slot: unknown): slot is number { return Number.isInteger(slot) && (slot as number) >= 0 && (slot as number) < c.slots.length; }
 /** True when a container is some station's fuel input (not a generator's). Stations and generators share the 'fuel' kind. */
 export function isStationFuel(r: RunState, cid: string): boolean {
-  return Object.values(r.entities).some(e => e.station?.fuelC === cid && !e.basePower);
+  return valuesOf(r.entities).some(e => e.station?.fuelC === cid && !e.basePower);
 }
 function accepts(c: Container, slot: number, s: Stack) {
   if (['loot', 'cash', 'out'].includes(c.kind)) return false;
@@ -3819,17 +3820,17 @@ function spawnParcel(r: RunState, x: number, y: number, now: number, item: strin
   r.entities[e.id] = e; return e;
 }
 function pruneEmptyBag(r: RunState, cid: string) {
-  const bag = Object.values(r.entities).find(e => e.kind === 'bag' && e.c === cid);
+  const bag = valuesOf(r.entities).find(e => e.kind === 'bag' && e.c === cid);
   if (!bag || bag.legacyJobs?.queue.length || C(r, cid).slots.some(Boolean)) return;
   delete r.entities[bag.id]; delete r.custody[cid]; markDirty();
 }
 function canAccess(r: RunState, cid: string) {
   if (cid === 'inv' || cid === 'eq') return true;
-  for (const e of Object.values(r.entities)) if (onActiveFloor(r, e) && (e.kind!=='airdrop'||e.airdrop?.phase==='open'||e.airdrop?.phase==='partial') && (e.c === cid || e.station?.fuelC === cid || e.station?.outC === cid) && (owned(e) || e.kind==='recycler')) return dist(r.player.x, r.player.y, e.x, e.y) <= 2.8 * TILE && (e.kind==='recycler'||e.kind==='airdrop'?clearInteraction(r,e):clearWallLine(r,r.player,e));
+  for (const e of valuesOf(r.entities)) if (onActiveFloor(r, e) && (e.kind!=='airdrop'||e.airdrop?.phase==='open'||e.airdrop?.phase==='partial') && (e.c === cid || e.station?.fuelC === cid || e.station?.outC === cid) && (owned(e) || e.kind==='recycler')) return dist(r.player.x, r.player.y, e.x, e.y) <= 2.8 * TILE && (e.kind==='recycler'||e.kind==='airdrop'?clearInteraction(r,e):clearWallLine(r,r.player,e));
   return false;
 }
 export function homeComplete(r: RunState) {
-  return Object.values(r.entities).some(e => e.kind === 'struct' && e.type === 'bed_straw' && isSheltered(r, e.x, e.y));
+  return valuesOf(r.entities).some(e => e.kind === 'struct' && e.type === 'bed_straw' && isSheltered(r, e.x, e.y));
 }
 
 function useItem(gs: GameState, r: RunState, it: Intent, now: number, ok: (k: string, d: string, m?: string) => Result): Result {
@@ -3863,7 +3864,7 @@ function useItem(gs: GameState, r: RunState, it: Intent, now: number, ok: (k: st
 
 function stationNear(r: RunState, kind: string, eid?: string) {
   if (eid) { const e = r.entities[eid]; if (e?.kind === 'struct' && e.station && owned(e) && STRUCTS[e.type!]?.station === kind && near(r, e, 3)) return e; return null; }
-  return Object.values(r.entities).find(e => e.kind === 'struct' && owned(e) && STRUCTS[e.type!].station === kind && near(r, e, 3)) || null;
+  return valuesOf(r.entities).find(e => e.kind === 'struct' && owned(e) && STRUCTS[e.type!].station === kind && near(r, e, 3)) || null;
 }
 /**
  * PA1 R1: a retired formula is NOT an unknown one. An old save legitimately learned it, so new work
@@ -3978,7 +3979,7 @@ function stationState(r: RunState, e: Entity, code: string, at: number) {
 export function stepStations(gs: GameState, dtMs: number, now: number, report?: string[], powered:ReadonlySet<string>=new Set()) {return timedWorldWork('stepStations',()=>{
   const r = gs.run!;
   const note = (message: string) => { if (report && !report.includes(message)) report.push(message); };
-  for (const e of [...Object.values(r.entities), ...Object.values(r.veyraOffscreenEntities || {})]) {
+  for (const e of [...valuesOf(r.entities), ...valuesOf(r.veyraOffscreenEntities || {})]) {
     if (!r.entities[e.id] && e.type === 'oil_pump') continue;
     const st = e.station; if (!st) continue; const kind = e.kind==='recycler'?'recycler':STRUCTS[e.type!].station!;
     const needsFuel = kind === 'campfire' || kind === 'furnace' || kind === 'refinery' || kind === 'oil_pump';
@@ -4092,7 +4093,7 @@ const entityViews = new WeakMap<RunState,{live:Entity[];off:Entity[];ids:string[
 export function allRunEntities(r: RunState): Entity[] {
   const scoped=scopedEntityViews.get(r);if(scoped)return scoped.slice();
   countWorldWork('entityScans');
-  const live=Object.values(r.entities),off=Object.values(r.veyraOffscreenEntities??{});
+  const live=valuesOf(r.entities),off=valuesOf(r.veyraOffscreenEntities??{});
   if(!off.length)return live;
   const previous=entityViews.get(r);
   // Verify membership, object identity AND ID on every query. No markDirty convention is
@@ -4452,7 +4453,7 @@ function tenderLinks(r:RunState,e:Entity, entities?: Entity[]) {
   if (!hasOff) {
     const garden=f.gardenId && r.entities[f.gardenId], barrel=f.barrelId && r.entities[f.barrelId], chest=f.chestId && r.entities[f.chestId];
     if(!garden || garden.type!=='garden' || !garden.garden || !barrel || barrel.type!=='barrel' || !chest || !['chest_small','chest_large'].includes(chest.type||'') || !chest.c) return null;
-    const all = entities ?? Object.values(r.entities);
+    const all = entities ?? valuesOf(r.entities);
     if(all.some(o=>o.id!==e.id && o.farm && (o.farm.gardenId===garden.id || o.farm.barrelId===barrel.id || o.farm.chestId===chest.id)))return null;
     if([garden,barrel,chest].some(o=>o.kind!=='struct'||!owned(o)||(o.hp??0)<=0||((o as any).floor??0)!==((e as any).floor??0)||dist(e.x,e.y,o.x,o.y)>BAL.garden.tenderLinkTiles*TILE||!clearSegment(r,e,o)))return null;
     return {garden,barrel,chest};

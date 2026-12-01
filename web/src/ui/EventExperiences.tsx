@@ -12,6 +12,7 @@ import { Icon, Panel, type Api } from './common';
 import { Glyph } from './hud';
 import { QA_PRESETS, qaElderRoster, type QaPresetId } from '../game/qa-sandbox';
 import { deathBagView } from '../game/death-view';
+import { valuesOf } from '../game/values';
 
 // ============================================================================
 // 1. ELDER BOSS ENCOUNTER HUD — bespoke telemetry & readable attack telegraphs
@@ -218,7 +219,7 @@ export function DeathRecoveryOverlay({ gs, onRespawn }: { gs: GameState; onRespa
   const bag = event.status === 'present' ? event.bag : null;
   const bagStacks = event.stacks;
   const bagCash = bagStacks.filter(s => s.key === 'rcash').reduce((n, s) => n + s.qty, 0);
-  const hasBed = Object.values(r.entities).some(e => e.type === 'bed_straw' && (e.hp ?? 0) > 0);
+  const hasBed = valuesOf(r.entities).some(e => e.type === 'bed_straw' && (e.hp ?? 0) > 0);
   const ready = p.deadT >= 1200;
 
   return (
@@ -307,7 +308,7 @@ export function QaSandboxDrawer({
   // The roster is this world's own: the six Primordials on VEYRA, the legacy six on the Classic Island.
   const roster = qaElderRoster(r);
   const elderKey = roster[pickedElder] ? pickedElder : Object.keys(roster)[0];
-  const bike = Object.values(r.entities).find(e => e.kind === 'vehicle' && e.vehicle);
+  const bike = valuesOf(r.entities).find(e => e.kind === 'vehicle' && e.vehicle);
 
   return (
     <Panel

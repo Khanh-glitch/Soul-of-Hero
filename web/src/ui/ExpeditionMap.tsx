@@ -25,6 +25,7 @@ import {
   scaleBar, rememberCam, recallCam, type Cam,
 } from './atlas-camera';
 import { veyraContinentTileColor, overviewSheet, detailSheet, OVERVIEW_W, OVERVIEW_H, DETAIL_TPP } from './atlas-sheet';
+import { valuesOf } from '../game/values';
 
 /** Unsurveyed ground on the sector views: the lie of the land in one flat tone per 4x4 cell, never what stands on it. */
 const dimCache = new Map<string, string>();
@@ -332,7 +333,7 @@ function renderAtlas(ctx: CanvasRenderingContext2D, r: RunState, cam: Cam, v: At
       ctx.clip();
       ctx.drawImage(getMapCanvas(r), 0, 0, WW, WH, wx, wy, ww, wh);
       if (s >= 3) {
-        for (const e of Object.values(r.entities)) {
+        for (const e of valuesOf(r.entities)) {
           if (!onActiveFloor(r, e)) continue;
           if (e.kind !== 'struct' || e.poi || e.tx === undefined || e.ty === undefined) continue;
           if (!discoveredCell(r, e.tx, e.ty)) continue;
@@ -413,7 +414,7 @@ function renderAtlas(ctx: CanvasRenderingContext2D, r: RunState, cam: Cam, v: At
   const free = (b: [number, number, number, number]) => occupied.every(o => b[0] + b[2] <= o[0] || o[0] + o[2] <= b[0] || b[1] + b[3] <= o[1] || o[1] + o[3] <= b[1]);
 
   // What the player owns: cabinets, carts and vehicles, the bag left where they died.
-  for (const e of Object.values(r.entities)) {
+  for (const e of valuesOf(r.entities)) {
     if (!onActiveFloor(r, e)) continue;
     if (e.type === 'claim' && e.tx !== undefined && e.ty !== undefined) dot(ox + e.tx + 0.5, oy + e.ty + 0.5, territoryForecast(r, e).funded ? '#8fd45a' : '#e8b23c', 4);
     if (isOwnBag(e)) {
@@ -599,7 +600,7 @@ function renderChart(
 
   // Discovered player structures silhouette at zoomed scales
   if (zoom >= 2) {
-    for (const e of Object.values(r.entities)) {
+    for (const e of valuesOf(r.entities)) {
       if (isVeyra && !onActiveFloor(r, e)) continue;
       if (e.kind !== 'struct' || e.poi || e.tx === undefined || e.ty === undefined) continue;
       if (!discoveredCell(r, e.tx, e.ty)) continue;
@@ -727,7 +728,7 @@ function renderChart(
   }
 
   // Owned cabinets, discovered vehicles & carts (distinct crisp shapes; text labels reserved for POIs/Bag/selected mark)
-  for (const e of Object.values(r.entities)) {
+  for (const e of valuesOf(r.entities)) {
     if (isVeyra && !onActiveFloor(r, e)) continue;
     if (e.type === 'claim' && e.tx !== undefined && e.ty !== undefined && discoveredCell(r, e.tx, e.ty)) {
       const f = territoryForecast(r, e);
@@ -913,8 +914,8 @@ export function ExpeditionMap({ api, onTeleportSelect, teleportTarget, qaSession
   const offscreenCount = isVeyra && r.veyraOffscreenEntities
     ? Object.values(r.veyraOffscreenEntities).filter(oe => oe.type === 'claim' || isOwnBag(oe as any) || oe.kind === 'cart' || oe.kind === 'vehicle').length
     : 0;
-  const ownedCabinets = Object.values(r.entities).filter(e => (!isVeyra || onActiveFloor(r, e)) && e.type === 'claim' && e.tx !== undefined && e.ty !== undefined && discoveredCell(r, e.tx, e.ty));
-  const rigs = Object.values(r.entities).filter(e => (!isVeyra || onActiveFloor(r, e)) && (e.kind === 'vehicle' || e.kind === 'cart') && discoveredCell(r, Math.floor(e.x / TILE), Math.floor(e.y / TILE)));
+  const ownedCabinets = valuesOf(r.entities).filter(e => (!isVeyra || onActiveFloor(r, e)) && e.type === 'claim' && e.tx !== undefined && e.ty !== undefined && discoveredCell(r, e.tx, e.ty));
+  const rigs = valuesOf(r.entities).filter(e => (!isVeyra || onActiveFloor(r, e)) && (e.kind === 'vehicle' || e.kind === 'cart') && discoveredCell(r, Math.floor(e.x / TILE), Math.floor(e.y / TILE)));
 
   // ---- Veyra: one sheet under one camera -------------------------------------------------------------------
   // The camera lives in a ref and the sheet is drawn straight from pointer events on the next animation frame.

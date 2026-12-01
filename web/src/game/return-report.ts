@@ -8,6 +8,7 @@ import { C, countItem, territoryForecast, tenderState, weatherAt, beginReceiptSi
 import { settle } from './sim';
 import { deathBagView } from './death-view';
 import { playerVoyage, evacBerthStatus } from './humanworld';
+import { valuesOf } from './values';
 
 export type ReturnTone = 'ok' | 'gold' | 'warn' | 'bad' | 'muted';
 export interface ReturnRow {
@@ -52,7 +53,7 @@ const stackList = (r: RunState, cid?: string) => {
 };
 /** A real surviving container at a tile (dropped bag or drop), with its verified stack names. Null when none exists. */
 const wreckageAt = (r: RunState, tx: number, ty: number): string[] | null => {
-  const e = Object.values(r.entities).find(x => (x.kind === 'bag' || x.kind === 'drop') && x.c && Math.floor(x.x / TILE) === tx && Math.floor(x.y / TILE) === ty);
+  const e = valuesOf(r.entities).find(x => (x.kind === 'bag' || x.kind === 'drop') && x.c && Math.floor(x.x / TILE) === tx && Math.floor(x.y / TILE) === ty);
   return e && e.c ? stackList(r, e.c) : null;
 };
 const r1 = (n: number) => (Math.round(n * 10) / 10).toString();
@@ -66,7 +67,7 @@ export function captureReturnSnapshot(gs: GameState): Snap | null {
     player: { hp: p.hp, hunger: p.hunger, thirst: p.thirst, warmth: p.warmth, sheltered: !!p.sheltered, dead: !!p.dead, food: C(r, 'inv').slots.reduce((v, s) => v + (s && ITEMS[s.key]?.food ? s.qty : 0), 0) },
     structs: {}, stations: {}, tenders: {}, cabinets: {},
   };
-  for (const e of Object.values(r.entities)) {
+  for (const e of valuesOf(r.entities)) {
     const playerStruct = e.kind === 'struct' && !e.poi && owned(e);
     if (playerStruct && e.hp !== undefined && e.maxHp !== undefined)
       snap.structs[e.id] = { name: nm(e.type), tx: e.tx ?? 0, ty: e.ty ?? 0, hp: e.hp, maxHp: e.maxHp };
@@ -78,7 +79,7 @@ export function captureReturnSnapshot(gs: GameState): Snap | null {
       snap.tenders[e.id] = { tx: e.tx ?? 0, ty: e.ty ?? 0, code: st.code, label: st.label, paused: st.paused, crop: gardenE?.garden?.crop ?? '', growth: gardenE?.garden?.growth ?? 0, chest: stackList(r, chestE?.c) };
     }
   }
-  for (const c of Object.values(r.entities)) {
+  for (const c of valuesOf(r.entities)) {
     if (c.type !== 'claim' || !c.c || !c.cabinet || !(c.kind === 'struct' && !c.poi && owned(c))) continue;
     const stock: Record<string, number> = {};
     for (const k of BAL.territory.materials as string[]) stock[k] = countItem(r, c.c, k);

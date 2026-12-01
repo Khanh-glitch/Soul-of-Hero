@@ -66,6 +66,7 @@ import {
   VEYRA_PRIMORDIAL_SITES,
   VEYRA_SIDE_BOSS_SITES,
 } from '../veyra05/ecosystem';
+import { valuesOf } from './values';
 
 export interface VeyraPoiAuditContainer {
   floor: number;
@@ -138,7 +139,7 @@ function findBuildableCluster(r: RunState, w: World, count: number): [number, nu
   const px = Math.floor(r.player.x / TILE);
   const py = Math.floor(r.player.y / TILE);
   const occupied = new Set(
-    Object.values(r.entities)
+    valuesOf(r.entities)
       .filter((e) => e.tx !== undefined && e.ty !== undefined)
       .map((e) => `${e.tx},${e.ty}`),
   );
@@ -609,19 +610,19 @@ function setupBaseAndClaim(
   const cRes = dispatch(gs, { id: nextIntentId(), type: 'build', struct: 'claim', tx: ax, ty: ay }, now);
   if (cRes.ok) {
     placed++;
-    claimId = Object.values(r.entities).find((e) => e.type === 'claim' && e.tx === ax && e.ty === ay)?.id ?? null;
+    claimId = valuesOf(r.entities).find((e) => e.type === 'claim' && e.tx === ax && e.ty === ay)?.id ?? null;
   }
 
   if (options.addBedChest) {
     const [bx, by] = tiles[1] ?? [ax + 1, ay];
     if (dispatch(gs, { id: nextIntentId(), type: 'build', struct: 'bed_straw', tx: bx, ty: by }, now).ok) {
       placed++;
-      bedId = Object.values(r.entities).find((e) => e.type === 'bed_straw' && e.tx === bx && e.ty === by)?.id ?? null;
+      bedId = valuesOf(r.entities).find((e) => e.type === 'bed_straw' && e.tx === bx && e.ty === by)?.id ?? null;
     }
     const [cx, cy] = tiles[2] ?? [ax + 2, ay];
     if (dispatch(gs, { id: nextIntentId(), type: 'build', struct: 'chest_small', tx: cx, ty: cy }, now).ok) {
       placed++;
-      chestId = Object.values(r.entities).find((e) => e.type === 'chest_small' && e.tx === cx && e.ty === cy)?.id ?? null;
+      chestId = valuesOf(r.entities).find((e) => e.type === 'chest_small' && e.tx === cx && e.ty === cy)?.id ?? null;
     }
   }
 
@@ -634,21 +635,21 @@ function setupBaseAndClaim(
     const [fx, fy] = tiles[12];
     if (dispatch(gs, { id: nextIntentId(), type: 'build', struct: 'furnace', tx: fx, ty: fy }, now).ok) {
       placed++;
-      furnaceId = Object.values(r.entities).find((e) => e.type === 'furnace' && e.tx === fx && e.ty === fy)?.id ?? null;
+      furnaceId = valuesOf(r.entities).find((e) => e.type === 'furnace' && e.tx === fx && e.ty === fy)?.id ?? null;
     }
   }
   if (options.addWorkbench && tiles[13]) {
     const [wx, wy] = tiles[13];
     if (dispatch(gs, { id: nextIntentId(), type: 'build', struct: 'workbench', tx: wx, ty: wy }, now).ok) {
       placed++;
-      workbenchId = Object.values(r.entities).find((e) => e.type === 'workbench' && e.tx === wx && e.ty === wy)?.id ?? null;
+      workbenchId = valuesOf(r.entities).find((e) => e.type === 'workbench' && e.tx === wx && e.ty === wy)?.id ?? null;
     }
   }
   if (options.addResearch && tiles[14]) {
     const [rx, ry] = tiles[14];
     if (dispatch(gs, { id: nextIntentId(), type: 'build', struct: 'research', tx: rx, ty: ry }, now).ok) {
       placed++;
-      researchId = Object.values(r.entities).find((e) => e.type === 'research' && e.tx === rx && e.ty === ry)?.id ?? null;
+      researchId = valuesOf(r.entities).find((e) => e.type === 'research' && e.tx === rx && e.ty === ry)?.id ?? null;
     }
   }
 
@@ -829,7 +830,7 @@ function runSuite2Archetypes() {
           dispatch(gsE, { id: nextIntentId(), type: 'useItem', c: 'inv', slot: bpSlot }, BASE_AUDIT_NOW + 2000);
         }
         // Fortify 2 walls if present
-        const wallsE = Object.values(rE.entities).filter((e) => e.kind === 'struct' && e.type === 'wall_wood');
+        const wallsE = valuesOf(rE.entities).filter((e) => e.kind === 'struct' && e.type === 'wall_wood');
         for (let k = 0; k < Math.min(2, wallsE.length); k++) {
           wallsE[k].hp = (wallsE[k].maxHp ?? 160) - 20;
           dispatch(gsE, { id: nextIntentId(), type: 'repairStructure', eid: wallsE[k].id }, BASE_AUDIT_NOW + 2200 + k * 50);
@@ -1373,7 +1374,7 @@ function runSuite6HusbandryAndGardens() {
       for (const sl of troughC.slots) {
         if (sl && !['animal_feed', 'water_flask'].includes(sl.key)) produced[sl.key] = (produced[sl.key] ?? 0) + sl.qty;
       }
-      for (const e of Object.values(r.entities)) {
+      for (const e of valuesOf(r.entities)) {
         if (e.kind === 'drop' && e.c) {
           for (const sl of r.custody[e.c].slots) if (sl) produced[sl.key] = (produced[sl.key] ?? 0) + sl.qty;
         }

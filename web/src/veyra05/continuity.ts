@@ -28,6 +28,7 @@ import {
 import { getWindowWorld, resetWindowToGround } from './window';
 import { syncVeyraEcosystemActors } from './ecosystem';
 import { cleanupPrimordialBoss } from '../game/primordials/host-bridge';
+import { valuesOf } from '../game/values';
 
 const EDGE_MARGIN = 24; // tiles from local window edge before sliding
 const SLIDE_STEP = 64;  // 2 chunks (32 AU), leaving 136 tiles of overlap
@@ -95,7 +96,7 @@ export function shiftVeyraWindowBy(
   }
 
   const gDoors = (r.veyraGlobalDoors ??= {});
-  for (const e of Object.values(r.entities)) {
+  for (const e of valuesOf(r.entities)) {
     if (e.kind === 'door' && e.poi && entityFloor(e) === 0 && e.tx !== undefined && e.ty !== undefined) {
       gDoors[globalIndex(ox + e.tx, oy + e.ty)] = !!e.open;
     }
@@ -250,7 +251,7 @@ export function shiftVeyraWindowBy(
   for (const s of nw.statics) {
     if (s.kind === 'loot' && depleted.has(s.ty * WW + s.tx)) continue;
     if (s.kind !== 'door') {
-      const exists = Object.values(r.entities).some(
+      const exists = valuesOf(r.entities).some(
         e => entityFloor(e) === 0 && e.kind === s.kind && e.tx === s.tx && e.ty === s.ty,
       );
       if (exists) continue;
