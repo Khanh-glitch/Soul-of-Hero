@@ -9,7 +9,8 @@
 // Nothing here is a natural-play PASS: nobody walked to a wreck, opened a crate or fought anything. Source
 // obtainability on the two live layouts is asserted separately from the graph projection (item-ontology-v2.test.ts).
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
+import { writeFileSync } from './_evidenceFs';
 import { resolve } from 'node:path';
 import { type Entity, type GameState, type RunState, TILE } from '../src/game/core';
 import { ITEMS, RECIPES, STRUCTS, WORKBENCH_UPGRADE, WORKBENCH_UPGRADE_III, recipeForJob, validateGameplayCatalog, type RecipeDef } from '../src/game/catalog';
@@ -588,7 +589,6 @@ describe('P5 — Recycler rule X:plate-v1 (1 Iron Plate → 1 Iron Ingot)', () =
 
   it('writes the simulation report (only when SOH_WRITE_ONTOLOGY=1)', () => {
     if (!WRITE) return;
-    mkdirSync(OUT, { recursive: true });
     writeFileSync(resolve(OUT, 'round2-simulations.json'), JSON.stringify({ generated_from: { recipe_revision: RECIPE_REVISION, retired: [...RETIRED_RECIPES] }, ...REPORT }, null, 1) + '\n');
   });
 });

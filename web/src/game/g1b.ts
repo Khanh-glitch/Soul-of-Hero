@@ -1,14 +1,14 @@
 /**
  * G1B — CREATOR-APPROVED chest system + Creator Core V2 (pure data and arithmetic; no run state here).
  *
- * Every number comes from `evidence/g1b/approved/g1b-approved-runtime-contract-v1.json` (the 16 pools, 219 positive
+ * Every number comes from `src/game/data/g1b-runtime-contract-v1.json` (the 16 pools, 219 positive
  * chest-item rows, Core outcome percentages, 130 source slots) or from section F of the approved design (upgrade
  * bills, cooldowns, wear, repair). Nothing is tuned here. Source tiles live in `g1b-sources.generated.ts`.
  *
  * Separation: this is NOT the G1A salvage layer, the authored Shipping caches (`loot-ecology.ts`), player storage,
  * Airdrop / Harpoon, Ragnarok cash or NPC stock. Field Cores and Essences never appear in a chest.
  */
-import contract from '../../evidence/g1b/approved/g1b-approved-runtime-contract-v1.json';
+import contract from './data/g1b-runtime-contract-v1.json';
 import { G1B_BASE_SOURCE_SITES, G1B_GATES, G1B_FIXTURES, type G1bSourceSite, type G1bGate, type G1bFixture } from './g1b-sources.generated';
 import { G1B_ECOLOGY_SOURCES, G1B_LAYOUT_REVISION } from './g1b-ecology.generated';
 import { liveItemId } from './final-item-set';

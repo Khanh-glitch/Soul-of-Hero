@@ -15,7 +15,7 @@ for(const [name,data] of Object.entries({shipping:json('7b9805b2-shipping-v3.jso
  });
 }
 it('resumes a genuine browser save with harvesters walking; same instant never extracts twice',()=>{
- const snapshot=JSON.parse(gunzipSync(readFileSync('evidence/npc-integration/browser-field-log/continue-snapshot.json.gz')).toString());const gs=validate(JSON.parse(snapshot.payload))!,r=gs.run!,hw=r.humanWorld!;
+ const snapshot=JSON.parse(gunzipSync(readFileSync('tests/fixtures/npc/browser-field-log-continue-snapshot.json.gz')).toString());const gs=validate(JSON.parse(snapshot.payload))!,r=gs.run!,hw=r.humanWorld!;
  const jobs=new Set(Object.values(hw.people).flatMap(h=>h.harvestJob?[h.harvestJob.id]:[]));expect(jobs.size).toBeGreaterThan(0);const at=r.clock.lastSimAt+45000;
  beginReceiptSink();settle(gs,at,true);const out=endReceiptSink().filter(q=>q.kind==='human.harvest.output').map(q=>JSON.parse(q.detail)).filter(q=>jobs.has(q.jobId));expect(out.length).toBeGreaterThan(0);expect(new Set(out.map(q=>q.uid)).size).toBe(out.length);
  const copy=reload(gs),before=JSON.stringify(copy.run);settle(copy,at,true);expect(JSON.stringify(copy.run)).toBe(before);

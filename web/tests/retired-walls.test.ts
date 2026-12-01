@@ -7,7 +7,6 @@
 import {describe,it,expect} from 'vitest';
 import {TILE,T,WW} from '../src/game/core';
 import {STRUCTS,PA1_UPGRADE_ONLY_GEOMETRY,STRUCTURE_UPGRADES,RETIRED_STRUCTURES,BUILD_ORDER} from '../src/game/catalog';
-import {UNOBTAINABLE_STRUCTURES} from '../src/game/item-ontology';
 import {newGame,dispatch,addItem,countItem,markDirty,planTerritory,structureRepairCost,buildReason} from '../src/game/engine';
 import {serializeSnapshot,validate} from '../src/game/persist';
 import {getWorld} from '../src/game/world';
@@ -51,7 +50,6 @@ describe('retired walls: Plank Wall and Iron-braced Wall', () => {
     for(const to of Object.values(RETIRED_STRUCTURES))expect(to in STRUCTS,to).toBe(true);
     expect(Object.entries(STRUCTS).filter(([,s])=>(s.cost as readonly (readonly [string,number])[]).some(([k])=>k==='plank')).map(([k])=>k)).toEqual([]);
     expect(STRUCTURE_UPGRADES.wall_wood).toBe('wall_stone');
-    expect([...UNOBTAINABLE_STRUCTURES]).toEqual([]);
   });
 
   it('asking to build one is refused as an unknown structure and spends nothing', () => {

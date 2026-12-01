@@ -3,7 +3,7 @@
  * and the three circuit generators onto REAL Veyra tiles read from the compiled window worlds. It never trusts the
  * MapLab candidate centre: every tile is measured on the collision data the game itself uses.
  */
-import contract from '../../evidence/g1b/approved/g1b-approved-runtime-contract-v1.json';
+import contract from '../../src/game/data/g1b-runtime-contract-v1.json';
 import { T, WW, WH } from '../../src/game/core';
 import { getWindowWorld } from '../../src/veyra05/window';
 import { layoutIdAt } from '../../src/veyra05/scenes';

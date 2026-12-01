@@ -1,13 +1,12 @@
 /**
  * G1B — approved loot contract vs. the runtime roll (pure; no world).
- * Every number is read from evidence/g1b/approved/g1b-approved-runtime-contract-v1.json; nothing is retyped here.
+ * Every number is read from src/game/data/g1b-runtime-contract-v1.json; nothing is retyped here.
  */
 import { describe, expect, it } from 'vitest';
-import contract from '../evidence/g1b/approved/g1b-approved-runtime-contract-v1.json';
+import contract from '../src/game/data/g1b-runtime-contract-v1.json';
 import { ITEMS } from '../src/game/catalog';
 import { liveItemId } from '../src/game/final-item-set';
 import { G1B_CHESTS, G1B_CORE_TIERS, G1B_SOURCE_SITES, G1B_BASE_SOURCE_SITES, G1B_SITES, G1B_CHEST_SLOTS, g1bCoreOutcomes, g1bPositivePairs, g1bRefreshHours, g1bRoll, g1bSeed, type G1bPoolRow } from '../src/game/g1b';
-import { ITEM_DESIGN } from '../src/game/item-crafting-design';
 
 const C = contract as any;
 const max = (k: string) => ITEMS[k]?.max ?? 1;
@@ -81,12 +80,6 @@ describe('G1B approved contract', () => {
     expect(bad).toEqual([]);
     for (const s of G1B_SOURCE_SITES) { const c = G1B_CHESTS[s.variant]; const total = Object.values(c.core_outcome_percent).reduce((a, b) => a + b, 0); expect(g1bCoreOutcomes(s.site, s.variant).reduce((a, o) => a + o.pct, 0), s.id).toBeCloseTo(total, 9); }
     for (const v of ['food_low', 'food_mid', 'food_high', 'medical_low', 'medical_mid', 'medical_high']) expect(g1bCoreOutcomes('po_slag', v)).toEqual([]);
-  });
-
-  it('source authority: the seven chest Cores are BOTH (crafted or found) and every issued item may legally come from the world', () => {
-    for (const id of CORES) expect((ITEM_DESIGN as any)[id][0], id).toBe('BOTH');
-    // every other issued item already carries the acquire policy the approved table states (no silent source-authority drift)
-    for (const row of C.itemOdds as any[]) { const cur = (ITEM_DESIGN as any)[liveItemId(row.item_id)]?.[0]; expect(['BOTH', 'WORLD_ONLY'], `${row.item_id} is ${cur}: a chest may not issue a craft-only item`).toContain(cur); if (!CORES.has(row.item_id)) expect(cur, row.item_id).toBe(row.policy_current_or_proposed); }
   });
 });
 

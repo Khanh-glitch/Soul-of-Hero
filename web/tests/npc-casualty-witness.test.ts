@@ -8,7 +8,7 @@ import {beginReceiptSink,endReceiptSink} from '../src/game/engine';
 import {executeHumanWork} from '../src/game/human-jobs';
 
 it('a Fishcamp eyewitness fetches one dose from the owned store and resumes at the actual casualty',()=>{
- let gs=selectSnapshots([gunzipSync(readFileSync('evidence/npc-integration/coast-62c9dae/h24.save.gz')).toString()]).gs!;
+ let gs=selectSnapshots([gunzipSync(readFileSync('tests/fixtures/npc/coast-62c9dae-h24.save.gz')).toString()]).gs!;
  const r=()=>gs.run!,hw=()=>r().humanWorld!,patient=()=>hw().people.h5v;
  const start=r().clock.lastSimAt,c=hw().communities[patient().community!],storeId=c.storeContainers[0];
  expect(setActiveLayout(r().layoutId!)).toBe(true);expect(patient().state).toBe('DOWNED');expect(patient().hp).toBe(1);

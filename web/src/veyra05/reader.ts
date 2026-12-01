@@ -15,8 +15,8 @@
  * Method reused from the Map branch (LW-01 geometry.ts / U05 world.ts), re-hosted
  * on the live runtime's own verified payloads so Gameplay and Map read one truth.
  */
-import canonRaw from '../../geography/veyra-lr01/map_tower/veyra_gold/VEYRA_GOLD_MAP.sohmap.json?raw';
-import pkgRaw from '../../geography/veyra-lr01/world_lab/lr01/output/geography_package.v1.json?raw';
+import canonRaw from '../game/veyra/data/VEYRA_GOLD_MAP.sohmap.json?raw';
+import pkgRaw from '../game/veyra/data/geography_package.v1.json?raw';
 import { sha256 } from '@noble/hashes/sha256';
 import { bytesToHex } from '@noble/hashes/utils';
 import { CANON_SHA, BODY_SHA, expandRle, type GeographyStage1 } from '../game/veyra/intake';

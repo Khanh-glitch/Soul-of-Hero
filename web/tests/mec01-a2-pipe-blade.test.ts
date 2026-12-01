@@ -14,7 +14,7 @@ import {addItem,countItem,dispatch,markDirty,newGame,stepStations,buildReason,lo
 import {setActiveLayout} from '../src/game/world';
 import {serializeSnapshot,selectSnapshots,validate} from '../src/game/persist';
 import {recoveryPlan,recoveryPlanFor,componentRuleSnapshot,COMPONENT_RECIPES} from '../src/game/recycler';
-import {proveItem} from '../src/game/industrial-proof';
+import {proveItem} from './support/industrial-proof';
 
 const START=Date.UTC(2026,10,5);let n=0;
 const copy=(g:GameState)=>selectSnapshots([serializeSnapshot(g),null]).gs!;

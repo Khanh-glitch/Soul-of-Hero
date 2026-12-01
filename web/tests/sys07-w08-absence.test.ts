@@ -128,7 +128,7 @@ describe('W08 absence benchmark (controlled fixtures)',()=>{
         rowsBaseline:current,
         collapseSweep:sweep.map(c=>({candidate:c,rows:table(c)})),
         upkeepSweep:[0.25,0.15,0.10].map(f=>({upkeepFractionPerDay:f,rows:table({upkeepFractionPerDay:f})}))};
-      const dir=resolve(process.cwd(),'../evidence/sys07-w08');mkdirSync(dir,{recursive:true});
+      const dir=resolve(process.cwd(),'evidence/sys07-w08');
       writeFileSync(resolve(dir,'absence-benchmark.json'),JSON.stringify(out,null,1));
     }
   },120000);

@@ -8,8 +8,8 @@
  *   - 8 AU analytical cells remain distinct from 2 AU diagnostic view tiles;
  *   - U=2 is DIAGNOSTIC, not an approved AU→tile world scale.
  *  No gameplay permission is derived from road/cargo/buildable semantics. */
-import raw from '../../../geography/veyra-lr01/world_lab/lr01/output/geography_package.v1.json?raw';
-import canonRaw from '../../../geography/veyra-lr01/map_tower/veyra_gold/VEYRA_GOLD_MAP.sohmap.json?raw';
+import raw from './data/geography_package.v1.json?raw';
+import canonRaw from './data/VEYRA_GOLD_MAP.sohmap.json?raw';
 import { sha256 } from '@noble/hashes/sha256';
 import { bytesToHex } from '@noble/hashes/utils';
 import { BODY_SHA, CANON_SHA, PACKAGE_CANONICAL_SHA, MAP_SOURCE_SHA, expandRle, type GeographyStage1 } from './intake';

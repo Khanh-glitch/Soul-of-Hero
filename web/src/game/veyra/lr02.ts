@@ -1,5 +1,5 @@
 /** Separate exact-SHA Map LR02 patch intake; never mutates the LR01 package. */
-import raw from '../../../geography/veyra-lr02/greywater_spatial_patch.v1.json?raw';
+import raw from './data/greywater_spatial_patch.v1.json?raw';
 import { sha256 } from '@noble/hashes/sha256';
 import { bytesToHex } from '@noble/hashes/utils';
 import { BODY_SHA } from './intake';

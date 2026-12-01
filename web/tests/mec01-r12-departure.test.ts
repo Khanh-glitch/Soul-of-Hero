@@ -423,7 +423,6 @@ describe('MEC-01 R12 causal before/after (real intents, labelled staging) → ev
     for (let y = 30; y < 170 && !spot; y++) for (let x = 30; x < 170 && !spot; x++) { const i = y * WW + x; if (grid[i] === 0 && effTile(c5.r, x, y) !== T.SNOW && w.zone[i] !== 5 && !w.economyMap.protected[i]) spot = { x, y }; }
     c5.r.player.x = spot!.x * TILE + 8; c5.r.player.y = spot!.y * TILE + 8;
     rows.push(pick('C5 AFTER moved to a non-snow tile (campfire out of reach)', departureReadiness(c5.r, T0)));
-    mkdirSync('evidence/mec01-r12', { recursive: true });
     writeFileSync('evidence/mec01-r12/R12_CAUSAL_BEFORE_AFTER.json', JSON.stringify(rows, null, 2));
     expect(rows.length).toBe(10);
     // Each cause must move the field it is about (the causal claim, not just a dump).

@@ -154,7 +154,6 @@ describe('B2: consumer choice — the gear feeds two real paid recipes, the pipe
     const bench = bringUpL2(g);
     const gearUid = craftCollect(g, bench, 'mechanical_gear', START + 10_000);
     const pickUid = craftCollect(g, bench, 'industrial_axe_geared', START + 20_000);
-    mkdirSync('evidence/mec01-b', { recursive: true });
     writeFileSync('evidence/mec01-b/consumer-choice.json', JSON.stringify({
       note: 'B: two real consumer choices executed for the crafted gear (vehicle_drive_geared / industrial_axe_geared); the only craft sink a pipe feeds is the piped frame since PA1 retired the invented iron_plate sink, and recovery runs through the recycler route X:pipe-v3. One stack, one outcome — UIDs never duplicated.',
       seed: SEED,

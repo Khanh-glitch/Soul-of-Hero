@@ -215,7 +215,6 @@ describe('MEC-01 C1 (Ledger rev 6): factory crate -> furnace -> workbench L2 -> 
       saveReload: { benchLevel: 3, reloadedBikeIdMatches: rb.id === bike.id, reloadedCargoUidMatches: reloaded.run!.custody[rb.c!].slots[bikeEmpty]!.uid === cargoUid, reloadedPlayerVehicleMatches: reloaded.run!.player.vehicle === bike.id },
       labels: { natural: ['crate takes', 'furnace placement/feed/craft', 'workbench placement/upgrade/craft', 'research placement/directed/learn', 'kit craft', 'motorbike place/refuel/mount', 'cargo move'], fixture: ['player placement beside stations', 'raw material grants (exactly the catalog bill)', 'packed station devices', 'one Fuel Canister'] },
     };
-    mkdirSync('evidence/mec01-c1', { recursive: true });
     writeFileSync('evidence/mec01-c1/motorbike-chain.json', JSON.stringify(evidence, null, 2));
     expect(evidence.uids.kit).toBeTruthy();
   }, 120000);

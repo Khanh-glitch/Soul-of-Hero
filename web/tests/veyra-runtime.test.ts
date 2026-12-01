@@ -4,7 +4,7 @@ import {dispatch,newGame,respawn,killPlayer,sourceAt} from '../src/game/engine';
 import {getWorld,setActiveLayout} from '../src/game/world';
 import {globalFromTile,tileFromGlobal} from '../src/game/veyra/projection';
 import {serializeSnapshot,validate} from '../src/game/persist';
-import rawEligibility from '../geography/veyra-lr02/spawn_eligibility.v1.json?raw';
+import rawEligibility from '../src/game/veyra/data/spawn_eligibility.v1.json?raw';
 import {eligibleRegions,validateEligibility,ELIGIBILITY_BODY_SHA} from '../src/game/veyra/eligibility';
 const t=1800000000000;afterAll(()=>setActiveLayout('shipping'));
 describe('bounded real Veyra diagnostic runtime',()=>{

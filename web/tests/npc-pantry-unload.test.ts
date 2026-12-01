@@ -9,7 +9,7 @@ import type {Container} from '../src/game/core';
 
 // Exact h8 live-world lots; exercise the arrival transaction, not a claim
 // that the player or the old scheduler selected a new intent in this test.
-const bytes=gunzipSync(readFileSync('evidence/npc-integration/coast-62c9dae/h8.save.gz')).toString();
+const bytes=gunzipSync(readFileSync('tests/fixtures/npc/coast-62c9dae-h8.save.gz')).toString();
 function scene(){
  const gs=selectSnapshots([bytes]).gs!,r=gs.run!,hw=r.humanWorld!,h=hw.people.hm,c=hw.communities[h.community!];
  expect(setActiveLayout(r.layoutId!)).toBe(true);return {gs,r,hw,h,c,bin:r.custody[c.storeContainers[0]],pack:r.custody[h.inv.packId],now:r.clock.lastSimAt};
