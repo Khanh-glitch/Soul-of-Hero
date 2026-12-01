@@ -7,7 +7,7 @@ import {beginReceiptSink,endReceiptSink} from '../src/game/engine';
 import {settle} from '../src/game/sim';
 
 it('a blocked Hook cook resumes through the ordinary scheduler, delivering the same paid lot',()=>{
- const gs=selectSnapshots([gunzipSync(readFileSync('evidence/npc-integration/coast-62c9dae/h8.save.gz')).toString()]).gs!;
+ const gs=selectSnapshots([gunzipSync(readFileSync('tests/fixtures/npc/coast-62c9dae-h8.save.gz')).toString()]).gs!;
  const r=gs.run!,hw=r.humanWorld!,h=hw.people.hm,comm=hw.communities[h.community!],start=r.clock.lastSimAt;
  expect(setActiveLayout(r.layoutId!)).toBe(true);expect(h.deliveryWait).toBeTruthy();expect(h.workOutputs).toMatchObject({saha:1});
  const events:ReturnType<typeof endReceiptSink>=[];

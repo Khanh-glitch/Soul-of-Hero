@@ -1,5 +1,5 @@
 /** Exact-SHA Map M2 static candidate areas; not dynamic spawn authority. */
-import raw from '../../../geography/veyra-lr02/spawn_eligibility.v1.json?raw';
+import raw from './data/spawn_eligibility.v1.json?raw';
 import {sha256} from '@noble/hashes/sha256';
 import {bytesToHex} from '@noble/hashes/utils';
 import {BODY_SHA,CANON_SHA} from './intake';

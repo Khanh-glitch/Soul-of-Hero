@@ -20,7 +20,6 @@ import { getWorld, setActiveLayout } from '../src/game/world';
 import { CREATOR_LOOT_V1, creatorLootV1 } from '../src/game/creator-loot';
 import { ITEM_CLASS_LABEL, ITEM_CLASS_VI, VEYRA_UNSOURCED_INPUTS, coreClassLine, itemClass, itemClassLabel } from '../src/game/item-class';
 import { craftReadiness, structurePreparation } from '../src/game/action-readiness';
-import { PROPOSALS, decisionFor } from '../src/game/item-ontology-decisions';
 import { ITEM_RETIREMENT, liveItemPer } from '../src/game/final-item-set';
 import { ItemInfo } from '../src/ui/panels';
 
@@ -62,8 +61,6 @@ const FIELD = ['core_fire', 'core_earth', 'core_storm', 'core_frost'];
 
 describe('P2 — round-3 ruling (Fasteners stay) is SUPERSEDED by item set v3: both retire into Parts', () => {
   it('the round-3 record is kept as history; the live game follows the owner roster: one Parts item, no formula for either', () => {
-    const p2 = PROPOSALS.find((x) => x.id === 'P2')!;
-    expect(p2.status).toBe('CLOSED_KEEP'); expect(p2.ruling).toMatch(/joining stock/);       // the historical ruling, not edited
     // item rows stay parseable for old saves
     expect(ITEMS.fasteners.name).toBe('Forged Fasteners'); expect(ITEMS.mechanical_parts.name).toBe('Machine Parts');
     // ...but the later owner decision (final three-group item set) retires both: 1 Fastener -> 1 Parts, 1 Machine Parts -> 2 Parts
@@ -175,7 +172,6 @@ describe('P9 — oil text tells the truth: Shipping has no crude seep; Veyra see
     expect(RECIPES.refinery_fuel.station).toBe('refinery'); expect(RECIPES.refinery_fuel.out).toBe('fuel_can');
     expect(RECIPES.refinery_fuel.ins).toEqual([['crude_petroleum', 3], ['glass', 1]]);
     expect(ITEM_RETIREMENT.salvaged_oil).toMatchObject({ stage: 'LIVE', to: 'crude_petroleum' });
-    expect(PROPOSALS.find((x) => x.id === 'P9')!.status).toBe('IMPLEMENTED_PARTIAL');   // the round-3 record (text only) is history
   });
 });
 

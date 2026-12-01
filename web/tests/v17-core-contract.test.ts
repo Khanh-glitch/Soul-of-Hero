@@ -1,5 +1,5 @@
 import {afterEach,describe,expect,it} from 'vitest';
-import {CREATOR_CORE_KEYS,creatorContractV1} from '../src/game/creator-contract';
+import {CREATOR_CORE_KEYS,creatorContractV1} from './support/creator-contract';
 import {CREATOR_LOOT_V1,creatorLootV1} from '../src/game/creator-loot';
 import {RECIPES} from '../src/game/catalog';
 import {getWorld,setActiveLayout} from '../src/game/world';

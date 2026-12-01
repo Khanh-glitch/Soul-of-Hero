@@ -55,7 +55,6 @@ describe('B05-R C1 loot → industry matrix (real rolls, real consumers)', () =>
       rows.push({ cls: name, resolvedClass: cls, w06Fixed: LOOT_CLASSES[cls!].fixed, w06Options: LOOT_CLASSES[cls!].options, b04Role: LOOT_B04_ROLES[cls!], b01Role: LOOT_B01_ROLES[cls!].pool, emittedB04Over64Cycles: [...seen].sort() });
     }
     const mats = MATERIALS.map(m => ({ item: m, name: ITEMS[m]?.name, consumers: consumers(m), lootSources: rows.filter(r => r.emittedB04Over64Cycles.includes(m)).map(r => r.cls) }));
-    mkdirSync('evidence/b05-loot', { recursive: true });
     writeFileSync('evidence/b05-loot/matrix.json', JSON.stringify({ note: 'SOH_PROVISIONAL. BOUNDED SYNTHETIC SAMPLE: 64 cycles x 4 synthetic site classes from lootRoll (w06 fixed/option + b04-v1 role pool). This is NOT whole-map drop-rate proof. Consumers: recipe inputs, structure costs, direct engine actions (verified against engine.ts source in the test).', classes: rows, materials: mats }, null, 1));
     expect(rows.length).toBe(4);
   });

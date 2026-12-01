@@ -138,7 +138,7 @@ describe('MEC-01 R2 C1: gather-to-kit chain, then a real cargo trip (CRAFTED + F
       ratioWalkOverBike:Math.round((walkTicks/driveTicks)*100)/100,
       reading:'Over this 6-tile road segment the motorbike saves about 0.15 s versus walking while spending fuel and wear; walking is close on short legs. The gap grows with distance and the outcome is not a claim of general superiority.',
       notClaimed:['natural walk from spawn','natural acquisition of grants','human play','cart comparison (covered by b05-freight-compare)']};
-    mkdirSync('evidence/c1-motorbike-chain',{recursive:true});writeFileSync('evidence/c1-motorbike-chain/measured.json',JSON.stringify(evidence,null,2)+'\n');
+    writeFileSync('evidence/c1-motorbike-chain/measured.json',JSON.stringify(evidence,null,2)+'\n');
     expect(walkTicks/driveTicks).toBeGreaterThan(1);
   });
 });

@@ -432,7 +432,6 @@ describe('MEC-01 R2 C2: same physical cargo, factory toolbox -> field depot, thr
     console.log('[C2 far corridor]', JSON.stringify({ depot: w.depot, distTiles: +d0.toFixed(1), walkSeconds: w.seconds, cartSeconds: c.seconds, bikeSeconds: b.seconds, bikeFuel: b.fuelUsed, bikeWearHp: b.wearHp, bikeFasterThanFoot: b.seconds < w.seconds, bikeFasterThanCart: b.seconds < c.seconds }));
   }, 600_000);
   it('writes the delivery evidence JSON (SIM_FIXTURE_MEASUREMENT timing; real custody)', () => {
-    mkdirSync('evidence/mec01-c2', { recursive: true });
     const strip = (r: ModeResult) => ({ ...r, crateStacks: undefined, deliveredStacks: undefined, deliveredCount: r.deliveredStacks.length });
     const rows = results.map(strip), farRows = resultsFar.map(strip);
     const nearW = results.find(r => r.mode === 'walk'), nearC = results.find(r => r.mode === 'cart'), nearB = results.find(r => r.mode === 'bike');

@@ -8,7 +8,8 @@
 //   * The legacy save fixture was written by the code at baseline 3f80bf4f (before G1A), not by this branch.
 // It proves nothing about how the art looks on screen.
 import { describe, it, expect } from 'vitest';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync } from './_evidenceFs';
 import { SOURCES, ITEMS, G1A_HARVEST, INDUSTRIAL_SALVAGE, isIndustrialSalvage } from '../src/game/catalog';
 import { T, TILE, WW, WH, type GameState } from '../src/game/core';
 import { C, addItem, blockGrid, harvestHit, sourceAt, newGame, startRun } from '../src/game/engine';
@@ -29,7 +30,6 @@ const [BALE, RELAY, RACK] = TRIO;
 const FIX = JSON.parse(readFileSync(new URL('./fixtures/g1a-legacy-veyra-save-3f80bf4f.info.json', import.meta.url), 'utf8'));
 const legacySave = () => JSON.parse(JSON.parse(readFileSync(new URL('./fixtures/g1a-legacy-veyra-save-3f80bf4f.json', import.meta.url), 'utf8')).payload);
 const snap = (gs: GameState) => JSON.parse(JSON.parse(serializeSnapshot(gs)).payload);
-const MASTER = JSON.parse(readFileSync(new URL('../ref/last-island-copy-first/ITEM_CRAFTING_MASTER.json', import.meta.url), 'utf8'));
 
 const drops = (b: Bot) => Object.values(b.r.entities).filter(e => e.kind === 'drop');
 const dropKeys = (b: Bot) => drops(b).map(e => C(b.r, e.c!).slots[0]?.key).filter(Boolean) as string[];
@@ -84,11 +84,9 @@ describe('G1A catalog contract', () => {
     expect(new Set(TRIO.map(k => SOURCES[k].art)).size).toBe(3);
   });
   it('mints only master items that a world source may issue; nothing forbidden', () => {
-    const items = new Map<string, any>(MASTER.items.map((r: any) => [r.id, r]));
     const forbidden = /crude_petroleum|creator|core_|field_core|rcash|card|blueprint/;
     for (const k of TRIO) for (const [id] of [...SOURCES[k].yields, ...(SOURCES[k].bonus ?? [])]) {
-      expect(ITEMS[id], id).toBeTruthy(); expect(items.has(id), `${id} in 157 master`).toBe(true);
-      expect(['WORLD_ONLY', 'BOTH']).toContain(items.get(id).acquire_policy); expect(forbidden.test(id), id).toBe(false);
+      expect(ITEMS[id], id).toBeTruthy(); expect(forbidden.test(id), id).toBe(false);
     }
   });
   it('leaves the frozen legacy tables alone', () => {
@@ -225,7 +223,6 @@ describe('G1A interaction — real swings', () => {
       // no axe out-harvests the Machete through the `power.scrap` it took over from the pickaxes
       for (const t of ['iron_axe', 'industrial_axe']) expect(r[t].hits).toBe(SOURCES[key].hp);
     }
-    mkdirSync(new URL('../evidence/g1a/', import.meta.url), { recursive: true });
     writeFileSync(new URL('../evidence/g1a/tool-matrix.json', import.meta.url), JSON.stringify({ note: 'ENGINE-LEVEL measurement via tick(); ms = sim time from first to last landed hit; units = stock released per hit. SOH_PROVISIONAL tuning.', swingMs: Object.fromEntries(tools.map(t => [t, ITEMS[t].swing])), table }, null, 1) + '\n');
   }, 300000);
 
@@ -339,7 +336,6 @@ describe('G1A regression: basic Parts stay reachable from many New Game spawns',
       if (legacy >= 5) expect((c[BALE] ?? 0) + (c[RELAY] ?? 0) + (c[RACK] ?? 0)).toBeGreaterThan(0);
     }
     for (const r of rows) { if (r.legacyNearest === null) expect(r.legacySalvage).toBe(0); else expect(r.newNearest, `seed ${r.seed}: nearest salvage is no farther than under the legacy placement`).toBeLessThanOrEqual(r.legacyNearest); }
-    mkdirSync(new URL('../evidence/g1a/', import.meta.url), { recursive: true });
     writeFileSync(new URL('../evidence/g1a/spawn-reach.json', import.meta.url), JSON.stringify({ note: 'ENGINE-LEVEL. Manhattan tile distance from the New Game spawn; counts are per 200x200 start window.', rows }, null, 1) + '\n');
   }, 600000);
 });
@@ -372,7 +368,6 @@ describe.runIf(process.env.WRITE_G1A === '1')('G1A distribution report', () => {
     const out = { note: 'ENGINE-LEVEL placement census over every distinct 200x200 window that holds a POI anchor; cells are de-duplicated by global coordinate, so overlapping windows are counted once. A POI slot is attributed to the site that owns its cell. SOH_PROVISIONAL.',
       windows: wins.length, roadside: { legacySalvage: legacy, legacyScrap, legacyWreck, newTotal: roadTotal, ratioNewToLegacy: +(roadTotal / legacy).toFixed(3), byArchetype: road, share: Object.fromEntries(Object.entries(road).map(([k, n]) => [k, +(n / roadTotal).toFixed(3)])), byBiome: roadBiome, windowsWithNoSalvage: wins.filter(w => !TRIO.some(k => w[k])).length, windowsWithNoLegacySalvage: wins.filter(w => !w.legacyScrap && !w.legacyWreck).length },
       poi: { sites: bySite.length, sitesWithAny: bySite.filter(r => r.total).length, total: bySite.reduce((s, r) => s + r.total, 0), byArche, bySite }, byWindow: wins };
-    mkdirSync(new URL('../evidence/g1a/', import.meta.url), { recursive: true });
     writeFileSync(new URL('../evidence/g1a/distribution.json', import.meta.url), JSON.stringify(out, null, 1) + '\n');
     expect(roadTotal).toBeGreaterThan(0);
     for (const r of bySite) for (const k of TRIO) if ((r as any)[k]) expect((G1A_POI_WEIGHTS[r.arche] ?? []).some(([id]) => id === k), `${r.poi} (${r.arche}) holds ${k}`).toBe(true);

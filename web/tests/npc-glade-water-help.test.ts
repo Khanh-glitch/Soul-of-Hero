@@ -8,7 +8,7 @@ import {answerWaterAppeal} from '../src/game/human-jobs';
 import {beginReceiptSink,endReceiptSink,findRunEntity,clearSurvivorSight,weatherAt} from '../src/game/engine';
 
 const load=()=>{
-  const gs=selectSnapshots([gunzipSync(readFileSync('evidence/npc-integration/coast-62c9dae/h51.save.gz')).toString()]).gs!;
+  const gs=selectSnapshots([gunzipSync(readFileSync('tests/fixtures/npc/coast-62c9dae-h51.save.gz')).toString()]).gs!;
   expect(setActiveLayout(gs.run!.layoutId!)).toBe(true);return gs;
 };
 const trace=(gs:ReturnType<typeof load>,at:number)=>{

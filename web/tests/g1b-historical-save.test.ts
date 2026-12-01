@@ -8,7 +8,7 @@
  * The fixture `evidence/g1b/fixtures/G1B_BATCH2_HISTORICAL_SAVE.json` was serialized by
  * `tests/_gen-b2-fixture.test.ts` running against the genuine engine at `e35863e87`
  * (G1B_LAYOUT_REVISION=2, 557 chests + 6 fixtures). Its SHA-256 is recorded in
- * `evidence/g1b/fixtures/G1B_BATCH2_HISTORICAL_SAVE.sha256`.
+ * `tests/fixtures/G1B_BATCH2_HISTORICAL_SAVE.sha256`.
  *
  * Acceptance (per P0):
  *   - the real Batch-2 save loads into the current (layout=3) engine via the corrected migration;
@@ -31,7 +31,7 @@ import {
 import { G1B_BATCH2_ECOLOGY } from '../src/game/g1b-ecology-batch2.frozen';
 import { G1B_BASE_SOURCE_SITES } from '../src/game/g1b-sources.generated';
 
-const DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'evidence', 'g1b', 'fixtures');
+const DIR = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
 const BATCH2_IDS = new Set<string>([
   ...G1B_BASE_SOURCE_SITES.map((q: any) => q.id),

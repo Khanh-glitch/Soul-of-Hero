@@ -135,7 +135,6 @@ describe('MEC-01 R2 C3: funded furnace+workbench offline -> separate-process res
     const scopedIron = (cid: string) => C(r2, cid).slots.reduce((a: number, s: any) => a + (s?.key === 'iron_ingot' ? s.qty : 0), 0);
     expect(scopedIron('inv') + scopedIron(furnaceOutId) + scopedIron(benchOutId)).toBe(beforeInvIngot);
     // Evidence: exact UIDs retrieved after the process boundary, labels honest.
-    mkdirSync('evidence/mec01-c3', { recursive: true });
     writeFileSync('evidence/mec01-c3/offline-resume.json', JSON.stringify({
       note: 'C3: funded furnace+workbench, real inputs, 5 s of the jobs elapsed, save, SEPARATE OS process resumes (settle of 5 min simulated clock), outputs retrieved with real moves. SIM_FIXTURE_MEASUREMENT; not wall-clock, not browser.',
       seed: SEED,

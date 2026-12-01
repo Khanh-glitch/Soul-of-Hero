@@ -15,7 +15,7 @@ import { BAL, TILE, type Entity, type GameState } from '../src/game/core';
 import { addItem, C, countItem, dispatch, markDirty, mkContainer, newGame, stepStations } from '../src/game/engine';
 import { vehicleClear } from '../src/game/motorbike';
 import { recoveryPlan, componentRuleSnapshot } from '../src/game/recycler';
-import { proveItem } from '../src/game/industrial-proof';
+import { proveItem } from './support/industrial-proof';
 import { serializeSnapshot, selectSnapshots, validate } from '../src/game/persist';
 
 /** Storage doubles, same shape the shipped save tests use (b1-storage.test.ts). */
