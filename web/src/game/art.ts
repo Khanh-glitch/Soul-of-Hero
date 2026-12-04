@@ -167,7 +167,13 @@ function oak(g: G, v: number, snow = false) {
   R(g, 10, 22, 4, 9, '#5a3a22'); R(g, 12, 22, 2, 9, '#7a5232'); P(g, 9, 30, '#5a3a22'); P(g, 14, 30, '#5a3a22');
   const blobs = [[12, 12, 9], [6 + v, 15, 5], [18 - v, 15, 5], [12, 6, 6], [8, 9, 5], [16, 9, 5]];
   for (const [x, y, r] of blobs) ell(g, x, y, r, r * 0.85, shade(snow ? '#4a6a5a' : '#3f7a32', snow ? '#e8f0f8' : '#6aa84a', '#24501e', x * 7 + y + v));
-  for (let k = 0; k < 14; k++) { const x = 4 + hash2(k, v, 1) * 16 | 0, y = 3 + hash2(k, v, 2) * 16 | 0; if (g.getImageData(x, y, 1, 1).data[3]) P(g, x, y, hash2(k, v, 3) > 0.5 ? '#8ac25a' : '#2d5a27'); }
+  // Keep speckles inside the painted canopy mathematically; reading a canvas pixel here would force a second
+  // GPU-to-CPU readback on every outlined tree sprite during boot.
+  const insideCanopy = (x: number, y: number) => blobs.some(([cx, cy, rx]) => {
+    const nx = (x + 0.5 - cx) / rx, ny = (y + 0.5 - cy) / (rx * 0.85);
+    return nx * nx + ny * ny <= 1;
+  });
+  for (let k = 0; k < 14; k++) { const x = 4 + hash2(k, v, 1) * 16 | 0, y = 3 + hash2(k, v, 2) * 16 | 0; if (insideCanopy(x, y)) P(g, x, y, hash2(k, v, 3) > 0.5 ? '#8ac25a' : '#2d5a27'); }
 }
 function pine(g: G, v: number, snow: boolean) {
   R(g, 11, 26, 3, 6, '#4a2e1a');

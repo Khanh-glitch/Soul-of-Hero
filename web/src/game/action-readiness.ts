@@ -29,7 +29,10 @@ export interface CraftReadiness {
   level: number;
 }
 
-const missingLabel = (key: string, have: number, need: number) => `Get ${need - have} ${ITEMS[key]?.name ?? key}`;
+const missingLabel = (ingredients: ReadonlyArray<{ key: string; have: number; need: number }>) => ingredients
+  .filter(i => i.have < i.need)
+  .map(i => `Get ${i.need - i.have} ${ITEMS[i.key]?.name ?? i.key}`)
+  .join(' · ');
 
 /** Select a physically reachable owned station. Pass the returned entity ID to craft, never rely on engine's first-match fallback. */
 export function reachableStations(r: RunState, kind: string): Entity[] {
@@ -112,11 +115,11 @@ export function craftReadiness(r: RunState, key: string, now: number, preferredE
   // player to "reach an Oil Pump" or "get Crude Petroleum" that cannot exist yet.
   const noOilWorld = oilAvailability(r) === 'NO_SITE_IN_WORLD';
   if (noOilWorld && rc.station === 'oil_pump') return state('oil', 'No oil site', OIL_TEXT.noSiteWorldShort);
-  const lacking = ingredients.find(i => i.have < i.need);
-  if (noOilWorld && lacking?.key === 'crude_petroleum') return state('oil', 'No oil site', `${OIL_TEXT.noSiteWorldShort} · trade for Crude Petroleum`);
-  if (lacking && r.layoutId && isVeyra05Layout(r.layoutId) && VEYRA_UNSOURCED_INPUTS.includes(lacking.key))
-    return state('materials', 'No source here', `${ITEMS[lacking.key].name} has no source on Veyra yet`);
-  if (lacking) return state('materials', 'Needs materials', missingLabel(lacking.key, lacking.have, lacking.need));
+  const lacking = ingredients.filter(i => i.have < i.need);
+  if (noOilWorld && lacking.some(i => i.key === 'crude_petroleum')) return state('oil', 'No oil site', `${OIL_TEXT.noSiteWorldShort} · trade for Crude Petroleum`);
+  const unsourced = r.layoutId && isVeyra05Layout(r.layoutId) ? lacking.find(i => VEYRA_UNSOURCED_INPUTS.includes(i.key)) : undefined;
+  if (unsourced) return state('materials', 'No source here', `${ITEMS[unsourced.key].name} has no source on Veyra yet`);
+  if (lacking.length) return state('materials', 'Needs materials', missingLabel(lacking));
   if (!rc.station) {
     const freesSlot = ingredients.some(i => i.have === i.need);
     if (spaceFor(r, 'inv', rc.out) < rc.qty && !freesSlot) return state('pack', 'Pack full', 'Move or drop an item');
@@ -187,9 +190,9 @@ export function structurePreparation(r: RunState, type: string): StructurePrepar
       : intact && best < max ? `Packed ${d.name} is worn (${best}/${max}) — it places at that damage, nothing is healed${reforgeNote}`
       : intact ? 'Placement spends the packed device, not its materials — choose a legal site'
       : packs.length ? `The packed ${d.name} has no condition left (${best}/${max}) and cannot be placed${reforgeNote || ' · no re-forge path in this build'}`
-      : `Craft the packed ${d.name} first${missing.length ? ' · ' + missingLabel(missing[0].key, missing[0].have, missing[0].need) : ''}`;
+      : `Craft the packed ${d.name} first${missing.length ? ' · ' + missingLabel(missing) : ''}`;
     return { materials: !sourceBlocked && intact, missing, sourceBlocked, next,
       pack: { key: packKey, name: d.name, carried: packs.length, intact, dur: best, max, reforge, craftCost: d.cost } };
   }
-  return { materials: missing.length === 0, missing, sourceBlocked, next: sourceBlocked ? (oilAvailability(r) === 'NO_SITE_IN_WORLD' ? OIL_TEXT.noSiteWorldShort : 'This oil site is dry') : missing.length ? missingLabel(missing[0].key, missing[0].have, missing[0].need) : 'Materials ready · choose a legal site' };
+  return { materials: missing.length === 0, missing, sourceBlocked, next: sourceBlocked ? (oilAvailability(r) === 'NO_SITE_IN_WORLD' ? OIL_TEXT.noSiteWorldShort : 'This oil site is dry') : missing.length ? missingLabel(missing) : 'Materials ready · choose a legal site' };
 }

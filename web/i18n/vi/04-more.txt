@@ -149,7 +149,7 @@ Fire, lava and pool damage underfoot => Sát thương từ lửa, dung nham và 
 You are carrying => Bạn đang mang
 LMB place => Chuột trái để đặt
 LMB swing · E interact => Chuột trái để vung · E tương tác
-LMB / RMB consume => Chuột trái / phải để dùng
+LMB consume => Chuột trái để dùng
 # ---- cart / vehicle / freight ----
 MOTORBIKE · => XE MÁY ·
 Cart full: no free slot. => Xe kéo đầy: không còn ô trống.

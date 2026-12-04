@@ -116,7 +116,12 @@ describe('Offline Return classification and QA-isolated history', () => {
   it('classifies quiet/idle reports as minimal, work events as notable, and losses/deaths/expiry as critical', () => {
     expect(classifyOfflineReturn(mkReport({ away: { fromAt: NOW, toAt: NOW + 2000, gapMs: 2000, expired: false, quiet: true } }))).toBe('minimal');
     expect(classifyOfflineReturn(mkReport({ receiptCount: 1, away: { fromAt: NOW, toAt: NOW + 17 * 60000, gapMs: 17 * 60000, expired: false, quiet: false } }))).toBe('minimal');
-    expect(classifyOfflineReturn(mkReport({ receiptCount: 2 }))).toBe('notable');
+    // Raw world receipts that do not map to a player-relevant row must not hijack the return screen.
+    expect(classifyOfflineReturn(mkReport({ receiptCount: 26_202 }))).toBe('minimal');
+    expect(classifyOfflineReturn(mkReport({
+      receiptCount: 26_202,
+      sections: { body: [], home: [], production: [{ id: 'job', tone: 'ok', text: 'Finished', receipts: ['r1', 'r2'], source: 'event' }], loss: [], world: [] },
+    }))).toBe('notable');
     expect(classifyOfflineReturn(mkReport({ away: { fromAt: NOW, toAt: NOW + BAL.run.maxRunHours * 3600_000, gapMs: BAL.run.maxRunHours * 3600_000, expired: true, quiet: false } }))).toBe('critical');
     expect(classifyOfflineReturn(mkReport({
       sections: {

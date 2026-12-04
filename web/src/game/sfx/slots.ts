@@ -255,17 +255,17 @@ s('player.heal', 'receipt', 1, 2, '400–800 ms', { borrow: 'item.cloth', cd: 30
 // ---------------------------------------------------------------------------
 // CẢNH BÁO SINH TỒN — đúng các ngưỡng mà HUD báo
 // ---------------------------------------------------------------------------
-s('warn.hp', 'watch', 1, 1, '0.4–0.8 s', { cd: 8000, kw: ['gasp', 'lowhealth', 'danger', 'breath'] },
+s('warn.hp', 'watch', 1, 1, '0.4–0.8 s', { synth: 'warnHp', cd: 8000, kw: ['gasp', 'lowhealth', 'danger', 'breath'] },
   'Máu tụt xuống dưới 28.', 'Một tiếng thở gấp.');
-s('warn.hunger', 'watch', 2, 2, '0.6–1.2 s', { cd: 60000, vol: 0.6, kw: ['stomach', 'hunger', 'growl'] },
+s('warn.hunger', 'watch', 2, 2, '0.6–1.2 s', { synth: 'warnHunger', cd: 60000, vol: 0.6, kw: ['stomach', 'hunger', 'growl'] },
   'Đói xuống dưới 18; nhắc lại mỗi phút khi còn đói.', 'Bụng sôi.');
-s('warn.thirst', 'watch', 2, 2, '0.5–1 s', { cd: 60000, vol: 0.6, kw: ['thirst', 'dry', 'cough', 'throat'] },
+s('warn.thirst', 'watch', 2, 2, '0.5–1 s', { synth: 'warnThirst', cd: 60000, vol: 0.6, kw: ['thirst', 'dry', 'cough', 'throat'] },
   'Khát xuống dưới 18; nhắc lại mỗi phút.', 'Ho khan, nuốt khô.');
-s('warn.cold', 'watch', 2, 2, '0.6–1.2 s', { cd: 45000, vol: 0.6, kw: ['shiver', 'cold', 'teeth', 'freeze'] },
+s('warn.cold', 'watch', 2, 2, '0.6–1.2 s', { synth: 'warnCold', cd: 45000, vol: 0.6, kw: ['shiver', 'cold', 'teeth', 'freeze'] },
   'Thân nhiệt xuống dưới 20; nhắc lại mỗi 45 giây.', 'Run cầm cập, hà hơi.');
-s('warn.stamina', 'watch', 2, 2, '0.5–1 s', { cd: 6000, vol: 0.55, kw: ['pant', 'exhausted', 'tired', 'breath'] },
+s('warn.stamina', 'watch', 2, 2, '0.5–1 s', { synth: 'warnStamina', cd: 6000, vol: 0.55, kw: ['pant', 'exhausted', 'tired', 'breath'] },
   'Thể lực cạn (dưới 8).', 'Thở dốc.');
-s('warn.rad', 'watch', 2, 1, '0.5–1 s', { cd: 20000, vol: 0.6, kw: ['geiger', 'radiation', 'toxic', 'alarm'] },
+s('warn.rad', 'watch', 2, 1, '0.5–1 s', { synth: 'warnRadiation', cd: 20000, vol: 0.6, kw: ['geiger', 'radiation', 'toxic', 'alarm'] },
   'Phóng xạ lên tới 25.', 'Máy đo kêu lách tách dồn dập.');
 s('warn.lowfuel', 'watch', 2, 1, '0.3–0.6 s', { bus: 'ui', synth: 'lowFuel', cd: 30000, kw: ['fuel', 'low', 'beep', 'sputter'] },
   'Bình xăng xe máy còn dưới 15 %.', 'Hai tiếng bíp đi xuống, hoặc máy khục khặc.');
@@ -653,7 +653,7 @@ s('ride.evac.board', 'receipt', 1, 1, '0.8–1.5 s', { cd: 1000, kw: ['board', '
 // ---------------------------------------------------------------------------
 // NGƯỜI TRÊN ĐẢO — chỉ khi chính người chơi tương tác
 // ---------------------------------------------------------------------------
-s('npc.talk', 'receipt', 1, 4, '200–500 ms', { cd: 300, vol: 0.6, pitch: 0.1, kw: ['talk', 'voice', 'mumble', 'speech', 'hm'] },
+s('npc.talk', 'receipt', 1, 4, '200–500 ms', { synth: 'npcMumble', cd: 300, vol: 0.6, pitch: 0.1, kw: ['talk', 'voice', 'mumble', 'speech', 'hm'] },
   'Bắt chuyện với một người.', 'Một câu lầm bầm không rõ lời; giọng trung tính.');
 s('npc.trade', 'receipt', 1, 2, '300–600 ms', { borrow: 'ui.coin', cd: 300, kw: ['trade', 'barter', 'exchange', 'goods'] },
   'Đổi đồ, lấy đồ, giao hàng, góp bếp.', 'Đồ đặt lên bàn, hai bên trao tay.');

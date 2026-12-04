@@ -684,7 +684,7 @@ Fire, lava and pool damage underfoot => Sát thương từ lửa, dung nham và 
 You are carrying => Bạn đang mang
 LMB place => Chuột trái để đặt
 LMB swing · E interact => Chuột trái để vung · E tương tác
-LMB / RMB consume => Chuột trái / phải để dùng
+LMB consume => Chuột trái để dùng
 # ---- cart / vehicle / freight ----
 MOTORBIKE · => XE MÁY ·
 Cart full: no free slot. => Xe kéo đầy: không còn ô trống.
@@ -1430,9 +1430,9 @@ Map => Bản đồ
 Basement {n} => Tầng hầm {1}
 # --- field notes and the key reference, same wording as the Notes panel
 Cold & Exposure => Lạnh và phơi sương
-Warmth is dropping without roofed shelter. Build a Campfire or enclosed Walls + Roof [B], or equip warm gear [I]. => Thân nhiệt đang giảm vì không có mái che. Dựng Campfire hoặc tường kín có mái [B], hoặc mặc đồ ấm [I].
+Warmth is falling. Select a Campfire pack on the Quickbar and left-click nearby ground; craft one in [C] > Deploy. Build Walls + Roof [B] or equip warm gear [I]. => Thân nhiệt đang giảm. Chọn gói Campfire trên thanh nhanh rồi nhấp chuột trái vào đất gần bạn; chế tại [C] > Deploy. Dựng tường và mái [B] hoặc mặc đồ ấm [I].
 Hunger & Thirst => Đói và khát
-Select food or a water flask on Quickbar 1–8 and click LMB/RMB to consume, or press E beside fresh river water. => Chọn thức ăn hoặc bình nước trên thanh nhanh 1–8 rồi bấm chuột để dùng, hoặc bấm E cạnh nước sông ngọt.
+Select food or a water flask on Quickbar 1–8 and left-click to consume, or press E beside fresh river water. => Chọn thức ăn hoặc bình nước trên thanh nhanh 1–8 rồi nhấp chuột trái để dùng, hoặc bấm E cạnh nước sông ngọt.
 Worn Tool or Weapon => Dụng cụ hoặc vũ khí mòn
 A carried tool is near breaking or broken. Craft a replacement [C] or repair it at your Workbench [E] with the listed materials. => Một dụng cụ đang mang sắp hỏng hoặc đã hỏng. Chế cái mới [C] hoặc sửa tại Workbench [E] bằng vật liệu ghi sẵn.
 Spirit Blink Destination => Điểm đến của Spirit Blink
@@ -2266,6 +2266,9 @@ Ragnarok chest => Rương Ragnarok
 Open relevant action for {} => Mở thao tác liên quan đến: {1}
 The run reached its 336-hour end while you were away. => Ván đã đi hết 336 giờ trong lúc bạn vắng mặt.
 After days away this takes much longer than a few minutes: up to most of an hour after the full 14 days. Keep this page open: going back to the title starts it over. Your saved game stays as it was until this finishes. => Vắng nhiều ngày thì việc này lâu hơn vài phút nhiều: có thể gần một giờ nếu vắng trọn 14 ngày. Hãy để trang này mở: quay về màn hình chính là phải tính lại từ đầu. Bản lưu của bạn giữ nguyên cho tới khi tính xong.
+DAY 14 => NGÀY 14
+The six Elders awaken. => Sáu Elder thức tỉnh.
+Six legends walk the island. => Sáu huyền thoại bước khắp hòn đảo.
 # ---- Island Memory: what the Adventurer learned about the island, kept across runs ----
 Island Memory: {n} creatures · {n} places => Ký ức đảo: {1} sinh vật · {2} địa điểm
 Island Memory: {N} recorded. => Ký ức đảo: đã ghi {1}.

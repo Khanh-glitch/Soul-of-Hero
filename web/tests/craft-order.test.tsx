@@ -160,6 +160,16 @@ describe('craft order: what counts as unlocked', () => {
     expect(readyAfter).toBeGreaterThan(readyBefore);   // the pack did change what can be made …
     expect(ids(r)).toEqual(empty);                      // … and not one tile moved
   });
+
+  it('names every missing input in crafting guidance instead of hiding all but the first', () => {
+    const { r } = shelter(617);
+    const campfire = known(r).find(k => RECIPES[k].alias === 'Campfire' || ITEMS[RECIPES[k].out]?.name === 'Campfire')!;
+    C(r, 'inv').slots = Array(C(r, 'inv').slots.length).fill(null);
+    addItem(r, 'inv', 'wood', 3);
+    const readiness = craftReadiness(r, campfire, T);
+    expect(readiness.next).toBe('Get 2 Wood · Get 3 Stone');
+    expect(translateVi(readiness.next)).toBe('Kiếm 2 Wood · Kiếm 3 Stone');
+  });
 });
 
 describe('craft order: on the Survivor screen', () => {

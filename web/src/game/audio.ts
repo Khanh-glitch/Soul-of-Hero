@@ -303,10 +303,45 @@ function synth(e: any): boolean {
       else noise(0.045, 520, 0.028 * g, W, 'lowpass', 0, 1, pan, true);
       break;
     }
+    case 'npcMumble': {
+      // Quiet, nonverbal voiced acknowledgment for NPC interactions when no licensed take is installed.
+      // Small randomized contours keep it from reading as a fixed UI beep or pretending to be dialogue.
+      const pitch = 108 + Math.random() * 32;
+      tone(pitch, pitch * (0.86 + Math.random() * 0.24), 0.14, 'triangle', 0.035, W, 0, pan);
+      tone(pitch * (2.05 + Math.random() * 0.18), pitch * 1.7, 0.12, 'sine', 0.012, W, 0.012, pan);
+      noise(0.055, 1450 + Math.random() * 350, 0.012, W, 'bandpass', 0.015, 1.4, pan);
+      break;
+    }
     case 'roll': noise(0.2, 640, 0.09 * g, W, 'lowpass', 0, 1, pan, true); break;
     case 'dodge': noise(0.09, 3000, 0.055 * g, W, 'highpass', 0, 1, pan); break;
     case 'pickup': tone(680, 1010, 0.07, 'square', 0.055, U); tone(1010, 1350, 0.06, 'square', 0.045, U, 0.05); break;
     case 'eat': tone(500, 300, 0.09, 'triangle', 0.075, W, 0, pan); tone(400, 250, 0.09, 'triangle', 0.07, W, 0.1, pan); break;
+    case 'warnHp':
+      noise(0.22, 680 + Math.random() * 180, 0.035 * g, W, 'bandpass', 0, 0.8, pan, true);
+      tone(170, 90, 0.24, 'triangle', 0.06 * g, W, 0.03, pan);
+      break;
+    case 'warnHunger':
+      tone(110 + Math.random() * 18, 72, 0.32, 'sine', 0.055 * g, W, 0, pan);
+      noise(0.22, 260, 0.045 * g, W, 'lowpass', 0.04, 1.1, pan, true);
+      break;
+    case 'warnThirst':
+      noise(0.16, 3000, 0.045 * g, W, 'highpass', 0, 1.2, pan);
+      tone(240, 155, 0.22, 'triangle', 0.04 * g, W, 0.05, pan);
+      break;
+    case 'warnCold':
+      noise(0.13, 2500 + Math.random() * 450, 0.04 * g, W, 'highpass', 0, 0.8, pan);
+      noise(0.11, 2100 + Math.random() * 350, 0.035 * g, W, 'highpass', 0.16, 0.8, pan);
+      tone(150, 112, 0.28, 'triangle', 0.035 * g, W, 0.02, pan);
+      break;
+    case 'warnStamina':
+      noise(0.18, 900, 0.035 * g, W, 'bandpass', 0, 0.8, pan, true);
+      noise(0.15, 720, 0.03 * g, W, 'bandpass', 0.2, 0.8, pan, true);
+      break;
+    case 'warnRadiation':
+      for (const [delay, f] of [[0, 2050], [0.16, 1680], [0.32, 2220]] as const) {
+        tone(f, f * 0.82, 0.045, 'square', 0.022 * g, W, delay, pan);
+      }
+      break;
 
     // ---- combat ----------------------------------------------------------
     case 'mhit': tone(230, 76, 0.1, 'square', 0.13 * g, C, 0, pan); noise(0.08, 1250, 0.17 * g, C, 'lowpass', 0, 1, pan); break;

@@ -15,6 +15,10 @@ export interface ReturnRow {
   id: string;
   tone: ReturnTone;
   text: string;
+  /** Stable key for recurring outcomes that should read as one grouped item. */
+  repeatKey?: string;
+  /** How many matching committed outcomes this row represents. */
+  repeatCount?: number;
   /** Physical place to go (own structures only). Never a hidden enemy location. */
   where?: { tx: number; ty: number; name: string };
   /** Committed receipt ids that support this row (empty for live-state rows). */
@@ -51,6 +55,47 @@ const stackList = (r: RunState, cid?: string) => {
   for (const s of C(r, cid).slots) if (s) { const n = ITEMS[s.key]?.name ?? s.key; totals.set(n, (totals.get(n) ?? 0) + s.qty); }
   return [...totals].map(([n, q]) => `${n} ×${q}`);
 };
+
+/** Count only receipt-backed outcomes that are useful to the returning player. */
+export function trackedOfflineEventCount(report: Pick<OfflineReturnV1, 'sections'>): number {
+  return Object.values(report.sections).flat().reduce((n, row) => n + (row.source === 'event' ? Math.max(1, row.receipts.length) : 0), 0);
+}
+
+function legacyRepeatKey(row: ReturnRow): string | undefined {
+  if (row.repeatKey) return row.repeatKey;
+  if (row.source !== 'event') return undefined;
+  // Older saved chronicles did not retain event kinds. Recover only the one
+  // safe recurring pattern from its authored message; other events stay distinct.
+  const body = row.text.replace(/^\d+(?:\.\d+)?\s+(?:min|h\s+\d+\s+min)\s+in:\s*/i, '');
+  const job = body.match(/workshop job finished \(([^)]+)\)/i);
+  if (!job) return undefined;
+  const place = row.where ? `${row.where.name}:${row.where.tx},${row.where.ty}` : 'unlocated';
+  return `job.done:${place}:${job[1]}`;
+}
+
+/** Group repeated station outputs while retaining every receipt id and count. */
+export function groupRepeatedReturnRows<T extends ReturnRow>(rows: T[]): T[] {
+  const grouped: T[] = [];
+  const byKey = new Map<string, number>();
+  for (const row of rows) {
+    const key = legacyRepeatKey(row);
+    if (!key) { grouped.push(row); continue; }
+    const index = byKey.get(key);
+    if (index === undefined) {
+      byKey.set(key, grouped.length);
+      grouped.push({ ...row, repeatKey: key, repeatCount: Math.max(1, row.repeatCount ?? 1) });
+      continue;
+    }
+    const previous = grouped[index];
+    grouped[index] = {
+      ...previous,
+      repeatKey: key,
+      repeatCount: Math.max(1, previous.repeatCount ?? 1) + Math.max(1, row.repeatCount ?? 1),
+      receipts: [...new Set([...previous.receipts, ...row.receipts])],
+    };
+  }
+  return grouped;
+}
 /** A real surviving container at a tile (dropped bag or drop), with its verified stack names. Null when none exists. */
 const wreckageAt = (r: RunState, tx: number, ty: number): string[] | null => {
   const e = valuesOf(r.entities).find(x => (x.kind === 'bag' || x.kind === 'drop') && x.c && Math.floor(x.x / TILE) === tx && Math.floor(x.y / TILE) === ty);
@@ -105,7 +150,15 @@ function receiptRows(gs: GameState, receipts: { id: string; at: number; kind: st
     const key = `${x.kind}|${x.detail}|${x.at}`; if (seen.has(key)) continue; seen.add(key);
     const id = x.id;
     switch (x.kind) {
-      case 'job.done': { const recipe = x.detail.slice(x.detail.indexOf(':') + 1); out.production.push({ id, tone: 'ok', text: `${rel(x.at)} in: a workshop job finished (${jobName(recipe)}); output waits in its container.`, receipts: [id] }); break; }
+      case 'job.done': {
+        const split = x.detail.indexOf(':');
+        const stationId = split >= 0 ? x.detail.slice(0, split) : '';
+        const recipe = split >= 0 ? x.detail.slice(split + 1) : x.detail;
+        const where = stationId ? structAt(stationId) : undefined;
+        const place = where ? `${where.name}:${where.tx},${where.ty}` : stationId || 'unknown';
+        out.production.push({ id, tone: 'ok', repeatKey: `job.done:${place}:${recipe}`, text: `${rel(x.at)} in: a workshop job finished (${jobName(recipe)}); output waits in its container.`, where, receipts: [id] });
+        break;
+      }
       case 'vehicle.unload': { const [vuid, bagId, list] = x.detail.split(':'); const n = (list || '').split(',').filter(Boolean).length; out.loss.push({ id, tone: 'warn', text: `${rel(x.at)} in: motorbike ${vuid} cargo (${n} stack${n === 1 ? '' : 's'}) was unloaded into a ground bag beside it. Walk to the bag to take it back; nothing was copied.`, where: structAt(bagId), receipts: [id] }); break; }
       case 'station.state': {
         const [sid, change] = x.detail.split(':'); const [from, to] = (change || '').split('>');
@@ -229,10 +282,13 @@ export function buildOfflineReturn(gs: GameState, before: Snap | null, receipts:
     out.home.some(x => x.id.startsWith('hp:') || (x.id.startsWith('cab:') && !x.text.includes('stock unchanged'))) ||
     out.loss.some(x => x.id.startsWith('lost:') || x.id.startsWith('gone:'));
   const rescued = !r && gs.profile.history[0]?.ending==='evacuated';
-  quiet = !rescued && !expired && receipts.length === 0 && !measuredChange;
   // Tag provenance: rows with receipts are events; rows derived from the read-only snapshot are current state.
-  for (const k of Object.keys(out) as ReturnSectionId[]) out[k] = out[k].map(row => ({ ...row, source: row.receipts.length ? 'event' : 'state' }));
-  const summary = rescued ? 'Your evacuation vessel reached safe water while you were away.' : expired ? 'The 336-hour run ended while you were away.' : quiet ? `No recorded production or asset changes during ${gapMs >= HOUR ? (gapMs / HOUR).toFixed(1) + ' h' : Math.round(gapMs / 60000) + ' min'} away. Current condition is shown separately.` : `Away ${gapMs >= HOUR ? (gapMs / HOUR).toFixed(1) + ' h' : Math.round(gapMs / 60000) + ' min'}. ${receipts.length} timed event${receipts.length === 1 ? '' : 's'} recorded; observed changes and current conditions are separated below.`;
+  for (const k of Object.keys(out) as ReturnSectionId[]) {
+    out[k] = groupRepeatedReturnRows(out[k].map(row => ({ ...row, source: row.receipts.length ? 'event' : 'state' })));
+  }
+  const trackedCount = Object.values(out).flat().reduce((n, row) => n + row.receipts.length, 0);
+  quiet = !rescued && !expired && trackedCount === 0 && !measuredChange;
+  const summary = rescued ? 'Your evacuation vessel reached safe water while you were away.' : expired ? 'The 336-hour run ended while you were away.' : quiet ? `No recorded production or asset changes during ${gapMs >= HOUR ? (gapMs / HOUR).toFixed(1) + ' h' : Math.round(gapMs / 60000) + ' min'} away. Current condition is shown separately.` : `Away ${gapMs >= HOUR ? (gapMs / HOUR).toFixed(1) + ' h' : Math.round(gapMs / 60000) + ' min'}. ${trackedCount} timed event${trackedCount === 1 ? '' : 's'} recorded; observed changes and current conditions are separated below.`;
   return { version: 'offline-return-v1', away: { fromAt: start, toAt: end, gapMs, expired, quiet }, summary, sections: out as Record<ReturnSectionId, ReturnRow[]>, next: voyage ? [] : next.slice(0, 6), receiptCount: receipts.length };
 }
 
@@ -250,7 +306,7 @@ export function classifyOfflineReturn(report: OfflineReturnV1): ReturnSeverity {
   // *confirmed* events, not raw elapsed time or current-state warnings.
   const observedRisk = report.sections.body.some(r => r.id.startsWith('shift:') && r.tone === 'warn');
   const materialLoss = report.sections.loss.some(r => r.tone === 'warn');
-  if (report.receiptCount >= 2 || observedRisk || materialLoss) return 'notable';
+  if (trackedOfflineEventCount(report) >= 2 || observedRisk || materialLoss) return 'notable';
   return 'minimal';
 }
 

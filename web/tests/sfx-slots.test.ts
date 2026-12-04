@@ -70,6 +70,10 @@ describe('SFX catalogue', () => {
       else expect(audio.includes(`case '${s.synth}':`), `${s.id} -> ${s.synth}`).toBe(true);
     }
   });
+  it('gives NPC talk a restrained nonverbal fallback when no voice take is installed', () => {
+    expect(synthOf('npc.talk')).toBe('npcMumble');
+    expect(read('game/audio.ts')).toContain("case 'npcMumble':");
+  });
   it('covers every creature, Elder and Core the game has', () => {
     const fam = (type: string) => type.replace(/_\d+$/, '').replace(/^boss_/, '');
     for (const type of Object.keys(CREATURES)) expect(CREATURE_FAMILIES[fam(type)], type).toBeTruthy();
@@ -96,6 +100,12 @@ describe('SFX file index', () => {
     expect(slotStatus(some, 'ui.tab')).toBe('borrowed');
     expect(resolveFiles(some, 'ui.tab')?.from).toBe('ui.click');
     expect(synthOf('ui.tab')).toBe('ui');
+  });
+  it('provides non-silent fallback feedback for every survival threshold warning', () => {
+    for (const id of ['warn.hp', 'warn.hunger', 'warn.thirst', 'warn.cold', 'warn.stamina', 'warn.rad']) {
+      expect(SFX_SLOT[id].synth, `${id} needs a sound when no file is delivered`).toBeTruthy();
+      expect(synthOf(id), `${id} fallback must resolve`).toBeTruthy();
+    }
   });
   it('never repeats the take that just played when there is a choice', () => {
     for (let last = 0; last < 4; last++) for (let r = 0; r < 1; r += 0.05) { const i = pickTake(4, last, r); expect(i).not.toBe(last); expect(i).toBeGreaterThanOrEqual(0); expect(i).toBeLessThan(4); }

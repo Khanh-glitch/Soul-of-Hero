@@ -185,13 +185,13 @@ describe('PA1 Deploy readiness projection matches what placement actually spends
   // the readiness authority. This is the same function SurvivorScreen renders.
   it('refuses to call raw materials "prepared" and names the pack instead',()=>{
     const o=setup();
-    addItem(o.r,'inv','wood',14);addItem(o.r,'inv','stone',4);
+    addItem(o.r,'inv','wood',9);addItem(o.r,'inv','stone',1);
     const prep=structurePreparation(o.r,'workbench');
     expect(prep.pack?.key).toBe('deploy_workbench');
     expect(prep.materials).toBe(false);
-    expect(prep.next).toMatch(/Craft the packed Workbench first/);
+    expect(prep.next).toMatch(/Craft the packed Workbench first · Get 5 Wood · Get 3 Stone/);
     expect(o.build('workbench').ok).toBe(false);              // the engine agrees with the UI
-    expect(countItem(o.r,'inv','wood')).toBe(14);             // a refused placement spends nothing
+    expect(countItem(o.r,'inv','wood')).toBe(9);              // a refused placement spends nothing
   });
   it('goes green on the crafted pack and spends only the pack when placing',()=>{
     const o=setup();

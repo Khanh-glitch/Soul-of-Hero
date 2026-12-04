@@ -359,9 +359,9 @@ Basement {n} => Tầng hầm {1}
 
 # --- field notes and the key reference, same wording as the Notes panel
 Cold & Exposure => Lạnh và phơi sương
-Warmth is dropping without roofed shelter. Build a Campfire or enclosed Walls + Roof [B], or equip warm gear [I]. => Thân nhiệt đang giảm vì không có mái che. Dựng Campfire hoặc tường kín có mái [B], hoặc mặc đồ ấm [I].
+Warmth is falling. Select a Campfire pack on the Quickbar and left-click nearby ground; craft one in [C] > Deploy. Build Walls + Roof [B] or equip warm gear [I]. => Thân nhiệt đang giảm. Chọn gói Campfire trên thanh nhanh rồi nhấp chuột trái vào đất gần bạn; chế tại [C] > Deploy. Dựng tường và mái [B] hoặc mặc đồ ấm [I].
 Hunger & Thirst => Đói và khát
-Select food or a water flask on Quickbar 1–8 and click LMB/RMB to consume, or press E beside fresh river water. => Chọn thức ăn hoặc bình nước trên thanh nhanh 1–8 rồi bấm chuột để dùng, hoặc bấm E cạnh nước sông ngọt.
+Select food or a water flask on Quickbar 1–8 and left-click to consume, or press E beside fresh river water. => Chọn thức ăn hoặc bình nước trên thanh nhanh 1–8 rồi nhấp chuột trái để dùng, hoặc bấm E cạnh nước sông ngọt.
 Worn Tool or Weapon => Dụng cụ hoặc vũ khí mòn
 A carried tool is near breaking or broken. Craft a replacement [C] or repair it at your Workbench [E] with the listed materials. => Một dụng cụ đang mang sắp hỏng hoặc đã hỏng. Chế cái mới [C] hoặc sửa tại Workbench [E] bằng vật liệu ghi sẵn.
 Spirit Blink Destination => Điểm đến của Spirit Blink

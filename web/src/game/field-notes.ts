@@ -95,8 +95,8 @@ export const FIELD_NOTES: FieldNoteDef[] = [
     id: 'cold_night_shelter',
     category: 'shelter',
     title: 'Cold & Exposure',
-    keyHint: 'B · I',
-    body: 'Warmth is dropping without roofed shelter. Build a Campfire or enclosed Walls + Roof [B], or equip warm gear [I].',
+    keyHint: '1–8 · C · B · I',
+    body: 'Warmth is falling. Select a Campfire pack on the Quickbar and left-click nearby ground; craft one in [C] > Deploy. Build Walls + Roof [B] or equip warm gear [I].',
     priority: 86,
     when: ({ r, now }) => {
       const dtm = dayTime(r, now);
@@ -110,7 +110,7 @@ export const FIELD_NOTES: FieldNoteDef[] = [
     category: 'survival',
     title: 'Hunger & Thirst',
     keyHint: '1-8 · E',
-    body: 'Select food or a water flask on Quickbar 1–8 and click LMB/RMB to consume, or press E beside fresh river water.',
+    body: 'Select food or a water flask on Quickbar 1–8 and left-click to consume, or press E beside fresh river water.',
     priority: 82,
     when: ({ r }) => r.player.hunger < 62 || r.player.thirst < 62,
   },
@@ -201,8 +201,8 @@ export const FIELD_REFERENCE_GROUPS: { title: string; items: [string, string][] 
 export const FIELD_NOTES_VI: Record<string, { title: string; body: string }> = {
   death_bag: { title: 'Lấy lại đồ đã rơi', body: 'Túi đồ lúc chết gần nhất được đánh dấu trên Field Chart [M]. Chuẩn bị thức ăn và dụng cụ trước khi quay lại lấy.' },
   overloaded_pack: { title: 'Balo quá nặng', body: 'Mang quá giới hạn sẽ đi chậm. Bỏ bớt đồ, cất vào Chest [B], hoặc kéo bằng Cart [F].' },
-  cold_night_shelter: { title: 'Lạnh và phơi sương', body: 'Thân nhiệt đang giảm vì không có mái che. Dựng Campfire hoặc tường kín có mái [B], hoặc mặc đồ ấm [I].' },
-  hunger_thirst: { title: 'Đói và khát', body: 'Chọn thức ăn hoặc bình nước trên thanh nhanh 1–8 rồi bấm chuột để dùng, hoặc bấm E cạnh nước sông ngọt.' },
+  cold_night_shelter: { title: 'Lạnh và phơi sương', body: 'Thân nhiệt đang giảm. Chọn gói Campfire trên thanh nhanh rồi nhấp chuột trái vào đất gần bạn; chế tại [C] > Deploy. Dựng tường và mái [B] hoặc mặc đồ ấm [I].' },
+  hunger_thirst: { title: 'Đói và khát', body: 'Chọn thức ăn hoặc bình nước trên thanh nhanh 1–8 rồi nhấp chuột trái để dùng, hoặc bấm E cạnh nước sông ngọt.' },
   worn_tool: { title: 'Dụng cụ hoặc vũ khí mòn', body: 'Một dụng cụ đang mang sắp hỏng hoặc đã hỏng. Chế cái mới [C] hoặc sửa tại Workbench [E] bằng vật liệu ghi sẵn.' },
   spirit_blink: { title: 'Điểm đến của Spirit Blink', body: 'Chiêu đặc trưng của Spirit Core cần điểm đáp đã đánh dấu: mở Field Chart [M], chọn nền trống an toàn, rồi giữ và thả E.' },
   creator_core: { title: 'Năng lượng cho Creator Core', body: 'Chuột trái bắn đòn Cơ bản (1 Basic Energy). Cấp 2 mở giữ Q (1 Refined Energy); cấp 3 mở giữ E (1 Refined Energy + 1 Essence). Năng lượng bị trừ trong túi mỗi lần dùng, không có nạp lại. Nâng cấp và sửa tại Workbench.' },

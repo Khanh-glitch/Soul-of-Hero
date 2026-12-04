@@ -219,7 +219,7 @@ function HeldInfo({ s, r }: { s: Stack | null; r: RunState }) {
         <span title={`Durability ${v.dur}/${v.maxDur}`} style={{ color: v.dur <= 0 ? 'var(--bad)' : v.dur < 75 ? 'var(--warn)' : 'var(--good)' }}><b data-notr>Dur</b><strong>{v.dur}</strong></span>
       </div>; })()
       : d.core ? <div className="lbl" style={{ fontSize: 8, color: s.charge ? 'var(--info)' : 'var(--bad)' }}>FIELD CORE · {s.charge}/{d.charge}⚡ · LMB cast</div>
-        : d.food ? <div className="lbl" style={{ fontSize: 8, color: 'var(--good)' }}>LMB / RMB consume</div>
+        : d.food ? <div className="lbl" style={{ fontSize: 8, color: 'var(--good)' }}>LMB consume</div>
           : d.slot ? <div className="lbl" style={{ fontSize: 8, color: 'var(--info)' }}>RMB equip ({d.slot})</div>
             : d.dmg ? <div className="lbl" style={{ fontSize: 8, color: s.dur === 0 ? 'var(--bad)' : 'var(--muted)' }}>dmg {d.dmg}{d.power ? ' · tool' : ''}{s.dur !== undefined && d.dur ? ` · ${s.dur === 0 ? 'BROKEN' : `${Math.round((s.dur / d.dur) * 100)}%`}` : ''}</div>
               : d.place ? <div className="lbl" style={{ fontSize: 8, color: 'var(--muted)' }}>LMB place</div>

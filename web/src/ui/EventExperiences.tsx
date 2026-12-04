@@ -13,6 +13,7 @@ import { Glyph } from './hud';
 import { QA_PRESETS, qaElderRoster, type QaPresetId } from '../game/qa-sandbox';
 import { deathBagView } from '../game/death-view';
 import { valuesOf } from '../game/values';
+import { T } from '../game/i18n';
 
 // ============================================================================
 // 1. ELDER BOSS ENCOUNTER HUD — bespoke telemetry & readable attack telegraphs
@@ -119,15 +120,15 @@ export function RagnarokStrip({ r, now, secured }: { r: RunState; now: number; s
     <div className="plate fadein" style={{ padding: '3px 6px', width: 178, borderColor: 'var(--bad)' }}>
       <div className="lbl" style={{ fontSize: 9, color: 'var(--bad)', display: 'flex', alignItems: 'center', gap: 4 }}>
         <span className="lamp diamond pulse" style={{ color: 'var(--bad)' }} />
-        <b>{ph === 'awakening' ? 'DAY 14 · ELDERS AWAKE' : 'RAGNAROK · FINAL 72H'}</b>
+        <b>{ph === 'awakening' ? T('DAY 14 · ELDERS AWAKE', 'NGÀY 14 · ELDER THỨC TỈNH') : T('RAGNAROK · FINAL 72H', 'RAGNAROK · 72 GIỜ CUỐI')}</b>
       </div>
       <div className="lbl" style={{ fontSize: 8, color: 'var(--paper)', marginTop: 1 }}>
-        {`${rem.toFixed(1)} h until collapse${toAwake > 0 ? ` · ${toAwake.toFixed(1)} h to Dawn 14` : ''}`}
+        {`${rem.toFixed(1)} ${T('h until collapse', 'giờ đến khi sụp đổ')}${toAwake > 0 ? ` · ${toAwake.toFixed(1)} ${T('h to Dawn 14', 'giờ tới bình minh ngày 14')}` : ''}`}
       </div>
       <div className="lbl" style={{ fontSize: 8, marginTop: 1, display: 'flex', justifyContent: 'space-between' }}>
-        <span style={{ color: held > 0 ? 'var(--warn)' : 'var(--muted)' }}>At risk: <b>{held}</b></span>
-        <span style={{ color: 'var(--info)' }}>Secured: <b>{secured}</b></span>
-        <span style={{ color: 'var(--brassLit)' }}>Stones {r.elderStones.length}/6</span>
+        <span style={{ color: held > 0 ? 'var(--warn)' : 'var(--muted)' }}>{T('At risk:', 'Đang gặp rủi ro:')} <b>{held}</b></span>
+        <span style={{ color: 'var(--info)' }}>{T('Secured:', 'Đã bảo đảm:')} <b>{secured}</b></span>
+        <span style={{ color: 'var(--brassLit)' }}>{T('Elder Stones', 'Đá Elder')} {r.elderStones.length}/6</span>
       </div>
     </div>
   );

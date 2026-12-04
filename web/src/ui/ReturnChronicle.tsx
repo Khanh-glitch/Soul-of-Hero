@@ -3,11 +3,14 @@ import { playerAtSea } from '../game/humanworld';
 import { HOUR } from '../game/core';
 import {
   classifyOfflineReturn,
+  groupRepeatedReturnRows,
+  trackedOfflineEventCount,
   type OfflineReturnV1,
   type ReturnRow,
   type ReturnTone,
   type StoredReturnEntry,
 } from '../game/return-report';
+import { T } from '../game/i18n';
 import { Panel, type Api } from './common';
 
 const TONE_COLOR: Record<ReturnTone, string> = {
@@ -46,6 +49,7 @@ export function ReturnDigest({
   const dur = formatDuration(report.away.gapMs);
   const vitals = report.sections.body.find(r => r.id === 'vitals')?.text ?? '';
   const rows = Object.values(report.sections).flat();
+  const trackedCount = trackedOfflineEventCount(report);
   const hasBad = rows.some(r => r.tone === 'bad');
   const hasWarn = rows.some(r => r.tone === 'warn');
   const receipts = rows.filter(r => r.source === 'event');
@@ -67,7 +71,7 @@ export function ReturnDigest({
         <button className="btn sm ghost" style={{ marginLeft: 'auto', padding: '1px 4px' }} aria-label="Dismiss return summary" onClick={onDismiss}>×</button>
       </div>
       <div className="return-digest__body">
-        <div className="return-digest__outcome"><b>{receipts.length ? `${receipts.length} verified event${receipts.length === 1 ? '' : 's'}` : changes.length ? 'Observed changes' : 'Quiet interval'}</b><span>{headline}</span></div>
+        <div className="return-digest__outcome"><b>{trackedCount ? T(`${trackedCount} verified event${trackedCount === 1 ? '' : 's'}`, `${trackedCount} sự kiện đã xác nhận`) : changes.length ? 'Observed changes' : 'Quiet interval'}</b><span>{headline}</span></div>
         {alert && <div className={`return-digest__alert ${alert.tone}`} role="status"><span>CURRENT ALERT</span>{' · '}<span>{alert.text}</span></div>}
         {vitals && <div className="return-digest__vitals">{vitals}</div>}
       </div>
@@ -109,8 +113,7 @@ export function ReturnChronicle({
       ...activeReport.sections.world.map(r => ({ ...r, sec: 'World' })),
     ];
 
-    const eventChanges = all
-      .filter(r => r.source === 'event')
+    const eventChanges = groupRepeatedReturnRows(all.filter(r => r.source === 'event'))
       .sort((a, b) => TONE_RANK[b.tone] - TONE_RANK[a.tone]);
 
     const decayRows = all.filter(r => r.source === 'state' && r.id.startsWith('hp:'));
@@ -130,6 +133,7 @@ export function ReturnChronicle({
       all.filter(r => !r.id.startsWith('rep:') && !r.id.startsWith('hp:') && r.tone === 'warn').length +
       (wearRows.length > 0 ? 1 : 0);
     const positiveCount = all.filter(r => r.source === 'event' && (r.tone === 'ok' || r.tone === 'gold')).length;
+    const eventCount = all.reduce((n, row) => n + (row.source === 'event' ? Math.max(1, row.receipts.length) : 0), 0);
 
     return {
       eventChanges,
@@ -140,6 +144,7 @@ export function ReturnChronicle({
       criticalCount,
       warnCount,
       positiveCount,
+      eventCount,
       severity: classifyOfflineReturn(activeReport),
     };
   }, [activeReport]);
@@ -157,6 +162,9 @@ export function ReturnChronicle({
   }
 
   const sevColor = grouped.severity === 'critical' ? 'var(--bad)' : grouped.severity === 'notable' ? 'var(--brassLit)' : 'var(--good)';
+  const summary = activeReport.summary.replace(/\d[\d,]*(?= timed events? recorded)/, String(grouped.eventCount));
+  const eventCountLabel = T(`${grouped.eventCount} tracked event${grouped.eventCount === 1 ? '' : 's'}`, `${grouped.eventCount} sự kiện liên quan`);
+  const noTrackedEvents = T('No tracked timed events or stock changes occurred during your absence.', 'Trong lúc bạn vắng mặt không có sự kiện liên quan hay thay đổi kho nào.');
 
   return (
     <Panel
@@ -174,7 +182,7 @@ export function ReturnChronicle({
     >
       {/* Summary & Past Returns Selector */}
       <div className="return-top">
-        <div className="return-summary">{activeReport.summary}</div>
+        <div className="return-summary">{summary}</div>
         {history.length > 1 && (
           <div className="return-history-bar" role="group" aria-label="Past offline returns">
             <span>History:</span>
@@ -197,13 +205,11 @@ export function ReturnChronicle({
         <section className="return-col console-col">
           <div className="return-col__head">
             <span style={{ color: 'var(--brassLit)' }}>WHILE YOU WERE AWAY</span>
-            <small>{`${activeReport.receiptCount} event${activeReport.receiptCount === 1 ? '' : 's'}`}</small>
+            <small>{eventCountLabel}</small>
           </div>
           <div className="scroll return-col__list">
             {grouped.eventChanges.length === 0 && grouped.otherDeltaRows.length === 0 && grouped.decayRows.length === 0 ? (
-              <div className="return-empty">{activeReport.receiptCount > 0
-                ? `${activeReport.receiptCount} background event${activeReport.receiptCount === 1 ? ' was' : 's were'} recorded on the island; none of them changed your stock, your home or your condition.`
-                : 'No timed events or stock deltas occurred during your absence.'}</div>
+              <div className="return-empty">{noTrackedEvents}</div>
             ) : (
               <>
                 {grouped.eventChanges.map(row => (
@@ -211,6 +217,7 @@ export function ReturnChronicle({
                     <span className="chip" style={{ color: 'var(--brassLit)' }}>EVENT</span>
                     <div className="return-row__copy">
                       <span>{row.text}</span>
+                      {(row.repeatCount ?? 1) > 1 && <small className="chip" title={T('Repeated station output', 'Đầu ra trạm lặp lại')} aria-label={T(`${row.repeatCount} repeated outcomes`, `${row.repeatCount} kết quả lặp lại`)}>{`×${row.repeatCount}`}</small>}
                       {row.where && !row.text.includes(`${row.where.tx},${row.where.ty}`) && (
                         <small> · {row.where.name} ({row.where.tx},{row.where.ty})</small>
                       )}
