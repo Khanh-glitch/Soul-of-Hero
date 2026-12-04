@@ -14,9 +14,9 @@ import { join } from 'node:path';
 import { SFX_SLOTS, SFX_SLOT, SFX_GROUPS, SFX_EXTENSIONS, CREATURE_FAMILIES, ELDER_KEYS, CORE_KINDS, sfxFileName, slotOfFile } from '../src/game/sfx/slots';
 import { fxRoute, receiptRoute, intentRoute, refusalRoute, panelSound, stepSurface, creatureSlot, swingSlot, SILENT_FX, ROUTED_RECEIPT_KINDS, ROUTED_INTENTS, type RouteCtx } from '../src/game/sfx/route';
 import { parseIndex, resolveFiles, slotStatus, synthOf, pickTake } from '../src/game/sfx/bank';
-import { bedLevels, ambienceChoices, biomeOf, itemClass, consumeKind, structMaterial, WARN_KEYS, MACHINE_KINDS, type Biome } from '../src/game/sfx/director';
+import { bedLevels, riverBedLevel, ambienceChoices, biomeOf, itemClass, consumeKind, structMaterial, WARN_KEYS, MACHINE_KINDS, type Biome } from '../src/game/sfx/director';
 import { CREATURES, ELDERS, PRIMORDIAL_ELDERS, ITEMS, STRUCTS } from '../src/game/catalog';
-import { T } from '../src/game/core';
+import { T, WW, WH } from '../src/game/core';
 
 const SRC = join(__dirname, '..', 'src');
 const read = (p: string) => readFileSync(join(SRC, p), 'utf8');
@@ -62,7 +62,7 @@ describe('SFX catalogue', () => {
   });
   it('names only stand-ins the synthesizer really has', () => {
     const audio = read('game/audio.ts');
-    const beds = ['rain', 'wind', 'surf', 'room', 'rag']; const machines = ['furnace', 'refinery', 'generator', 'pump'];
+    const beds = ['rain', 'wind', 'surf', 'river', 'room', 'rag']; const machines = ['furnace', 'refinery', 'generator', 'pump'];
     for (const s of SFX_SLOTS) {
       if (!s.synth) continue;
       if (s.mode === 'bed') expect(beds, s.id).toContain(s.synth);
@@ -190,7 +190,7 @@ describe('SFX routing', () => {
 });
 
 describe('SFX background and wildlife', () => {
-  const base = { biome: 'meadow' as Biome, night: false, indoors: false, atSea: false, rain: 0, wind: 0.25, coast: 9, rag: false, danger: false };
+  const base = { biome: 'meadow' as Biome, night: false, indoors: false, atSea: false, rain: 0, wind: 0.25, coast: 9, river: 0, rag: false, danger: false };
   it('mixes the background from the place, the hour and the weather', () => {
     expect(bedLevels(base)['bed.meadow']).toBe(1);
     expect(bedLevels({ ...base, night: true })['bed.meadow']).toBe(0);
@@ -202,9 +202,19 @@ describe('SFX background and wildlife', () => {
     expect(home['bed.rain']).toBe(0); expect(home['bed.rain.roof']).toBe(1); expect(home['bed.room']).toBe(1); expect(home['bed.meadow']).toBeLessThan(0.2);
     expect(bedLevels({ ...base, coast: 0 })['bed.surf']).toBe(1);
     expect(bedLevels({ ...base, coast: 6 })['bed.surf']).toBe(0);
+    expect(bedLevels({ ...base, river: 1 })['bed.river']).toBe(1);
+    expect(bedLevels({ ...base, river: 1, indoors: true })['bed.river']).toBeCloseTo(0.18);
     const sea = bedLevels({ ...base, atSea: true });
     expect(sea['bed.sea']).toBe(1); expect(sea['bed.meadow']).toBe(0);
     for (const id of Object.keys(bedLevels(base))) { expect(SFX_SLOT[id]?.mode, id).toBe('bed'); }
+  });
+  it('fades the flowing-water bed over a bounded radius and respects frozen river tiles', () => {
+    const world = { tiles: new Uint8Array(WW * WH), fresh: new Uint8Array(WW * WH) };
+    const river = 100 * WW + 100; world.tiles[river] = T.RIVER; world.fresh[river] = 1;
+    expect(riverBedLevel(world, 100, 100)).toBe(1);
+    expect(riverBedLevel(world, 99, 100)).toBeCloseTo(0.875);
+    expect(riverBedLevel(world, 108, 100)).toBe(0);
+    expect(riverBedLevel(world, 99, 100, i => i === river ? T.ICE : world.tiles[i])).toBe(0);
   });
   it('reads the place from the zone and the tile underfoot', () => {
     expect(biomeOf(0, T.GRASS)).toBe('meadow'); expect(biomeOf(0, T.FOREST)).toBe('forest'); expect(biomeOf(5, T.GRASS)).toBe('snow');
@@ -268,7 +278,7 @@ describe('SFX coverage: nothing waits for a sound that nothing plays', () => {
       add(panelSound({ kind: a, eid: a ? 'a' : undefined, build: false }, { kind: b, eid: b ? 'b' : undefined, build }, ea, eb));
     add(panelSound({ kind: null, build: true }, { kind: null, build: false }, null, null));
     // the watch: background, wildlife, body, machines
-    for (const id of Object.keys(bedLevels({ biome: 'meadow', night: false, indoors: false, atSea: false, rain: 0, wind: 0, coast: 9, rag: false, danger: false }))) reached.add(id);
+    for (const id of Object.keys(bedLevels({ biome: 'meadow', night: false, indoors: false, atSea: false, rain: 0, wind: 0, coast: 9, river: 0, rag: false, danger: false }))) reached.add(id);
     for (const biome of ['meadow', 'forest', 'marsh', 'snow', 'ash', 'ruins'] as Biome[]) for (const night of [false, true]) for (const indoors of [false, true]) for (const storm of [false, true]) for (const rag of [false, true])
       for (const [slot] of ambienceChoices({ biome, night, indoors, rain: storm ? 1 : 0, storm, wind: storm ? 0.85 : 0.25, coast: 2, rag, nearWater: true })) reached.add(slot);
     for (const k of WARN_KEYS) reached.add(`warn.${k}`);

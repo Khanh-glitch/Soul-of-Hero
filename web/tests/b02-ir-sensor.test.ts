@@ -28,6 +28,17 @@ describe('B02-P1-A infrared sensor: physical, paid, wired, bounded',()=>{
     const s=o.build('ir_sensor',o.x+2,o.y);expect(s.irSensor).toEqual({version:'ir-v1',enabled:false});expect(s.hp).toBe(STRUCTS.ir_sensor.hp);
     expect(countItem(o.r,'inv','deploy_ir_sensor')).toBe(0);   // the pack is what the build spends
   });
+  it('a placement request spends only the selected pack UID and refuses a stale preview UID',()=>{
+    const o=setup();o.pos(o.x,o.y+1);addItem(o.r,'inv','deploy_ir_sensor',1);addItem(o.r,'inv','deploy_ir_sensor',1);
+    const packs=o.r.custody.inv.slots.flatMap((s,i)=>s?.key==='deploy_ir_sensor'?[{uid:s.uid,i}]:[]);
+    expect(packs).toHaveLength(2);expect(packs[0].uid).not.toBe(packs[1].uid);
+    o.r.custody.inv.slots[packs[0].i]=null;
+    const stale=o.act('build',{struct:'ir_sensor',tx:o.x+2,ty:o.y,packUid:packs[0].uid});
+    expect(stale).toMatchObject({ok:false});expect(o.r.custody.inv.slots[packs[1].i]?.uid).toBe(packs[1].uid);
+    const placed=o.act('build',{struct:'ir_sensor',tx:o.x+2,ty:o.y,packUid:packs[1].uid});
+    expect(placed).toMatchObject({ok:true});
+    const sensor=Object.values(o.r.entities).find(e=>e.type==='ir_sensor');expect(sensor?.deployed?.uid).toBe(packs[1].uid);
+  });
   it('sensor off: no conduction even with a visible player; toggling on conducts and feeds the door',()=>{
     const o=rig(false),{r,x,y,sensor,door,act,pos}=o;
     pos(x+2,y+2);expect(sensor.irSensor!.enabled).toBe(false);expect(irSensorConducts(r,sensor)).toBe(false);

@@ -727,6 +727,15 @@ for (const type of DEPLOYABLE_TYPES) {
   d.item=id;
 }
 
+/** Reverse lookup for the physical device pack that owns a placeable structure. */
+export function structureForPackItem(itemKey: string | undefined): string | null {
+  if (!itemKey) return null;
+  if (itemKey === 'escrow_chest') return STRUCTS.escrow?.item === itemKey ? 'escrow' : null;
+  if (!itemKey.startsWith('deploy_')) return null;
+  const type = itemKey.slice('deploy_'.length);
+  return STRUCTS[type]?.item === itemKey ? type : null;
+}
+
 /** Full target materials are paid again; condition is preserved, never a free repair. */
 // Steel and iron wall-tier material costs are NOT specified by the owner. The
 // stone→brick historical path is frozen; do not pretend that brick is steel.

@@ -4,16 +4,18 @@ import { itemClass, itemClassLabel, coreClassLine, ITEM_CLASS_MEANING, ITEM_CLAS
 import { LOOT_CLASSES, LOOT_B04_ROLES, lootClass } from '../game/loot-ecology';
 import { useEffect, useRef, useState } from 'react';
 import type { RunState } from '../game/core';
-import { kitchenShortfall,workLightPowered,findRunEntity as lookupRunEntity,anyAuthorizedOilSource, owned, clearInteraction, oilAvailability, OIL_TEXT } from '../game/engine';
+import { kitchenShortfall,workLightPowered,findRunEntity as lookupRunEntity,anyAuthorizedOilSource, owned, clearInteraction, oilAvailability, OIL_TEXT, homeStatus } from '../game/engine';
 import { stationBurnable, GARDEN_CROP_KINDS, isGardenCrop, gardenClimateClass, ITEMS, RECIPES, permitsDirectedResearch, isRecipeKnown, STRUCTS, BUILD_ORDER, PA1_BASE_GEOMETRY, VENDOR_SECURED, VENDOR_SPARES, ACHIEVEMENTS, ELDERS, PRIMORDIAL_ELDERS, CORE_STUDY, WORKBENCH_UPGRADE, WORKBENCH_UPGRADE_III, CART_FREIGHT_UPGRADE, GENERATOR_CAPACITY_UPGRADE, INDUSTRIAL_MODULE, GARDEN_CROPS, GARDEN_FRAME_COST, FURNACE_LINING, recipeForJob, familyOfRecipe, familyMembers, isFamilyGated, RESEARCH_FAMILIES, EQ_SLOTS, ARMOR_CAP, wornProtection } from '../game/catalog';
 import { isVeyra05Layout } from '../veyra05/scenes';
 import { BAL, TILE, WW, type Stack, type Entity } from '../game/core';
 import type { OfflineReturnV1, StoredReturnEntry } from '../game/return-report';
 import { ReturnChronicle } from './ReturnChronicle';
-import { CabinetReadout } from './HomeStatus';
+import { CabinetReadout, cabinetStateLabel } from './HomeStatus';
 import { StationConsole } from './StationConsole';
 import { ResearchFamilies } from './ResearchFamilies';
 import { serviceAtBeacon, evacBerthStatus, playerAtSea } from '../game/humanworld';
+import { T } from '../game/i18n';
+import { useLang } from './Journey';
 import { C, countItem, invWeight, isRagnarok, runHours, cartWeight, cartLimit, carryLimit, spaceFor, phaseOf, tenderStatus, gardenEnvironment, weatherAt, isWet, isSheltered, wetOutlook, turretStatus, industrialStatus, powerAllocation, connectedPower, offlineSurvivalEstimate, territoryForecast, claimAt, structureRepairCost } from '../game/engine';
 import { getWorld, ZONES } from '../game/world';
 import { recipeOutputs } from '../game/engine';
@@ -217,6 +219,7 @@ export function ParcelPanel({ api, eid }: { api: Api; eid: string }) {
 
 export function ContainerPanel({ api, eid }: { api: Api; eid: string }) {
   const [inventoryOnly, setInventoryOnly] = useState(false); useEffect(()=>setInventoryOnly(false),[eid]);
+  const lang = useLang();
   const r = api.gs.run!; const e = r.entities[eid]; if (!e) return null;
   if (e.parcel) return <ParcelPanel api={api} eid={eid} />;
   const st = e.station; const kind = e.type ? STRUCTS[e.type]?.station : null;
@@ -228,7 +231,7 @@ export function ContainerPanel({ api, eid }: { api: Api; eid: string }) {
   const title = communityPlot ? (e.label || 'Community Garden') : e.kind === 'airdrop' ? 'Airdrop · take only' : e.kind === 'recycler' ? 'Foundry Recycler' : e.kind === 'bag' ? (e.label || 'Bag') : e.kind === 'loot' ? (e.g1b ? (e.g1b.kind === 'card' ? 'Access-card case' : g1bChestName(g1bVariantOf(e.g1b))) : lootKind ? LOOT_CLASSES[lootKind].name : 'Crate') : e.kind === 'cash' ? 'Ragnarok Chest' : e.kind === 'vehicle' ? 'Utility Motorbike' : e.kind === 'cart' ? 'Cart Cargo' : STRUCTS[e.type!]?.name || 'Storage';
   const takeAll = (cid: string) => { const c = C(r, cid); for (let i = 0; i < c.slots.length; i++) if (c.slots[i]) { const res = api.act('move', { from: cid, fs: i, to: 'inv' }); if (!res.ok) break; } };
   const quickTo = st ? (kind === 'research' || e.kind === 'recycler' ? undefined : st.fuelC) : e.c;
-  const compact = !!e.farm || !!e.garden || !!e.basePower || !!e.turret || e.type==='claim';
+  const compact = !!e.farm || !!e.garden || !!e.basePower || !!e.turret;
   // VISUAL ARENA: production machines and the research table use the new console.
   // Same entity, same station state, same intents — only the presentation changes.
   // `stationConsoleTab` is a test/inspection seam only: the shipped path never sets it, so the router's
@@ -258,13 +261,35 @@ export function ContainerPanel({ api, eid }: { api: Api; eid: string }) {
       <div>Foundry equipment · serviced by the local engineer.</div>
     </Panel>;
   }
+  if(e.type === 'claim' && e.c) {
+    const cabinetState = homeStatus(r).cabinets.find(c=>c.id===eid)?.state ?? 'unfunded';
+    const cabinetColor = cabinetState==='funded'?'#9ae0a0':cabinetState==='low'?'#e8c060':cabinetState==='idle'?'#b8a8c8':'#ff9a8a';
+    const covered = valuesOf(r.entities).filter(o=>o.kind==='struct'&&o.tx!==undefined&&o.ty!==undefined&&o.id!==e.id&&Math.hypot(o.tx!-e.tx!,o.ty!-e.ty!)<=25);
+    return <>
+      <Panel title={<span>Territory Cabinet · <b style={{color:cabinetColor}}>{cabinetStateLabel(cabinetState,lang)}</b></span>} style={{left:168,top:8,width:230,maxHeight:348,overflow:'hidden'}} onClose={()=>api.open(null)} testId="territory-cabinet">
+        <div style={{maxHeight:314,overflowY:'auto',overflowX:'hidden'}}>
+          <div style={{display:'flex',alignItems:'center',gap:5,marginBottom:3}}>
+            <div style={{flex:1,fontSize:9,color:'#cfc2dc'}}>{T('Shared storage', 'Kho dùng chung', lang)} · {C(r,e.c).slots.filter(Boolean).length}/{C(r,e.c).slots.length} {T('stacks', 'chồng', lang)}</div>
+            <svg viewBox="-27 -27 54 54" width="54" height="54" role="img" aria-label={T('Cabinet coverage map · 25 tiles','Bản đồ vùng phủ của Cabinet · 25 ô',lang)} style={{flex:'0 0 auto',background:'#21182a',border:'1px solid #6c5770'}}>
+              <circle r="25" fill="rgba(225,180,60,.08)" stroke="#e5bd59" strokeWidth=".7"/><circle r="1.6" fill="#ffb64a"/>
+              {covered.map(o=><circle key={o.id} cx={o.tx!-e.tx!} cy={o.ty!-e.ty!} r=".9" fill={claimAt(r,o.tx!,o.ty!)?.id===e.id?'#7fe78b':'#ff7676'}/>)}
+            </svg>
+          </div>
+          <Grid api={api} cid={e.c} cols={8}/>
+          <div style={{fontSize:8,color:'#8a7a9a',margin:'2px 0 4px'}}>{T('Drag to move · Shift-click or right-click transfers a full stack.', 'Kéo để chuyển · Shift-click hoặc chuột phải chuyển cả chồng.', lang)}</div>
+          <CabinetReadout r={r} eid={eid} onRepair={()=>api.act('cabinetRepair',{eid})}/>
+        </div>
+      </Panel>
+      <InventoryPanel api={api} quickTo={e.c} x={404} top={8} onClose={()=>api.open(null)}/>
+    </>;
+  }
   if (st && !compact && kind) return <StationConsole api={api} eid={eid} initialTab={api.stationConsoleTab} />;
   if (compact && inventoryOnly) return <InventoryPanel api={api} quickTo={quickTo} x={168} backToContainer onClose={()=>{api.setSel(null);setInventoryOnly(false);}} />;
   return <>
     <Panel title={title} style={{ left: 168, top: 54, width: 230, maxHeight: 286 }} onClose={() => api.open(null)} className={`scroll container-panel container-panel--${e.kind === 'struct' ? e.type : e.kind}`}>
       <div className="scroll" style={{ maxHeight: 250, overflowY: 'auto', overflowX: 'hidden' }}>
         {e.kind === 'vehicle' && e.vehicle && <VehicleConsole api={api} e={e} />}
-        {compact && <button className="btn" onClick={()=>{api.setSel(null);setInventoryOnly(true);}}>{e.type==='claim' ? 'Inventory / fill cabinet' : e.farm || e.basePower ? 'Inventory / fill fuel' : e.turret ? 'Inventory / load arrows' : 'Inventory'}</button>}
+        {compact && <button className="btn" onClick={()=>{api.setSel(null);setInventoryOnly(true);}}>{e.farm || e.basePower ? 'Inventory / fill fuel' : e.turret ? 'Inventory / load arrows' : 'Inventory'}</button>}
         {e.kind === 'airdrop' && <div style={{fontSize:10,color:'#ffd98a'}}>Withdraw only · partial stock remains until expiry; no replenishment.</div>}
         {e.kind === 'loot' && <div style={{fontSize:10,color:'#ffd98a',marginBottom:4}}>
           {lootKind && <div>{LOOT_CLASSES[lootKind].description} · {lootPlace} ({e.tx},{e.ty})</div>}
@@ -281,7 +306,6 @@ export function ContainerPanel({ api, eid }: { api: Api; eid: string }) {
             <button className="btn" onClick={() => { const bench = valuesOf(r.entities).find(b => b.kind === 'struct' && b.type === 'workbench' && b.station && (b.owner === undefined || b.owner === 'player') && (b.station.level ?? 1) >= 2 && Math.hypot(b.x-r.player.x,b.y-r.player.y) <= 3*TILE && Math.hypot(b.x-e.x,b.y-e.y) <= 3*TILE); api.act('upgradeCart', { eid, uid: e.deployed?.uid, benchId: bench?.id }); }}>Pay &amp; reinforce</button>
           </details>}
         </div>}
-      {e.type === 'claim' && <div style={{fontSize:10}}><b>Territory Cabinet · {territoryForecast(r,e).funded?'funded':'UNFUNDED'}</b><div><button className="btn" onClick={()=>api.act('cabinetRepair',{eid})}>Repair eligible structures</button></div><CabinetReadout r={r} eid={eid} /><svg viewBox="-27 -27 54 54" width="92" height="92" role="img" aria-label="Cabinet coverage map, 25 tiles" style={{float:'right',background:'#21182a',border:'1px solid #6c5770'}}><circle r="25" fill="rgba(225,180,60,.08)" stroke="#e5bd59" strokeWidth=".5"/><circle r="1.4" fill="#ffb64a"/>{valuesOf(r.entities).filter(o=>o.kind==='struct'&&o.tx!==undefined&&o.ty!==undefined&&o.id!==e.id&&Math.hypot(o.tx!-e.tx!,o.ty!-e.ty!)<=25).map(o=><circle key={o.id} cx={o.tx!-e.tx!} cy={o.ty!-e.ty!} r=".75" fill={claimAt(r,o.tx!,o.ty!)?.id===e.id?'#7fe78b':'#ff7676'}/>)}</svg></div>}
         {e.basePower && <div style={{fontSize:11,marginTop:5}}><b>Generator · {!e.basePower.enabled ? 'off' : e.basePower.energy > 0 ? 'powered' : e.c && C(r,e.c).slots.some(s => s && ITEMS[s.key]?.fuel) ? 'fuel waiting' : 'no fuel'}</b><div>Stored fuel: {(e.basePower.energy/1000).toFixed(1)} fuel-sec · capacity {e.basePower.capacity??1} load(s) · allocated {powerAllocation(r,e).length}. An enabled generator still burns idle fuel while away; switch it off to stop fuel use. {e.basePower.network==='wire-v1' ? 'Physical cable mode.' : 'Legacy direct proximity mode.'}</div>{!e.basePower.network && <button className="btn" onClick={()=>{if(window.confirm('Switch this generator to physical wiring? Existing links remain but need a paid wire route. This cannot be undone.'))api.act('wireGenerator',{eid});}}>Convert to physical wiring</button>}<label>Priority <select aria-label="Power priority" value={e.basePower.priority??'defense'} onChange={ev=>api.act('powerPriority',{eid,value:ev.target.value})}><option value="defense">Defense</option><option value="production">Production</option></select></label><button className="btn gold" onClick={()=>api.act('basePower',{eid,enabled:!e.basePower!.enabled})}>{e.basePower.enabled?'Switch off':e.basePower.energy > 0 || (e.c && C(r,e.c).slots.some(s => s && ITEMS[s.key]?.fuel))?'Switch on':'Enable (needs fuel)'}</button>{!e.basePower.capacity && <details><summary>Reinforce with level 2 workbench</summary><div>{GENERATOR_CAPACITY_UPGRADE.cost.map(([k,q])=>`${ITEMS[k].name} ${countItem(r,'inv',k)}/${q}`).join(' · ')}</div><button className="btn" onClick={()=>{const bench=valuesOf(r.entities).find(b=>b.type==='workbench' && b.station && (b.station.level??1)>=2 && (b.owner===undefined||b.owner==='player') && Math.hypot(b.x-r.player.x,b.y-r.player.y)<=3*TILE && Math.hypot(b.x-e.x,b.y-e.y)<=3*TILE);api.act('upgradeGenerator',{eid,benchId:bench?.id});}}>Pay &amp; reinforce</button></details>}</div>}
         {e.turret && <div style={{fontSize:11,marginTop:5}}><b>Turret · {turretStatus(r,e)}{e.turret.tracking?' · target in sight':''}</b><div>Arrows: {countItem(r,e.c!,'arrow')} · fog/storm reduce sight. No firing while away. An armed, wired, supplied turret still reserves generator capacity; switch it off to free capacity.</div><label>Connected generator: <select aria-label="Turret generator" value={e.turret.generatorId||''} onChange={ev=>api.act('turretConfigure',{eid,field:'generatorId',value:ev.target.value})} style={{background:'#2b1e30',color:'#fff',maxWidth:140}}><option value="">Not linked</option>{valuesOf(r.entities).filter(g=>g.basePower&&(g.owner===undefined||g.owner==='player')&&(connectedPower(r,g,e)||g.id===e.turret?.generatorId||g.id===e.industrial?.generatorId)).map(g=><option key={g.id} value={g.id}>Generator {g.tx},{g.ty}</option>)}</select></label><div><button className="btn gold" onClick={()=>api.act('turretConfigure',{eid,field:'enabled',value:!e.turret!.enabled})}>{e.turret.enabled?'Stop':'Start'}</button></div></div>}
         {e.farm && <div style={{fontSize:10,marginTop:5}}>

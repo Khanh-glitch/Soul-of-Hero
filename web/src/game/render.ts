@@ -38,7 +38,7 @@ import { drawG1bChest } from './g1b-art';
 import { g1bHidden } from './g1b';
 import * as vfxStage from './vfx/stage';
 import { getArt, pixelText, mk, type Sprite } from './art';
-import { atlasIconCell } from './item-atlas';
+import { atlasIconCell, structureIconCell } from './item-atlas';
 import { HERO_FRAMES } from './hero-art';
 import { drawAdventurer, drawAdventurerEquipment } from './avatar-presentation';
 import { gradeWorld, bloomStrength, shakeScale, flashScale } from '../visual/direction';
@@ -246,6 +246,22 @@ export function getMapCanvas(run?: RunState) {
  *  player to come closer), red cannot stand there. `edge` highlights a placed piece the upgrade / repair / dismantle tool points at. */
 export interface BuildGhost { type: string; tx: number; ty: number; side?: 'n' | 'e' | 's' | 'w'; tone: 'ok' | 'wait' | 'no' | 'pick' }
 export interface RenderOpts { buildType: string | null; reclaim: boolean; mouseX: number; mouseY: number; target: { x: number; y: number } | null; time: number; working?: boolean; ghosts?: BuildGhost[]; ghostOnly?: boolean }
+const PACKED_STRUCTURE_ICON_SIZE = 22;
+/** Prefer the structure's canonical packed-item art on world, preview and ghost renders. */
+function drawStructureArt(g: CanvasRenderingContext2D, type: string, fallback: HTMLCanvasElement | undefined, x: number, y: number, roofOffset = 0) {
+  const icon = structureIconCell(type);
+  if (icon) {
+    const size = PACKED_STRUCTURE_ICON_SIZE;
+    g.drawImage(icon, Math.round(x - size / 2), Math.round(y + 8 - size + roofOffset), size, size);
+  } else if (fallback) {
+    g.drawImage(fallback, Math.round(x - fallback.width / 2), Math.round(y + 8 - fallback.height + roofOffset));
+  }
+}
+function drawStructureTileArt(g: CanvasRenderingContext2D, type: string, fallback: HTMLCanvasElement | undefined, x: number, y: number) {
+  const icon = structureIconCell(type);
+  if (icon) g.drawImage(icon, Math.round(x - PACKED_STRUCTURE_ICON_SIZE / 2), Math.round(y - PACKED_STRUCTURE_ICON_SIZE / 2), PACKED_STRUCTURE_ICON_SIZE, PACKED_STRUCTURE_ICON_SIZE);
+  else if (fallback) g.drawImage(fallback, Math.round(x - 8), Math.round(y - 8));
+}
 // ---------- main draw ----------
 export function draw(g: CanvasRenderingContext2D, gs: GameState, now: number, dtMs: number, o: RenderOpts) {
   const r = gs.run!; const A = getArt(); const w = getWorld(); const p = r.player; const time = o.time;
@@ -288,9 +304,9 @@ export function draw(g: CanvasRenderingContext2D, gs: GameState, now: number, dt
   }
   for (const e of ents) { if (e.kind !== 'struct') continue; if (e.x < cx - 32 || e.x > cx + viewW + 32 || e.y < cy - 32 || e.y > cy + viewH + 48) continue; const d = STRUCTS[e.type!];
     if (d.layer === 'floor') g.drawImage(A.st[e.type!], e.x - 8, e.y - 8);
-    if (e.type === 'garden') { g.drawImage(A.st.garden, e.x - 8, e.y - 8); const gd = e.garden!; if (gd.water > 0) { g.fillStyle = 'rgba(40,60,90,0.35)'; g.fillRect(e.x - 7, e.y - 5, 14, 11); } if (gd.crop) { const st = gd.growth; for (let k = 0; k < 3; k++) { const X = e.x - 5 + k * 5, Y = e.y + 3; const hgt = 1 + Math.round(st * 5); g.fillStyle = '#4a9a3a'; g.fillRect(X, Y - hgt, 1, hgt); if (st > 0.4) { g.fillStyle = '#6ac04a'; g.fillRect(X - 1, Y - hgt, 3, 1); } if (st >= 1) { g.fillStyle = gd.crop === 'herb' ? '#7ad08a' : '#f0b050'; g.fillRect(X - 1, Y - 1, 3, 2); } } } }
+    if (e.type === 'garden') { drawStructureTileArt(g, e.type, A.st.garden, e.x, e.y); const gd = e.garden!; if (gd.water > 0) { g.fillStyle = 'rgba(40,60,90,0.35)'; g.fillRect(e.x - 7, e.y - 5, 14, 11); } if (gd.crop) { const st = gd.growth; for (let k = 0; k < 3; k++) { const X = e.x - 5 + k * 5, Y = e.y + 3; const hgt = 1 + Math.round(st * 5); g.fillStyle = '#4a9a3a'; g.fillRect(X, Y - hgt, 1, hgt); if (st > 0.4) { g.fillStyle = '#6ac04a'; g.fillRect(X - 1, Y - hgt, 3, 1); } if (st >= 1) { g.fillStyle = gd.crop === 'herb' ? '#7ad08a' : '#f0b050'; g.fillRect(X - 1, Y - 1, 3, 2); } } } }
     if (e.type === 'garden' && e.garden?.coldFrame) { g.strokeStyle='#c5e5df';g.lineWidth=1;g.strokeRect(e.x-7.5,e.y-7.5,15,13);g.fillStyle='rgba(156,211,203,.24)';g.fillRect(e.x-7,e.y-7,14,12); }
-    if (e.type === 'spikes') g.drawImage(A.st.spikes, e.x - 8, e.y - 8);
+    if (e.type === 'spikes') drawStructureTileArt(g, e.type, A.st.spikes, e.x, e.y);
   }
   // Item set v3: crude seeps — a dark pool with a slow sheen, drawn on the ground under any pump.
   if (activeFloor(r) === 0) for (const s of Object.values(r.oilSources ?? {})) {
@@ -382,7 +398,7 @@ export function draw(g: CanvasRenderingContext2D, gs: GameState, now: number, dt
   // build ghost / target
   if (o.ghosts?.length) drawBuildGhosts(g, o.ghosts);
   if ((o.buildType || o.reclaim) && !o.ghostOnly) { const tx = Math.floor(o.mouseX / 16), ty = Math.floor(o.mouseY / 16);
-    if (o.buildType) { const why = buildReason(gs, o.buildType, tx, ty); const spr = o.buildType === 'farm_controller' ? A.st.gen : A.st[o.buildType]; g.globalAlpha = 0.65; if (spr) g.drawImage(spr, tx * 16 + 8 - spr.width / 2, ty * 16 + 16 - spr.height + (STRUCTS[o.buildType].layer === 'roof' ? -2 : 0)); g.globalAlpha = 1; g.strokeStyle = why ? '#ff4a3a' : '#7aff6a'; g.lineWidth = 1; g.strokeRect(tx * 16 + 0.5, ty * 16 + 0.5, 15, 15); }
+    if (o.buildType) { const why = buildReason(gs, o.buildType, tx, ty); const spr = o.buildType === 'farm_controller' ? A.st.gen : A.st[o.buildType]; g.globalAlpha = 0.65; drawStructureArt(g, o.buildType, spr, tx * 16 + 8, ty * 16 + 8, STRUCTS[o.buildType].layer === 'roof' ? -2 : 0); g.globalAlpha = 1; g.strokeStyle = why ? '#ff4a3a' : '#7aff6a'; g.lineWidth = 1; g.strokeRect(tx * 16 + 0.5, ty * 16 + 0.5, 15, 15); }
     else { g.strokeStyle = '#ffb040'; g.setLineDash([2, 2]); g.strokeRect(tx * 16 + 0.5, ty * 16 + 0.5, 15, 15); g.setLineDash([]); } }
   if (o.target) { const bob = Math.round(Math.sin(time / 160) * 1.5); g.fillStyle = '#ffe27a'; const X = Math.round(o.target.x), Y = Math.round(o.target.y) - 20 + bob; g.fillRect(X - 2, Y, 5, 1); g.fillRect(X - 1, Y + 1, 3, 1); g.fillRect(X, Y + 2, 1, 1); }
   g.restore();
@@ -466,7 +482,7 @@ function drawBuildGhosts(g: CanvasRenderingContext2D, ghosts: BuildGhost[]) {
       g.globalAlpha = 1; continue;
     }
     const spr = gh.type === 'farm_controller' ? A.st.gen : A.st[gh.type];
-    if (spr && gh.tone !== 'pick') { g.globalAlpha = gh.tone === 'ok' ? 0.6 : 0.35; g.drawImage(spr, gh.tx * 16 + 8 - spr.width / 2, gh.ty * 16 + 16 - spr.height + (d.layer === 'roof' ? -10 : 0)); g.globalAlpha = 1; }
+    if ((spr || structureIconCell(gh.type)) && gh.tone !== 'pick') { g.globalAlpha = gh.tone === 'ok' ? 0.6 : 0.35; drawStructureArt(g, gh.type, spr, gh.tx * 16 + 8, gh.ty * 16 + 8, d.layer === 'roof' ? -10 : 0); g.globalAlpha = 1; }
     g.strokeStyle = col; g.lineWidth = 1; g.globalAlpha = gh.tone === 'ok' || gh.tone === 'pick' ? 1 : 0.7;
     if (d.layer === 'roof') { g.setLineDash([2, 2]); g.strokeRect(gh.tx * 16 + 0.5, gh.ty * 16 - 9.5, 15, 15); g.setLineDash([]); }
     else g.strokeRect(gh.tx * 16 + 0.5, gh.ty * 16 + 0.5, 15, 15);
@@ -596,8 +612,8 @@ function drawEntity(g: CanvasRenderingContext2D, r: RunState, e: Entity, time: n
     case 'door': { g.drawImage(e.open ? A.st.poi_door_open : A.st.poi_door, X - 8, Y - 16); return; }
     case 'struct': {
       if (e.edge) { drawEdgePiece(g, e); return; }
-      const d = STRUCTS[e.type!]; let spr = A.st[e.type!];
-      if (e.type==='power_cable'||e.type==='power_switch'||e.type==='pressure_switch') {
+      const d = STRUCTS[e.type!]; const packedIcon = structureIconCell(e.type!); let spr = A.st[e.type!];
+      if ((e.type==='power_cable'||e.type==='power_switch'||e.type==='pressure_switch') && !packedIcon) {
         g.fillStyle='#302b2a';g.fillRect(X-7,Y+2,14,4);g.fillStyle='#d99a38';g.fillRect(X-7,Y+3,14,2);g.fillRect(X-1,Y-4,2,11);
         if(e.type!=='power_cable'){g.fillStyle='#474750';g.fillRect(X-5,Y-5,10,8);g.fillStyle=e.wireSwitch?.on?'#79ed83':e.type==='pressure_switch'?'#e3c65a':'#d76760';g.fillRect(X-3,Y-3,6,3);}return;
       }
@@ -614,6 +630,10 @@ function drawEntity(g: CanvasRenderingContext2D, r: RunState, e: Entity, time: n
       if (e.type!.startsWith('door') && e.type!=='door_powered' && e.open) spr = A.st[e.type + '_open'];
       if (e.type === 'furnace' && e.station && e.station.burn > 0 && e.station.queue.length) spr = A.st.furnace_lit;
       if (e.type === 'large_furnace' && e.station && e.station.burn > 0 && e.station.queue.length) spr = A.st.large_furnace_lit;
+      // The item master owns the identity. Dynamic state is still shown by the overlays below.
+      if (packedIcon) spr = packedIcon;
+      // Open doors keep their readable opening geometry; their packed art remains the closed-state identity.
+      if (e.open && e.type!.startsWith('door')) spr = (e.type === 'door_powered' ? A.st.door_iron_open : A.st[e.type + '_open']) ?? spr;
       if (e.ladder) {
         // Item set v3: rails and rungs across every cliff tile the ladder covers, along its direction.
         const steel = e.type === 'ladder_steel', rail = steel ? '#71c3c6' : '#7a5a32', rung = steel ? '#e4f4f4' : '#c9a064';
@@ -624,11 +644,19 @@ function drawEntity(g: CanvasRenderingContext2D, r: RunState, e: Entity, time: n
         return;
       }
       if (!spr) return; if (d.layer !== 'wall') shadow(g, X, Y + 5, 7);
-      g.drawImage(spr, X - spr.width / 2, Y + 8 - spr.height);
+      if (packedIcon) g.drawImage(spr, X - PACKED_STRUCTURE_ICON_SIZE / 2, Y + 8 - PACKED_STRUCTURE_ICON_SIZE, PACKED_STRUCTURE_ICON_SIZE, PACKED_STRUCTURE_ICON_SIZE);
+      else g.drawImage(spr, X - spr.width / 2, Y + 8 - spr.height);
       if(e.electricDoor){g.fillStyle='#e2bf52';g.fillRect(X+3,Y-7,3,3);}
+      if (e.type === 'power_cable') { g.fillStyle='#302b2a'; g.fillRect(X-7,Y+3,14,3); g.fillStyle='#d99a38'; g.fillRect(X-7,Y+4,14,1); }
+      if (e.type === 'power_switch' || e.type === 'pressure_switch') { g.fillStyle=e.wireSwitch?.on?'#79ed83':e.type==='pressure_switch'?'#e3c65a':'#d76760'; g.fillRect(X+5,Y-12,3,3); }
       if (e.basePower) { g.fillStyle=e.basePower.enabled && e.basePower.energy>0 ? '#9cf26b' : '#d96758'; g.fillRect(X+3,Y-5,2,2); }
       if (e.turret) { const a=e.turret.angle; g.strokeStyle=e.turret.cooldown>750?'#ffe36a':e.turret.enabled?'#e2d4a0':'#746d5f'; g.lineWidth=2; g.beginPath(); g.moveTo(X,Y-4); g.lineTo(Math.round(X+Math.cos(a)*8),Math.round(Y-4+Math.sin(a)*8)); g.stroke(); if(e.turret.tracking){ g.fillStyle='#ffd76a'; g.fillRect(X+6,Y-15,2,5); g.fillRect(X+6,Y-9,2,2); } }
       if (e.type === 'campfire' && e.station && e.station.burn > 0) drawFlame(g, X, Y - 1, time, 1);
+      if ((e.type === 'furnace' || e.type === 'large_furnace') && e.station?.burn && e.station.queue.length) drawFlame(g, X, Y - 2, time, e.type === 'large_furnace' ? 1.25 : 0.85);
+      if (e.type === 'oil_pump') { const src = e.tx !== undefined && e.ty !== undefined ? r.oilSources?.[`oil:${e.tx}:${e.ty}`] : undefined; const state = pumpStateKey(e.station?.burn, e.station?.queue.length ?? 0, src?.stock); g.fillStyle = state === 'run' ? '#7aff8a' : state === 'dry' ? '#ff6a5c' : '#e7bf62'; g.fillRect(X + 5, Y - 12, 3, 3); }
+      if (e.type === 'refinery') { g.fillStyle = refineryStateKey(e.station?.burn, e.station?.queue.length ?? 0) === 'lit' ? '#7aff8a' : '#d87557'; g.fillRect(X + 5, Y - 12, 3, 3); }
+      if (e.type === 'bear_trap') { const snapping = e.bearTrap?.snapAt !== undefined && now - e.bearTrap.snapAt >= 0 && now - e.bearTrap.snapAt < 400; g.fillStyle = snapping ? '#ffe27a' : e.bearTrap?.state === 'armed' ? '#7aff8a' : e.bearTrap?.state === 'unarmed' ? '#8b7b68' : '#ff6a5c'; g.fillRect(X + 4, Y + 1, 3, 3); }
+      if (e.type === 'ir_sensor') { const color = ({off:'#777782',unpowered:'#ff6a5c',ready:'#7aff8a',detect:'#ffe27a',blocked:'#e5a5ff'} as const)[irSensorVisual(r,e)]; g.fillStyle=color; g.fillRect(X-1,Y-5,3,3); }
       if(e.workLight){g.fillStyle=workLightPowered(r,e)?'#fff2b4':'#4e5254';g.fillRect(X-3,Y-13,6,3);}
       else if (e.type === 'torch_post') drawFlame(g, X, Y - 12, time, 0.6);
       if (e.type === 'escrow' && Math.random() < 0.06) add({ x: X - 6 + Math.random() * 12, y: Y - 6, vx: 0, vy: -10, col: '#c8a0ff', max: 900, s: 1, g: -2 });

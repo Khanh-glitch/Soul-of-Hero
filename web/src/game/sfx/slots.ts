@@ -714,6 +714,7 @@ const BED: [string, 1 | 2 | 3, string, string, string[], string?][] = [
   ['rain.roof', 1, 'Trời mưa hoặc bão, đứng dưới mái.', 'Mưa gõ trên mái, nghe từ bên trong.', ['rain', 'roof', 'interior', 'indoor'], undefined],
   ['wind', 1, 'Luôn có ở mức nhẹ; mạnh ở núi tuyết và khi bão; rất nhỏ khi ở trong nhà.', 'Gió thổi đều, không có cơn giật.', ['wind', 'loop', 'breeze'], 'wind'],
   ['surf', 1, 'Cách biển dưới sáu ô; càng gần càng lớn.', 'Sóng vỗ bờ, đều.', ['surf', 'waves', 'ocean', 'shore', 'beach'], 'surf'],
+  ['river', 1, 'Cách sông đang chảy dưới tám ô; lớn dần khi tiến gần.', 'Dòng nước chảy liên tục, có tiếng róc rách nhỏ.', ['river', 'stream', 'flowing water', 'waterfall'], 'river'],
   ['room', 2, 'Đứng trong nhà có mái.', 'Tiếng phòng kín, rất khẽ.', ['room', 'interior', 'tone', 'indoor'], 'room'],
   ['ragnarok', 1, 'Trong Ragnarok; mức nhẹ hơn ở giai đoạn nguy hiểm.', 'Ầm ì rất trầm, liên tục, gây bất an.', ['rumble', 'drone', 'doom', 'dark'], 'rag'],
   ['sea', 2, 'Khi đang ở trên tàu sơ tán ngoài biển.', 'Sóng lớn, thân tàu kẽo kẹt.', ['sea', 'ship', 'boat', 'deck'], undefined],

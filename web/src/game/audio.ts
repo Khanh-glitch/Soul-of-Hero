@@ -148,6 +148,7 @@ function buildAmbience() {
   mkBed('rain', 2600, 0.6, 'bandpass', false);
   mkBed('wind', 340, 0.7, 'bandpass', true);
   mkBed('surf', 180, 0.5, 'lowpass', true);
+  mkBed('river', 980, 0.7, 'bandpass', true);
   mkBed('room', 120, 0.9, 'lowpass', true);
   mkBed('rag', 70, 1.2, 'lowpass', true);
 }
@@ -160,7 +161,7 @@ function bedTo(name: string, v: number, tc = 1.4) {
 /** Legacy signature preserved: Game.tsx already calls this once per second. */
 export function setAmbience(rain: number, wind: number) { bedTo('rain', rain * 0.2); bedTo('wind', wind * 0.1); }
 
-export interface EnvState { zone: number; indoors: boolean; sheltered: boolean; night: boolean; rag: boolean; phase: string; nearMachine: number; coast: number }
+export interface EnvState { zone: number; indoors: boolean; sheltered: boolean; night: boolean; rag: boolean; phase: string; nearMachine: number; coast: number; river: number }
 let envPrev = '';
 /** Richer environment mix. Called from the same 1 Hz cadence as setAmbience. */
 export function setEnvironment(e: EnvState, rain: number, wind: number) {
@@ -169,6 +170,7 @@ export function setEnvironment(e: EnvState, rain: number, wind: number) {
   bedTo('rain', (e.indoors ? rain * 0.06 : rain * 0.22), tc);
   bedTo('wind', (e.indoors ? 0.02 : wind * 0.1) * (e.zone === 5 ? 1.5 : 1), tc);
   bedTo('surf', e.indoors ? 0 : Math.max(0, 1 - e.coast / 6) * 0.16, tc);
+  bedTo('river', Math.max(0, Math.min(1, e.river)) * (e.indoors ? 0.045 : 0.14), tc);
   // industrial hum only where machinery actually is; underground room tone
   bedTo('room', (e.indoors ? 0.1 : 0) + e.nearMachine * 0.07 + (e.zone === 7 ? 0.05 : 0), tc);
   bedTo('rag', e.rag ? 0.24 : e.phase === 'danger' ? 0.1 : 0, 2.2);

@@ -10,9 +10,9 @@
 //   watchSecond(...)   once a second: background layers, machine and fire loops, body warnings, wildlife
 //   watchFast(...)     ten times a second: engine, cart, heartbeat (they follow speed and health closely)
 // ============================================================================
-import { BAL, T, TILE, WW, type RunState, type Entity } from '../core';
+import { BAL, T, TILE, WW, WH, type RunState, type Entity } from '../core';
 import { ITEMS, STRUCTS } from '../catalog';
-import { getWorld } from '../world';
+import { getWorld, type World } from '../world';
 import { C, dayTime, effTile, entsAt, isRagnarok, phaseOf, weatherAt, workLightPowered } from '../engine';
 import { activeFloor } from '../../veyra05/floors';
 import { humanWorldPosition, playerAtSea } from '../humanworld';
@@ -116,9 +116,22 @@ export function biomeOf(zone: number, tile: number): Biome {
   if (tile === T.FOREST) return 'forest';
   return 'meadow';
 }
+/** Linear 8-tile falloff from the nearest fresh river cell; never scans beyond the bounded neighborhood. */
+export function riverBedLevel(world: Pick<World, 'tiles' | 'fresh'>, tx: number, ty: number, tileAt: (i: number) => number = i => world.tiles[i]): number {
+  if (tx < 0 || ty < 0 || tx >= WW || ty >= WH) return 0;
+  const radius = 8; let nearest = radius;
+  for (let y = Math.max(0, ty - radius); y <= Math.min(WH - 1, ty + radius); y++) {
+    for (let x = Math.max(0, tx - radius); x <= Math.min(WW - 1, tx + radius); x++) {
+      const d = Math.hypot(x - tx, y - ty); if (d >= nearest) continue;
+      const i = y * WW + x;
+      if (world.fresh[i] && tileAt(i) === T.RIVER) nearest = d;
+    }
+  }
+  return Math.max(0, 1 - nearest / radius);
+}
 /** Levels 0..1 of every background layer for a situation. Pure, so the mix can be tested without an audio device. */
-export function bedLevels(s: { biome: Biome; night: boolean; indoors: boolean; atSea: boolean; rain: number; wind: number; coast: number; rag: boolean; danger: boolean }): Record<string, number> {
-  const out: Record<string, number> = { 'bed.meadow': 0, 'bed.forest': 0, 'bed.night': 0, 'bed.marsh': 0, 'bed.snow': 0, 'bed.ash': 0, 'bed.ruins': 0, 'bed.rain': 0, 'bed.rain.roof': 0, 'bed.wind': 0, 'bed.surf': 0, 'bed.room': 0, 'bed.ragnarok': 0, 'bed.sea': 0 };
+export function bedLevels(s: { biome: Biome; night: boolean; indoors: boolean; atSea: boolean; rain: number; wind: number; coast: number; river: number; rag: boolean; danger: boolean }): Record<string, number> {
+  const out: Record<string, number> = { 'bed.meadow': 0, 'bed.forest': 0, 'bed.night': 0, 'bed.marsh': 0, 'bed.snow': 0, 'bed.ash': 0, 'bed.ruins': 0, 'bed.rain': 0, 'bed.rain.roof': 0, 'bed.wind': 0, 'bed.surf': 0, 'bed.river': 0, 'bed.room': 0, 'bed.ragnarok': 0, 'bed.sea': 0 };
   if (s.atSea) { out['bed.sea'] = 1; out['bed.wind'] = 0.5; return out; }
   const open = s.indoors ? 0.18 : 1;           // the world heard through walls
   const wet = 1 - 0.6 * Math.min(1, s.rain);    // birds and insects fall quiet in the rain
@@ -132,6 +145,7 @@ export function bedLevels(s: { biome: Biome; night: boolean; indoors: boolean; a
   out['bed.rain.roof'] = s.indoors ? Math.min(1, s.rain) : 0;
   out['bed.wind'] = Math.min(1, (s.indoors ? 0.1 : s.wind) * (s.biome === 'snow' && !s.indoors ? 1.3 : 1));
   out['bed.surf'] = s.indoors ? 0 : Math.max(0, 1 - s.coast / 6);
+  out['bed.river'] = Math.max(0, Math.min(1, s.river)) * (s.indoors ? 0.18 : 1);
   out['bed.room'] = s.indoors ? 1 : 0;
   out['bed.ragnarok'] = s.rag ? 1 : s.danger ? 0.4 : 0;
   return out;
@@ -190,6 +204,10 @@ export function watchSecond(r: RunState, now: number, w: WatchState): void {
   const dt = dayTime(r, now); const night = dt < 0.25 || dt > 0.78;
   const indoors = !!p.sheltered; const atSea = playerAtSea(r);
   const coast = world.seaDist[idx] ?? 9;
+  const river = atSea ? 0 : riverBedLevel(world, tx, ty, i => {
+    const terrain = r.terrain[i];
+    return terrain && (terrain.untilAt !== undefined ? terrain.untilAt > now : (!terrain.until || terrain.until > r.clock.simMs)) ? terrain.t : world.tiles[i];
+  });
   const perfNow = performance.now();
 
   // -- machines, fires and lights within reach: each keeps its own looping voice --
@@ -226,8 +244,8 @@ export function watchSecond(r: RunState, now: number, w: WatchState): void {
   // -- background layers --
   const biome = biomeOf(zone, tile);
   if (biome !== w.biome && perfNow - w.biomeAt > 3000) { w.biome = biome; w.biomeAt = perfNow; }   // no flutter on a patchy border
-  setEnvironment({ zone, indoors, sheltered: indoors, night, rag, phase, nearMachine: Math.min(3, nearMachine), coast }, rain, wind);
-  setBeds(bedLevels({ biome: w.biome as Biome, night, indoors, atSea, rain, wind, coast, rag, danger: phase === 'danger' }));
+  setEnvironment({ zone, indoors, sheltered: indoors, night, rag, phase, nearMachine: Math.min(3, nearMachine), coast, river }, rain, wind);
+  setBeds(bedLevels({ biome: w.biome as Biome, night, indoors, atSea, rain, wind, coast, river, rag, danger: phase === 'danger' }));
 
   // -- music mood: real state only, and silence is allowed --
   const threat = r.creatures.some(m => (m.state === 'chase' || m.state === 'attack' || m.state === 'tell') && Math.hypot(m.x - p.x, m.y - p.y) < 190);

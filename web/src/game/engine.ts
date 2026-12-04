@@ -3260,7 +3260,7 @@ function apply(gs: GameState, r: RunState, it: Intent, now: number): Result {
         let idx=-1;
         for(let i=inv.slots.length-1;i>=0;i--){
           const v=inv.slots[i];
-          if(v?.key===d.item&&v.qty===1&&
+          if(v?.key===d.item&&v.qty===1&&(it.packUid===undefined||v.uid===it.packUid)&&
             (!ITEMS[d.item!].dur||(Number.isFinite(v.dur)&&v.dur!>0&&v.dur!<=d.hp))){idx=i;break;}
         }
         if(idx<0)return fail('No valid packed device in inventory.');

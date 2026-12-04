@@ -7,7 +7,7 @@
  */
 // Same bytes as public/assets/atlas/soh_items_157_atlas.json (tests/item-atlas-157.test.ts keeps them identical); a bundler may not import from public/.
 import atlas from './item-atlas-157.json';
-import { ITEMS } from './catalog';
+import { ITEMS, STRUCTS } from './catalog';
 
 export const ITEM_ATLAS = atlas as { image: string; width: number; height: number; tileSize: number; itemCount: number; frames: Record<string, { x: number; y: number; w: number; h: number }> };
 export const hasApprovedIcon = (key: string): boolean => Object.prototype.hasOwnProperty.call(ITEM_ATLAS.frames, key);
@@ -22,6 +22,11 @@ export const itemAtlasState = () => state;
 export const atlasIconUrl = (key: string): string => urls[key] || '';
 /** Decoded 32×32 cell for the canvas renderer, or null while the atlas is not ready / for an id outside the 157. */
 export const atlasIconCell = (key: string): HTMLCanvasElement | null => cells[key] || null;
+/** Canonical inventory artwork for a packed structure, when the item master has approved atlas art for it. */
+export const structureIconCell = (type: string): HTMLCanvasElement | null => {
+  const itemKey = STRUCTS[type]?.item;
+  return itemKey ? atlasIconCell(itemKey) : null;
+};
 
 export function loadItemAtlas(timeoutMs = 6000): Promise<boolean> {
   if (state === 'ready') return Promise.resolve(true);

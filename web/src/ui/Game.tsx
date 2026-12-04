@@ -9,7 +9,7 @@ import { vfxTestSummonBoss } from '../veyra05/ecosystem';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { BAL, TILE, WW, WH, VIEW_W, VIEW_H, HOUR, type GameState, type Entity } from '../game/core';
 import { setViewSize, viewInsetX, viewInsetY, viewW, viewH } from '../game/viewport';
-import { ITEMS, STRUCTS, ELDERS, CREATURES, STRUCTURE_UPGRADES } from '../game/catalog';
+import { ITEMS, STRUCTS, ELDERS, CREATURES, STRUCTURE_UPGRADES, structureForPackItem } from '../game/catalog';
 import { TAMING_SPECIES, deterministicAnimalSex } from '../game/husbandry';
 import { dispatch, markDirty, blockGrid as vfxBlockGrid, propArtGrid, phaseOf, runHours, dayTime, weatherAt, weatherSlot, countItem, C, entsAt, cartWeight, cartLimit, effTile, isRagnarok, buildReason, clearWallLine, claimAt, territoryForecast } from '../game/engine';
 import { tick, syncWorld, findInteract, activeStack, SPEED_KEY, rayLen, spiritDestination, vfxTestWarp, type Input, type Interact } from '../game/sim';
@@ -111,6 +111,7 @@ export default function Game({
   const fieldActionsRef = useRef<Set<string>>(new Set());
   const [sel, setSel] = useState<{ c: string; slot: number } | null>(null);
   const [buildType, setBuildType] = useState<string | null>(null); const [reclaim, setReclaim] = useState(false); const [repairMode, setRepairMode] = useState(false); const [upgradeMode, setUpgradeMode] = useState(false);
+  const placePackUidRef = useRef<string | null>(null);
   const [editLayer, setEditLayer] = useState('auto');
   const [toasts, setToasts] = useState<{ id: number; text: string; tone?: string; t: number }[]>([]);
   const [banner, setBanner] = useState<{ text: string; sub?: string; id: number } | null>(null);
@@ -265,8 +266,19 @@ export default function Game({
     setUpgradeMode(t === 'upgrade'); setRepairMode(t === 'repair'); setReclaim(t === 'reclaim');
     setBuildType((BUILD_KIT as readonly string[]).includes(t) ? t : null);
   }, []);
-  const enterBuild = useCallback((t?: BuildTool) => { setPanel(null); setBuildMode(true); applyTool(t ?? lastPieceRef.current); }, [applyTool]);
-  const exitBuild = useCallback(() => { hammer.current.drag = null; setBuildMode(false); setBuildType(null); setReclaim(false); setRepairMode(false); setUpgradeMode(false); }, []);
+  const cancelBuildState = useCallback(() => { hammer.current.drag = null; placePackUidRef.current = null; setBuildMode(false); setBuildType(null); setReclaim(false); setRepairMode(false); setUpgradeMode(false); }, []);
+  const enterBuild = useCallback((t?: BuildTool) => { cancelBuildState(); setPanel(null); setBuildMode(true); applyTool(t ?? lastPieceRef.current); }, [applyTool, cancelBuildState]);
+  const exitBuild = cancelBuildState;
+  const selectQuickbar = useCallback((i: number) => {
+    const r = gs.run; if (!r || i < 0 || i > 7) return;
+    r.player.active = i;
+    const stack = C(r, 'inv').slots[i], type = structureForPackItem(stack?.key);
+    if (stack && type && (!ITEMS[stack.key]?.dur || (stack.dur ?? 0) > 0)) {
+      hammer.current.drag = null; placePackUidRef.current = stack.uid;
+      setBuildMode(false); setBuildType(type); setReclaim(false); setRepairMode(false); setUpgradeMode(false);
+    } else cancelBuildState();
+    rerender();
+  }, [gs, cancelBuildState, rerender]);
   const dismissExperience = useCallback((id: string) => setExperiences(current => current.filter(v => v.id !== id)), []);
   useEffect(() => {
     if (!initialBanner) return;
@@ -360,7 +372,14 @@ export default function Game({
     const hit = pickPlaced(r, wx, wy, editLayerRef.current, tool === 'upgrade'); h.pick = hit;
     return hit?.edge ? [...h.bpGhosts, { type: hit.type!, tx: hit.tx!, ty: hit.ty!, side: hit.edge, tone: 'pick' }] : h.bpGhosts;
   };
-  const api: Api = { gs, now: () => Date.now(), act, toast, open: (p) => { setPanel(p); setSel(null); }, panel, sel, setSel, setBuild: (k) => { if (k && (BUILD_KIT as readonly string[]).includes(k)) enterBuild(k as BuildTool); else setBuildType(k); }, buildType, reclaim, setReclaim, repairMode, setRepairMode, setUpgradeMode, sfx: (t) => sfx({ type: t }), rerender };
+  const api: Api = { gs, now: () => Date.now(), act, toast, open: (p) => { if (p) cancelBuildState(); setPanel(p); setSel(null); }, panel, sel, setSel, setBuild: (k) => {
+    if (k && (BUILD_KIT as readonly string[]).includes(k)) { enterBuild(k as BuildTool); return; }
+    const item = k ? STRUCTS[k]?.item : undefined;
+    const pack = item && gs.run ? [...C(gs.run, 'inv').slots].reverse().find(s => s?.key === item && (!ITEMS[item]?.dur || (s.dur ?? 0) > 0)) : null;
+    if (k && item && pack) { hammer.current.drag = null; placePackUidRef.current = pack.uid; setBuildMode(false); setBuildType(k); setReclaim(false); setRepairMode(false); setUpgradeMode(false); }
+    else if (k && !item) { cancelBuildState(); setBuildType(k); }
+    else cancelBuildState();
+  }, buildType, reclaim, setReclaim, repairMode, setRepairMode, setUpgradeMode, sfx: (t) => sfx({ type: t }), rerender };
   const handleJump = useCallback((target: QuickJumpTarget) => {
     if (target === 'build') { enterBuild(); return; }
     if (buildModeRef.current) exitBuild();
@@ -418,6 +437,7 @@ export default function Game({
 
   const interact = (stairsOnly = false) => {
     const r = gs.run; if (!r || playerAtSea(r)) return;
+    cancelBuildState();
     if ((stairsOnly || !target.current) && r.layoutId?.startsWith('veyra05-') && !r.player.dead && !r.player.vehicle && !panelRef.current) {
       const ww = getWindowWorld(r.layoutId);
       const tx = Math.floor(r.player.x / TILE), ty = Math.floor(r.player.y / TILE);
@@ -476,7 +496,7 @@ export default function Game({
   // input
   useEffect(() => {
     const keyMap: Record<string, keyof Input> = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
-    const toggle = (k: PanelState['kind']) => { coreAimRef.current=null; setCoreAim(null); inp.current.skill=undefined; inp.current.cancel=true; setPanel(p => (p?.kind === k ? null : { kind: k })); setSel(null); };
+    const toggle = (k: PanelState['kind']) => { cancelBuildState(); coreAimRef.current=null; setCoreAim(null); inp.current.skill=undefined; inp.current.cancel=true; setPanel(p => (p?.kind === k ? null : { kind: k })); setSel(null); };
     const down = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && (e.target.matches('input, textarea, select') || e.target.isContentEditable)) { if (e.code === 'Escape') e.target.blur(); return; }
       initAudio(); const r = gs.run; if (!r) return;
@@ -507,19 +527,20 @@ export default function Game({
         hammer.current.key = ''; sfx({ type: 'ui' }); e.preventDefault(); return;
       }
       switch (e.code) {
-        case 'Space': if (!panelRef.current) inp.current.roll = true; e.preventDefault(); break;
+        case 'Space': if (!panelRef.current) { if (buildRef.current) cancelBuildState(); inp.current.roll = true; } e.preventDefault(); break;
         case 'KeyQ': case 'KeyE': {
           const s=activeStack(r);
           if(!r.player.vehicle && s && ITEMS[s.key]?.creatorCore && !coreAimRef.current && !panelRef.current && !r.player.dead && !r.player.action){const aim={mode:e.code==='KeyQ'?'refined' as const:'signature' as const,uid:s.uid,code:e.code};coreAimRef.current=aim;setCoreAim(aim);e.preventDefault();}
           else if(e.code==='KeyE' && !ITEMS[s?.key||'']?.creatorCore && !panelRef.current) interact();
           break;
         }
-        case 'KeyF': { if (panelRef.current) break; if(r.player.vehicle){act('vehicleExit',{});break;} if(e.altKey){e.preventDefault();interact(true);break;} if(e.shiftKey || r.player.pulling){const c = valuesOf(r.entities).find(x => x.kind === 'cart' && onActiveFloor(r, x) && Math.hypot(x.x-r.player.x,x.y-r.player.y)<34); if(c) act('grabCart',{eid:c.id}); else if(r.player.pulling) act('grabCart',{eid:r.player.pulling}); else toast('No cart within reach.');} else if(target.current || r.layoutId?.startsWith('veyra05-')) { const c=!target.current && valuesOf(r.entities).find(x=>x.kind==='cart' && onActiveFloor(r, x) && Math.hypot(x.x-r.player.x,x.y-r.player.y)<34); if(c) act('grabCart',{eid:c.id}); else interact(); } else {const c=valuesOf(r.entities).find(x=>x.kind==='cart' && onActiveFloor(r, x) && Math.hypot(x.x-r.player.x,x.y-r.player.y)<34);if(c)act('grabCart',{eid:c.id});} break; }
-        case 'KeyI': case 'KeyC': if (buildModeRef.current) exitBuild(); fieldActionsRef.current.add('survivor'); toggle(e.code === 'KeyC' ? 'craft' : 'inv'); break;
+        case 'KeyF': { if (panelRef.current) break; cancelBuildState(); if(r.player.vehicle){act('vehicleExit',{});break;} if(e.altKey){e.preventDefault();interact(true);break;} if(e.shiftKey || r.player.pulling){const c = valuesOf(r.entities).find(x => x.kind === 'cart' && onActiveFloor(r, x) && Math.hypot(x.x-r.player.x,x.y-r.player.y)<34); if(c) act('grabCart',{eid:c.id}); else if(r.player.pulling) act('grabCart',{eid:r.player.pulling}); else toast('No cart within reach.');} else if(target.current || r.layoutId?.startsWith('veyra05-')) { const c=!target.current && valuesOf(r.entities).find(x=>x.kind==='cart' && onActiveFloor(r, x) && Math.hypot(x.x-r.player.x,x.y-r.player.y)<34); if(c) act('grabCart',{eid:c.id}); else interact(); } else {const c=valuesOf(r.entities).find(x=>x.kind==='cart' && onActiveFloor(r, x) && Math.hypot(x.x-r.player.x,x.y-r.player.y)<34);if(c)act('grabCart',{eid:c.id});} break; }
+        case 'KeyI': case 'KeyC': cancelBuildState(); fieldActionsRef.current.add('survivor'); toggle(e.code === 'KeyC' ? 'craft' : 'inv'); break;
         case 'KeyM': toggle('map'); break;
         case 'KeyN': toggle('notes'); break;
         case 'KeyJ': toggle('journey'); break;
         case 'KeyT': {
+          cancelBuildState();
           const anim = !panelRef.current ? findNearAnimal(r) : null;
           if (anim) {
             act('husbandry', { cid: anim.id, op: e.shiftKey ? 'butcher' : anim.husbandry?.tamed ? 'lead' : 'tame' });
@@ -534,7 +555,7 @@ export default function Game({
         case 'KeyX': enterBuild('reclaim'); break;
         case 'KeyV': enterBuild('repair'); break;
         case 'KeyR': { const selected=activeStack(r); const t = valuesOf(r.entities).find(x => x.type === 'research' && onActiveFloor(r, x) && Math.hypot(x.x - r.player.x, x.y - r.player.y) < 3 * TILE && clearWallLine(r, r.player, x)); if (t) setPanel({ kind: 'container', eid: t.id }); else toast('Research needs a Research Table within reach.'); break; }
-        case 'Escape': if (buildModeRef.current) { exitBuild(); break; } if(coreAimRef.current || (r.player.action?.kind==='cast' && !r.player.action.done)){coreAimRef.current=null;setCoreAim(null);inp.current.skill=undefined;inp.current.cancel=true;break;} if (panelRef.current && getKeyboardPick()) { clearSlotInteraction(); setSel(null); break; } if (buildRef.current || reclaimRef.current || repairRef.current || upgradeRef.current) { setUpgradeMode(false); setBuildType(null); setReclaim(false); setRepairMode(false); } else if (panelRef.current) setPanel(null); else setPanel({ kind: 'menu' }); setSel(null); break;
+        case 'Escape': if (buildModeRef.current || buildRef.current || reclaimRef.current || repairRef.current || upgradeRef.current) { cancelBuildState(); break; } if(coreAimRef.current || (r.player.action?.kind==='cast' && !r.player.action.done)){coreAimRef.current=null;setCoreAim(null);inp.current.skill=undefined;inp.current.cancel=true;break;} if (panelRef.current && getKeyboardPick()) { clearSlotInteraction(); setSel(null); break; } if (panelRef.current) setPanel(null); else setPanel({ kind: 'menu' }); setSel(null); break;
         default: {
           const dm = e.code.match(/^Digit(\d)$/); if (!dm) break;
           const n = +dm[1];
@@ -551,21 +572,21 @@ export default function Game({
           const focusedEl = !getHoverSlot() && document.activeElement instanceof HTMLElement ? document.activeElement.closest('[data-dslot]') as HTMLElement | null : null;
           const hv = getHoverSlot() ?? (focusedEl?.dataset.c ? { c: focusedEl.dataset.c, slot: Number(focusedEl.dataset.s) } : null);
           if (panelRef.current && hv && !(hv.c === 'inv' && hv.slot === n - 1)) { act('move', { from: hv.c, fs: hv.slot, to: 'inv', ts: n - 1 }); break; }
-          if (!panelRef.current) { r.player.active = n - 1; rerender(); }
+          if (!panelRef.current) selectQuickbar(n - 1);
         }
       }
     };
     const up = (e: KeyboardEvent) => { if (keyMap[e.code]) (inp.current as any)[keyMap[e.code]] = false; const a=coreAimRef.current;if(a && a.code===e.code){coreAimRef.current=null;setCoreAim(null);const selected=gs.run && activeStack(gs.run);if(!panelRef.current && selected?.uid===a.uid && gs.run && !gs.run.player.dead){const vx=Math.round(cam.x),vy=Math.round(cam.y),spirit=selected.key==='core_demon' && a.mode==='signature';const dest=spiritTarget.current;if(spirit && (!dest||dest.uid!==a.uid)){toast('Open M and select explored safe ground first.');return;}inp.current.skill=a.mode;inp.current.skillAim={uid:a.uid,slot:gs.run.player.active,mx:spirit?dest!.x:mouse.current.x+vx,my:spirit?dest!.y:mouse.current.y+vy,viewX:vx+viewInsetX(),viewY:vy+viewInsetY()};}} };
-    const blur = () => { const i = inp.current; i.up = i.down = i.left = i.right = i.attack = false; i.skill=undefined;i.cancel=true;coreAimRef.current=null;setCoreAim(null); };
-    const wheel = (e: WheelEvent) => { const r = gs.run; if (!r || panelRef.current || playerAtSea(r)) return; if (buildModeRef.current) { setBuildTool(t => { const all: BuildTool[] = [...BUILD_KIT, 'upgrade', 'repair', 'reclaim']; const nx = all[(all.indexOf(t) + (e.deltaY > 0 ? 1 : all.length - 1)) % all.length]; applyTool(nx); return nx; }); return; } r.player.active = (r.player.active + (e.deltaY > 0 ? 1 : 7)) % 8; rerender(); };
+    const blur = () => { cancelBuildState(); const i = inp.current; i.up = i.down = i.left = i.right = i.attack = false; i.skill=undefined;i.cancel=true;coreAimRef.current=null;setCoreAim(null); };
+    const wheel = (e: WheelEvent) => { const r = gs.run; if (!r || panelRef.current || playerAtSea(r)) return; if (buildModeRef.current) { setBuildTool(t => { const all: BuildTool[] = [...BUILD_KIT, 'upgrade', 'repair', 'reclaim']; const nx = all[(all.indexOf(t) + (e.deltaY > 0 ? 1 : all.length - 1)) % all.length]; applyTool(nx); return nx; }); return; } selectQuickbar((r.player.active + (e.deltaY > 0 ? 1 : 7)) % 8); };
     const vis = () => { if (document.hidden) { if (!qaMode) { if (saveSync(gs)) flushJourney(gs, false, journeyRef.current); void save(gs); } blur(); } };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur); window.addEventListener('wheel', wheel, { passive: true }); document.addEventListener('visibilitychange', vis); window.addEventListener('beforeunload', vis as any);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); window.removeEventListener('wheel', wheel); document.removeEventListener('visibilitychange', vis); window.removeEventListener('beforeunload', vis as any); };
-  }, [gs]);
+  }, [gs, cancelBuildState, selectQuickbar]);
 
   // Never resume an uncommitted Creator cast after a saved/reopened UI.
   useEffect(() => { const a=gs.run?.player.action; if(a?.kind==='cast' && a.coreUid && !a.done) gs.run!.player.action=null; }, [gs]);
-  useEffect(() => { if(panel){coreAimRef.current=null;setCoreAim(null);inp.current.skill=undefined;inp.current.cancel=true;inp.current.attack=false;inp.current.up=inp.current.down=inp.current.left=inp.current.right=false;} }, [panel]);
+  useEffect(() => { if(panel){cancelBuildState();coreAimRef.current=null;setCoreAim(null);inp.current.skill=undefined;inp.current.cancel=true;inp.current.attack=false;inp.current.up=inp.current.down=inp.current.left=inp.current.right=false;} }, [panel, cancelBuildState]);
 
   // VFX showcase hotkeys (active ONLY when QA preset `vfx_showcase` sets VFX_TEST_KIT = true):
   // F6 summon next Veyra side boss beside player, F7 heal + reload all 7 Cores, F8 Spirit warp to cursor.
@@ -710,7 +731,7 @@ export default function Game({
   const onMouseDown = (e: React.MouseEvent) => {
     const shiftHeld = e.shiftKey; // B01: Shift+click in repair mode reinforces a wall/door with one Iron Plate
     initAudio(); const r = gs.run; if (!r || playerAtSea(r)) return; onMouseMove(e);
-    if (e.button === 2) { hammer.current.drag = null; setBuildMode(false); coreAimRef.current=null;setCoreAim(null);inp.current.skill=undefined;inp.current.cancel = true; setBuildType(null); setReclaim(false); setRepairMode(false); setUpgradeMode(false); return; }
+    if (e.button === 2) { cancelBuildState(); coreAimRef.current=null;setCoreAim(null);inp.current.skill=undefined;inp.current.cancel = true; return; }
     if (e.button !== 0) return;
     if ((e as any).nativeEvent) touchAim.current = null; // a real click or tap aims by itself; only the Hit button keeps the stick aim
     if (panel || coreAimRef.current) return;
@@ -720,8 +741,9 @@ export default function Game({
     if (buildType) {
       // The lock module goes into a door, and a thin door stands on a border: aim at the border nearest the pointer.
       const edge = buildType === 'door_powered' ? nearestEdge(wx, wy) : null, onEdge = edge && edgeAt(r, edge.tx, edge.ty, edge.side) ? edge : null;
-      const res = act('build', onEdge ? { struct: buildType, tx: onEdge.tx, ty: onEdge.ty, side: onEdge.side } : { struct: buildType, tx, ty });
-      if (res.ok && buildType === 'escrow') setBuildType(null); return;
+      const packUid = placePackUidRef.current;
+      const res = act('build', onEdge ? { struct: buildType, tx: onEdge.tx, ty: onEdge.ty, side: onEdge.side, packUid } : { struct: buildType, tx, ty, packUid });
+      if (res.ok && packUid) cancelBuildState(); return;
     }
     if (upgradeMode || repairMode || reclaim) {
       const hit = pickPlaced(r, wx, wy, editLayer, upgradeMode); const ents = hit ? [hit] : [];
@@ -738,10 +760,6 @@ export default function Game({
     const s = activeStack(r);
     // PA1: a physical station pack selects its placement ghost. The raw inputs
     // were spent in Craft; the next successful Build consumes only this UID.
-    if (s && (s.key==='escrow_chest' || s.key.startsWith('deploy_'))) {
-      const type=Object.keys(STRUCTS).find(k=>STRUCTS[k].item===s.key);
-      if(type){setBuildMode(false);setBuildType(type);setReclaim(false);setRepairMode(false);setUpgradeMode(false);return;}
-    }
     inp.current.attackPressed = true; inp.current.attack = true;
   };
   const onMouseUp = () => {
@@ -1090,7 +1108,7 @@ export default function Game({
         {!fullScreen && !!toasts.filter(t => now - t.t < 3200).length && <div className="toast-rail" style={{ pointerEvents: 'none' }}>{toasts.filter(t => now - t.t < 3200).map(t => <div key={t.id} className={`toast toastin ${t.tone === 'bad' ? 'bad' : t.tone === 'ok' ? 'ok' : ''}`}><span className="toast__mark">{t.tone === 'bad' ? '✕' : t.tone === 'ok' ? '✓' : '•'}</span><span>{t.text}</span></div>)}</div>}
         {!buildMode && !panel && coreAim && <CoreReserveStrip r={r} />}
         {buildMode ? <BuildBar gs={gs} tool={buildTool} onPick={applyTool} checks={hammer.current.checks} summary={summarize(hammer.current.checks)} fill={hammerFill} onFill={() => { hammer.current.fill = !hammer.current.fill; hammer.current.key = ''; setHammerFill(hammer.current.fill); }} blueprint={blueprintCount} onClearBlueprint={() => { hammer.current.blueprint = []; hammer.current.bpGhosts = []; setBlueprintCount(0); }} hover={hover} />
-          : !panel && !p.dead && <Hotbar r={r} onPick={i => { p.active = i; rerender(); /* the hotbar sound follows the change itself: sfx/director.ts watchFast */ }} onUse={i => act('useItem', { slot: i })} onOpenPack={() => { fieldActionsRef.current.add('survivor'); setPanel({ kind: 'inv' }); sfx({ type: 'ui' }); }} />}
+          : !panel && !p.dead && <Hotbar r={r} onPick={selectQuickbar} onUse={i => act('useItem', { slot: i })} onOpenPack={() => { fieldActionsRef.current.add('survivor'); setPanel({ kind: 'inv' }); sfx({ type: 'ui' }); }} />}
       </div>
 
       {/* panels: a panel that throws is closed with a notice; the island keeps running underneath */}
