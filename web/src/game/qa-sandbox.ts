@@ -354,7 +354,7 @@ function buildIndustrialCompound(gs: GameState, ptx: number, pty: number) {
   const cab = placeStruct(r, 'claim', bx + 1, by + 1, { cabinet: { credit: {}, legacy: false } });
   addItem(r, cab.c!, 'wood', 30); addItem(r, cab.c!, 'stone', 25); addItem(r, cab.c!, 'fiber', 30);
   placeStruct(r, 'bed_straw', bx + 2, by + 1);
-  const chest = placeStruct(r, 'chest_large', bx + 1, by + 2);
+  const chest = placeStruct(r, 'chest_large', bx + 2, by + 2);
   addItem(r, chest.c!, 'stew', 8); addItem(r, chest.c!, 'water_flask', 3);
 
   const wb = placeStruct(r, 'workbench', bx + 5, by); wb.station!.level = 3;
@@ -394,7 +394,10 @@ function buildIndustrialCompound(gs: GameState, ptx: number, pty: number) {
   const refineryJob = qaAction(gs, 'craft', { recipe: 'refinery_fuel_batch', eid: refinery.id }, r.clock.lastSimAt);
   const specimenSlot = C(r, 'inv').slots.findIndex(s => s?.key === 'wolf_fang');
   const researchJob = specimenSlot >= 0 ? qaAction(gs, 'research', { mode: 'specimen', eid: research.id, slot: specimenSlot, uid: C(r, 'inv').slots[specimenSlot]?.uid }, r.clock.lastSimAt) : null;
-  r.player.x = (bx + 2) * TILE + 8; r.player.y = (by + 2) * TILE + 8;
+  // Keep a clear, straight approach to the Cabinet for the live interaction test.
+  // The old spawn stood diagonally from it while the bed and chest occupied both
+  // cells the physical line-of-sight check visits at that corner.
+  r.player.x = (bx + 1) * TILE + 8; r.player.y = (by + 2) * TILE + 8;
   return { bx, by, cab, chest, wb, furnace, refinery, research, garden, ironJob, refineryJob, researchJob };
 }
 
