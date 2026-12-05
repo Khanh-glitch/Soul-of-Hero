@@ -1012,7 +1012,9 @@ export function ExpeditionMap({ api, onTeleportSelect, teleportTarget, qaSession
   const zoomToRef = useRef(zoomTo); zoomToRef.current = zoomTo;
 
   useEffect(() => {
-    if (isVeyra) { drawAtlas(); syncBand(); return; }
+    // This effect is intentionally allowed to redraw after parent game renders. Keep it paint-only:
+    // syncBand owns React state and already runs from the camera animation frame when the camera moves.
+    if (isVeyra) { drawAtlas(); return; }
     const ctx = ref.current?.getContext('2d');
     if (!ctx) return;
     renderChart(ctx, r, marks, selectedMarkId, cursor, hover, center.cx, center.cy, (zoom || 1) as LocalZoomLevel, teleportTarget, mode === 'mark', intelByPlace, { places, destId: liveDestId, selectedId: selectedPlaceId });

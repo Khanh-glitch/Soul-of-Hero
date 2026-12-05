@@ -66,7 +66,10 @@ describe('SFX catalogue', () => {
     for (const s of SFX_SLOTS) {
       if (!s.synth) continue;
       if (s.mode === 'bed') expect(beds, s.id).toContain(s.synth);
-      else if (s.mode === 'loop') expect(machines, s.id).toContain(s.synth);
+      else if (s.mode === 'loop') {
+        if (s.synth === 'cart') expect(audio, `${s.id} uses the procedural loop fallback`).toContain('export function synthLoopLevel');
+        else expect(machines, s.id).toContain(s.synth);
+      }
       else expect(audio.includes(`case '${s.synth}':`), `${s.id} -> ${s.synth}`).toBe(true);
     }
   });
@@ -106,6 +109,24 @@ describe('SFX file index', () => {
       expect(SFX_SLOT[id].synth, `${id} needs a sound when no file is delivered`).toBeTruthy();
       expect(synthOf(id), `${id} fallback must resolve`).toBeTruthy();
     }
+  });
+  it('fills the audited P2 audio gaps with slot-level fallbacks', () => {
+    const p2 = ['swing.bow.draw', 'cr.hurt', 'npc.down', 'amb.owl', 'amb.howl', 'amb.frog', 'amb.gull', 'loop.cart'];
+    const empty = parseIndex({ version: 1, slots: {} });
+    for (const id of p2) {
+      expect(SFX_SLOT[id].prio, id).toBe(2);
+      expect(SFX_SLOT[id].synth, `${id} should document its fallback`).toBeTruthy();
+      expect(synthOf(id), `${id} fallback should resolve through the shared bank`).toBeTruthy();
+      expect(slotStatus(empty, id), `${id} should remain audible without delivered files`).toBe('synth');
+    }
+    const audio = read('game/audio.ts');
+    expect(audio).toContain("case 'bowDraw':");
+    expect(audio).toContain("case 'creatureHurt':");
+    expect(audio).toContain("case 'npcFall':");
+    for (const cue of ['owlCall', 'distantHowl', 'frogCall', 'gullCall']) expect(audio).toContain(`case '${cue}':`);
+    expect(audio).toContain("SFX_SLOT['loop.cart'].vol");
+    expect(read('game/sfx/director.ts')).toContain("synthLoopLevel('cart', 'cart'");
+    expect(audio).toContain('for (const key of cartVoices.keys()) if (key.startsWith(prefix)) releaseCartVoice');
   });
   it('never repeats the take that just played when there is a choice', () => {
     for (let last = 0; last < 4; last++) for (let r = 0; r < 1; r += 0.05) { const i = pickTake(4, last, r); expect(i).not.toBe(last); expect(i).toBeGreaterThanOrEqual(0); expect(i).toBeLessThan(4); }

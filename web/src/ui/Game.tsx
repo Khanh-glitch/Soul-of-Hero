@@ -16,7 +16,7 @@ import { tick, syncWorld, findInteract, activeStack, SPEED_KEY, rayLen, spiritDe
 import { draw, consumeFX, cam, resetRenderCaches } from '../game/render';
 import { measureLandmarkArt } from '../veyra05/decor-client';
 import { getWindowWorld } from '../veyra05/window';
-import { activeFloor, onActiveFloor, stairAt, applyFloor, storeyLabel } from '../veyra05/floors';
+import { activeFloor, onActiveFloor, stairAt, applyFloor, storeyLabel, syncFloor } from '../veyra05/floors';
 import { windowOrigin, playerGlobalAu } from '../veyra05/continuity';
 import { qaFillPack, qaPrepareFullPack, qaSetSecuredCash } from '../game/qa-fixtures';
 import { valuesOf } from '../game/values';
@@ -32,8 +32,9 @@ import { getWorld, ZONES } from '../game/world';
 import { sfx, initAudio, setVolume, play, playAll, setSfxContext, sfxContext, stopWorldAudio, directSoundAge } from '../game/audio';
 import { routeContext, receiptSounds, watchSecond, watchFast, newWatch } from '../game/sfx/director';
 import { receiptHasRoute, receiptRoute, intentRoute, refusalRoute, panelSound, QUIET_INTENTS } from '../game/sfx/route';
-import { save, saveSync, saveDetailed, lastSaveOutcome } from '../game/persist';
-import { prebuildRegions, regionPrebuildStats } from '../veyra05/region-prebuild';
+import { save, saveSync, saveDetailed, lastSaveOutcome, selectSnapshots, serializeSnapshot } from '../game/persist';
+import { prebuildRegions, regionPrebuildStats, waitingRegionPacks, keptRegionsWanted, holdRegionPrebuild } from '../veyra05/region-prebuild';
+import type { ReturnMessage } from '../game/offline-return-worker';
 import { createFrameMeter, frameMeterLine } from './frame-meter';
 import { autosaveDecision, AUTOSAVE_MIN_MS, AUTOSAVE_STILL_MS } from '../game/autosave-policy';
 import { Slot, Bar, Icon, Mark, PanelGuard, mkIntent, type Api, type PanelState } from './common';
@@ -103,6 +104,30 @@ export default function Game({
   useEffect(() => { applyCssTheme(); setVolume(gs.profile.settings.volume, gs.profile.settings.muted || getPrefs().muted); }, [gs, vp.muted]);
   const cvRef = useRef<HTMLCanvasElement>(null); const stageRef = useRef<HTMLDivElement>(null);
   const [, setFrame] = useState(0); const rerender = useCallback(() => setFrame(f => f + 1), []);
+  const qaClockOffsetRef = useRef(0);
+  const qaDayWorkerRef = useRef<Worker | null>(null);
+  const qaDayBusyRef = useRef(false);
+  const [qaDayProgress, setQaDayProgress] = useState<{ hours: number; fraction: number; regions: number; startedAt: number } | null>(null);
+  const [qaDayElapsedMs, setQaDayElapsedMs] = useState(0);
+  useEffect(() => {
+    if (!qaMode) return;
+    const original = Date.now;
+    const nativeNow = original.bind(Date);
+    const qaNow = () => nativeNow() + qaClockOffsetRef.current;
+    Date.now = qaNow;
+    return () => { if (Date.now === qaNow) Date.now = original; };
+  }, [qaMode]);
+  useEffect(() => () => {
+    qaDayWorkerRef.current?.terminate();
+    qaDayWorkerRef.current = null;
+    qaDayBusyRef.current = false;
+    holdRegionPrebuild(false);
+  }, []);
+  useEffect(() => {
+    if (!qaDayProgress) { setQaDayElapsedMs(0); return; }
+    const timer = setInterval(() => setQaDayElapsedMs(Date.now() - qaDayProgress.startedAt), 1000);
+    return () => clearInterval(timer);
+  }, [qaDayProgress]);
   const initialSeverity = report?.report ? classifyOfflineReturn(report.report) : null;
   const openFullInitial = !!(report && (initialSeverity ? initialSeverity !== 'minimal' : report.lines.length > 0));
   const [panel, setPanel] = useState<PanelState | null>(openFullInitial ? { kind: 'report', lines: report!.lines, report: report!.report } : null);
@@ -119,6 +144,7 @@ export default function Game({
   const [experiences, setExperiences] = useState<ExperienceEvent[]>([]);
   const [fieldPickups, setFieldPickups] = useState<FieldPickup[]>([]);
   const [feed, setFeed] = useState<FeedLine[]>([]);
+  const feedRef = useRef(feed); feedRef.current = feed;
   const [buildMode, setBuildMode] = useState(false);
   const [buildTool, setBuildTool] = useState<BuildTool>('floor_wood');
   const buildToolRef=useRef<BuildTool>(buildTool); buildToolRef.current=buildTool;
@@ -164,6 +190,7 @@ export default function Game({
   const [stamps, setStamps] = useState<JourneyEvent[]>([]);
   const nearSurvivorRef = useRef(false);
   const [flares, setFlares] = useState<Flare[]>([]);
+  const flaresRef = useRef(flares); flaresRef.current = flares;
   const heldFlares = useRef<Omit<Flare, 'born'>[]>([]);
   const [cines, setCines] = useState<Cinematic[]>([]);
   const [peek, setPeek] = useState(false);
@@ -200,8 +227,17 @@ export default function Game({
       if (!sh.stamp || sh.stamp.id !== head.id) { sh.stamp = { id: head.id, t: n }; sfx({ type: head.kind === 'milestone' || head.kind === 'reward' ? 'jmilestone' : 'jstamp' }); }
       else if (n - sh.stamp.t > (head.kind === 'milestone' || head.kind === 'reward' ? 3600 : 2700)) { sh.stamp = null; setStamps(cur => cur.filter(x => x.id !== head.id)); }
     }
-    if (g.flare && heldFlares.current.length) { const next = heldFlares.current.splice(0, 2).map(f => ({ ...f, born: n })); setFlares(cur => [...cur, ...next].slice(-3)); sfx({ type: 'jcapability' }); }
-    setFlares(cur => cur.some(f => n - f.born > 3700) ? cur.filter(f => n - f.born <= 3700) : cur);
+    const incoming = g.flare && heldFlares.current.length
+      ? heldFlares.current.splice(0, 2).map(f => ({ ...f, born: n }))
+      : [];
+    const currentFlares = flaresRef.current;
+    const liveFlares = currentFlares.filter(f => n - f.born <= 3700);
+    if (incoming.length || liveFlares.length !== currentFlares.length) {
+      const nextFlares = [...liveFlares, ...incoming].slice(-3);
+      flaresRef.current = nextFlares;
+      setFlares(nextFlares);
+      if (incoming.length) sfx({ type: 'jcapability' });
+    }
     const c0 = cinesRef.current[0]; if (c0 && g.cine && sh.cine !== c0.id) { sh.cine = c0.id; sfx({ type: 'jepic' }); }
   }, 200); return () => window.clearInterval(t); }, []);
   const [qaOpen, setQaOpen] = useState<boolean>(qaMode);
@@ -221,7 +257,7 @@ export default function Game({
     phaseWatch.current = gs.run ? { runId: gs.run.id, phase: phaseOf(gs.run, Date.now()) } : null;
     feedbackSeen.current.clear(); fieldMerge.current.clear();
     { const j = loadJourney(gs, qaMode); journeyRef.current = j; setJourneyState(j); }
-    setStamps([]); setFlares([]); setCines([]); heldFlares.current = []; setPeek(false);
+    setStamps([]); setFlares([]); flaresRef.current = []; setCines([]); heldFlares.current = []; setPeek(false);
   }, [gs, initialBanner, report, qaMode]);
   const inp = useRef<Input>({ up: false, down: false, left: false, right: false, mx: 0, my: 0, attack: false, attackPressed: false, roll: false, cancel: false });
   const [coreAim, setCoreAim] = useState<null | { mode: 'refined' | 'signature'; uid: string; code: string }>(null);
@@ -260,7 +296,11 @@ export default function Game({
     // prune only genuinely stale unshown items after 30s.
     window.setTimeout(() => setExperiences(current => current.filter(v => v.id !== event.id)), 90000);
   }, []);
-  useEffect(() => { const t = window.setInterval(() => { const n = Date.now(); setFeed(cur => cur.some(l => n - l.at > 4200) ? cur.filter(l => n - l.at <= 4200) : cur); }, 500); return () => window.clearInterval(t); }, []);
+  useEffect(() => { const t = window.setInterval(() => {
+    const n = Date.now(); const current = feedRef.current;
+    const live = current.filter(l => n - l.at <= 4200);
+    if (live.length !== current.length) setFeed(live);
+  }, 500); return () => window.clearInterval(t); }, []);
   const applyTool = useCallback((t: BuildTool) => {
     setBuildTool(t); if ((BUILD_KIT as readonly string[]).includes(t) || isTemplateTool(t)) lastPieceRef.current = t;
     hammer.current.drag = null; hammer.current.key = '';
@@ -499,6 +539,7 @@ export default function Game({
     const keyMap: Record<string, keyof Input> = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
     const toggle = (k: PanelState['kind']) => { cancelBuildState(); coreAimRef.current=null; setCoreAim(null); inp.current.skill=undefined; inp.current.cancel=true; setPanel(p => (p?.kind === k ? null : { kind: k })); setSel(null); };
     const down = (e: KeyboardEvent) => {
+      if (qaDayBusyRef.current) { e.preventDefault(); return; }
       if (e.target instanceof HTMLElement && (e.target.matches('input, textarea, select') || e.target.isContentEditable)) { if (e.code === 'Escape') e.target.blur(); return; }
       initAudio(); const r = gs.run; if (!r) return;
       if (playerAtSea(r)) { if (e.code === 'Escape') setPanel(current=>current ? null : {kind:'menu'}); return; }
@@ -630,6 +671,7 @@ export default function Game({
       raf = requestAnimationFrame(loop); const dt = Math.min(50, t - last); last = t; const now = Date.now();
       const meterOn = !!meterRef.current, meterStart = meterOn ? performance.now() : 0, meterGap = t - meterPrev; meterPrev = t;
       if (!gs.run) { if (!ended) { ended = true; if (!qaMode) save(gs); onRunEnd(); } return; }
+      if (qaDayBusyRef.current) return;
       { const ta = touchAim.current, tp = gs.run?.player; if (ta && tp) mouse.current = { x: tp.x - Math.round(cam.x) + ta.x * 56, y: tp.y - Math.round(cam.y) + ta.y * 56 }; }
       const i = inp.current; i.mx = mouse.current.x + Math.round(cam.x); i.my = mouse.current.y + Math.round(cam.y); i.viewX=Math.round(cam.x)+viewInsetX(); i.viewY=Math.round(cam.y)+viewInsetY();   // "in view" for game rules is the 640x360 frame, whatever the window shows
       let simDt = dt; if (hitstop.current > 0) { hitstop.current -= dt; simDt = dt * 0.08; }
@@ -878,6 +920,85 @@ export default function Game({
     setQaOpen(false);
     rerender();
   }, [gs, qaMode, toast, rerender]);
+
+  const finishQaDayWorker = useCallback((worker: Worker) => {
+    if (qaDayWorkerRef.current !== worker) return;
+    qaDayWorkerRef.current = null;
+    worker.terminate();
+    holdRegionPrebuild(false);
+    qaDayBusyRef.current = false;
+    setQaDayProgress(null);
+  }, []);
+  const cancelQaDay = useCallback(() => {
+    const worker = qaDayWorkerRef.current;
+    if (!worker) return;
+    finishQaDayWorker(worker);
+    toast('QA time step cancelled. The staged simulation was not applied.', 'ok');
+  }, [finishQaDayWorker, toast]);
+  const simulateQaDay = useCallback((hours: number) => {
+    if (!qaMode || !gs.run) { toast('Time steps are available only in the isolated QA session.', 'bad'); return; }
+    if (qaDayBusyRef.current) return;
+    if (!Number.isFinite(hours) || hours <= 0 || hours > 336) { toast('Choose a QA time step from 0 to 336 hours.', 'bad'); return; }
+    const startedAt = Date.now();
+    const now = startedAt + hours * HOUR;
+    gs.run.qaUsed = true;
+    try {
+      const snapshot = serializeSnapshot(gs);
+      const packs = waitingRegionPacks();
+      const request = { snapshot, now, packs, kept: keptRegionsWanted(gs.run, packs) };
+      const worker = new Worker(new URL('../game/offline-return-worker.ts', import.meta.url), { type: 'module' });
+      qaDayWorkerRef.current = worker;
+      qaDayBusyRef.current = true;
+      holdRegionPrebuild(true);
+      setQaDayProgress({ hours, fraction: 0, regions: 0, startedAt });
+      worker.onerror = event => {
+        if (qaDayWorkerRef.current !== worker) return;
+        finishQaDayWorker(worker);
+        toast(`QA time step failed; the previous sandbox state is intact. ${event.message}`, 'bad');
+      };
+      worker.onmessage = ({ data }: MessageEvent<ReturnMessage>) => {
+        if (qaDayWorkerRef.current !== worker) return;
+        if (data.kind === 'progress') {
+          setQaDayProgress(p => p && { ...p, fraction: data.fraction, regions: data.regions });
+          return;
+        }
+        if (data.kind === 'failed') {
+          finishQaDayWorker(worker);
+          toast(`QA time step failed; the previous sandbox state is intact. ${data.reason}`, 'bad');
+          return;
+        }
+        try {
+          const next = selectSnapshots([data.snapshot]).gs;
+          if (!next) throw new Error('The settlement returned an invalid sandbox snapshot.');
+          Object.assign(gs, next);
+          qaClockOffsetRef.current += hours * HOUR;
+          if (gs.run && gs.run.layoutId?.startsWith('veyra05-')) {
+            const world = getWindowWorld(gs.run.layoutId);
+            syncFloor(gs, world, world.floors, markDirty);
+          }
+          if (gs.run && data.result.report) setReturnHistory(recordReturnHistory(gs.run, true, data.result.report));
+          if (gs.run) {
+            lastCueSeq.current = gs.run.receipts.at(-1)?.seq ?? lastCueSeq.current;
+            lastSfxSeq.current = lastCueSeq.current;
+          }
+          finishQaDayWorker(worker);
+          setQaOpen(false);
+          setPanel({ kind: 'report', lines: data.result.lines, report: data.result.report });
+          toast(`${hours} in-game hours settled through the offline worker.`, 'ok');
+          rerender();
+        } catch (error) {
+          finishQaDayWorker(worker);
+          toast(`QA time step could not be applied. ${error instanceof Error ? error.message : String(error)}`, 'bad');
+        }
+      };
+      worker.postMessage(request);
+    } catch (error) {
+      const worker = qaDayWorkerRef.current;
+      if (worker) finishQaDayWorker(worker);
+      else { qaDayBusyRef.current = false; setQaDayProgress(null); holdRegionPrebuild(false); }
+      toast(`QA time step could not start. ${error instanceof Error ? error.message : String(error)}`, 'bad');
+    }
+  }, [finishQaDayWorker, gs, qaMode, toast, rerender]);
 
   if (import.meta.env.VITE_SOH_QA === '1') (window as any).__soh = gs; // QA builds only: mutable state reference for drivers
   // QA read-only view: camera + stage transform + current interaction target (lets a driver aim the real mouse). No authority.
@@ -1168,8 +1289,10 @@ export default function Game({
         onTriggerEvent={(ev, ek) => {
           if (ev === 'ragnarok') {
             const hours = Math.max(0, 264.05 - runHours(r, Date.now()));
-            const result = act('qaAdvance', { hours });
-            if (result.ok) toast('QA clock advanced through the engine; Ragnarok phase is live.', 'ok');
+            qaClockOffsetRef.current += hours * HOUR;
+            r.qaUsed = true;
+            toast('QA clock jumped to Ragnarok. This staged skip does not replay the elapsed world simulation.', 'ok');
+            rerender();
             return;
           }
           const res = triggerQaEvent(gs, ev, Date.now(), ek);
@@ -1186,9 +1309,20 @@ export default function Game({
       </>}
       <div className="stage-frame">
       {panel?.kind === 'report' && <ReportPanel api={api} lines={panel.lines || []} report={panel.report ?? null} history={returnHistory} />}
-      {panel?.kind === 'menu' && <MenuPanel api={api} qaMode={qaMode} returnHistory={returnHistory} onSave={() => qaMode ? Promise.resolve(false) : save(gs)} onQuit={async () => { if (qaMode) { onExit(); return; } if (await save(gs)) onExit(); else toast('Save failed; staying in the run.', 'bad'); }} />}
+      {panel?.kind === 'menu' && <MenuPanel api={api} qaMode={qaMode} returnHistory={returnHistory} onQaAdvance={simulateQaDay} qaAdvanceProgress={qaDayProgress} qaAdvanceElapsedMs={qaDayElapsedMs} qaAdvanceBusy={qaDayBusyRef.current} onSave={() => qaMode ? Promise.resolve(false) : save(gs)} onQuit={async () => { if (qaMode) { onExit(); return; } if (await save(gs)) onExit(); else toast('Save failed; staying in the run.', 'bad'); }} />}
       </div>
     </div>
+    {qaDayProgress && <div style={{ position: 'fixed', inset: 0, zIndex: 10000, display: 'grid', placeItems: 'center', background: 'rgba(5,8,11,.86)', padding: 16 }}>
+      <section className="panel" role="dialog" aria-modal="true" aria-labelledby="qa-day-title" style={{ width: 'min(420px, 92vw)', padding: 16 }}>
+        <h2 id="qa-day-title" className="panel-h" style={{ marginTop: 0 }}>{qaDayProgress.hours === 336 ? T('Simulating +14 days (QA)', 'Đang mô phỏng +14 ngày (QA)', lang) : T(`Simulating +${qaDayProgress.hours}h (QA)`, `Đang mô phỏng +${qaDayProgress.hours} giờ (QA)`, lang)}</h2>
+        <p style={{ fontSize: 12, lineHeight: 1.35 }}>{T('The worker is running the game’s real offline settlement. Keep this page open; cancel to keep the previous state unchanged.', 'Worker đang chạy settlement vắng mặt thật của game. Hãy giữ trang mở; hủy để giữ nguyên trạng thái trước bước mô phỏng.', lang)}</p>
+        <progress aria-label={T('QA simulation progress', 'Tiến độ mô phỏng QA', lang)} {...(qaDayProgress.fraction > 0 ? { value: qaDayProgress.fraction } : {})} max={1} style={{ width: '100%' }} />
+        <p aria-live="polite" style={{ fontSize: 11, margin: '8px 0' }}>{qaDayProgress.fraction <= 0
+          ? T(`Preparing the world · ${qaDayProgress.regions} regions · ${Math.floor(qaDayElapsedMs / 1000)}s`, `Đang chuẩn bị thế giới · ${qaDayProgress.regions} vùng · ${Math.floor(qaDayElapsedMs / 1000)} giây`, lang)
+          : T(`${Math.floor(qaDayProgress.fraction * 100)}% · ${qaDayProgress.regions} regions · ${Math.floor(qaDayElapsedMs / 1000)}s`, `${Math.floor(qaDayProgress.fraction * 100)}% · ${qaDayProgress.regions} vùng · ${Math.floor(qaDayElapsedMs / 1000)} giây`, lang)}</p>
+        <button className="btn" onClick={cancelQaDay}>{T('Cancel QA step', 'Hủy bước QA', lang)}</button>
+      </section>
+    </div>}
     {import.meta.env.VITE_FX_TEST === '1' && <SpiritVfxEditor gs={gs} top={off.y + Math.round(62 * scale) + 4} right={Math.max(0, window.innerWidth - off.x - view.w * scale) + 8} viewport={{left:off.x,top:off.y,scale,width:view.w,height:view.h}} />}
   </div>;
 }

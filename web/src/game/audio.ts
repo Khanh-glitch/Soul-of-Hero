@@ -276,7 +276,7 @@ function synth(e: any): boolean {
   if (last[k] && now - last[k] < win) return true; last[k] = now;
   const sp = spatial(e, 'world'); if (!sp) return true;
   const { g, pan } = sp;
-  const W: Bus = 'world', C: Bus = 'combat', U: Bus = 'ui';
+  const W: Bus = 'world', C: Bus = 'combat', U: Bus = 'ui', A: Bus = 'ambience';
 
   switch (e.type) {
     // ---- material world --------------------------------------------------
@@ -312,6 +312,28 @@ function synth(e: any): boolean {
       noise(0.055, 1450 + Math.random() * 350, 0.012, W, 'bandpass', 0.015, 1.4, pan);
       break;
     }
+    case 'bowDraw': {
+      // A restrained tension cue: wood flex, fiber pull, and a short release in the harmonics.
+      const tension = 0.92 + Math.random() * 0.16;
+      noise(0.27, 1500 + Math.random() * 250, 0.035 * g, C, 'bandpass', 0, 2.8, pan);
+      tone(175 * tension, 238 * tension, 0.28, 'triangle', 0.045 * g, C, 0, pan);
+      tone(620 * tension, 870 * tension, 0.19, 'sine', 0.014 * g, C, 0.07, pan);
+      break;
+    }
+    case 'creatureHurt': {
+      // Non-specific, nonverbal impact/yelp. Delivered creature takes override this fallback per family.
+      const pitch = 290 + Math.random() * 150;
+      tone(pitch * 1.5, pitch * 0.62, 0.17, 'triangle', 0.085 * g, C, 0, pan);
+      noise(0.1, 1250 + Math.random() * 500, 0.065 * g, C, 'bandpass', 0, 2.2, pan);
+      break;
+    }
+    case 'npcFall': {
+      // A subdued cloth rush and body-weight thump; intentionally avoids an unconvincing synthesized scream.
+      noise(0.24, 620, 0.06 * g, C, 'lowpass', 0, 1.1, pan, true);
+      tone(118, 54, 0.34, 'triangle', 0.095 * g, C, 0.025, pan);
+      noise(0.12, 2100, 0.018 * g, C, 'highpass', 0.04, 0.8, pan);
+      break;
+    }
     case 'roll': noise(0.2, 640, 0.09 * g, W, 'lowpass', 0, 1, pan, true); break;
     case 'dodge': noise(0.09, 3000, 0.055 * g, W, 'highpass', 0, 1, pan); break;
     case 'pickup': tone(680, 1010, 0.07, 'square', 0.055, U); tone(1010, 1350, 0.06, 'square', 0.045, U, 0.05); break;
@@ -342,6 +364,37 @@ function synth(e: any): boolean {
         tone(f, f * 0.82, 0.045, 'square', 0.022 * g, W, delay, pan);
       }
       break;
+
+    // ---- quiet wildlife calls; final recordings can replace each named slot ----
+    case 'owlCall': {
+      const f = 385 + Math.random() * 35;
+      tone(f, f * 0.94, 0.48, 'sine', 0.045 * g, A, 0, pan);
+      tone(f * 0.83, f * 0.8, 0.52, 'sine', 0.038 * g, A, 0.5, pan);
+      break;
+    }
+    case 'distantHowl': {
+      const f = 205 + Math.random() * 28;
+      tone(f, f * 1.38, 0.54, 'sine', 0.045 * g, A, 0, pan);
+      tone(f * 1.38, f * 0.78, 1.05, 'sine', 0.05 * g, A, 0.52, pan);
+      tone(f * 2.03, f * 1.48, 1.02, 'triangle', 0.012 * g, A, 0.52, pan);
+      noise(0.78, 720, 0.012 * g, A, 'bandpass', 0.56, 0.8, pan, true);
+      break;
+    }
+    case 'frogCall': {
+      const f = 250 + Math.random() * 45;
+      for (const [delay, rate] of [[0, 1], [0.18, 0.94], [0.38, 1.04]] as const) {
+        tone(f * rate, f * rate * 0.8, 0.1, 'triangle', 0.04 * g, A, delay, pan);
+        noise(0.065, 820, 0.022 * g, A, 'bandpass', delay, 2.5, pan);
+      }
+      break;
+    }
+    case 'gullCall': {
+      const f = 690 + Math.random() * 100;
+      tone(f, f * 0.7, 0.18, 'triangle', 0.035 * g, A, 0, pan);
+      tone(f * 1.14, f * 0.78, 0.2, 'triangle', 0.028 * g, A, 0.22, pan);
+      noise(0.14, 1850, 0.018 * g, A, 'bandpass', 0.02, 1.4, pan);
+      break;
+    }
 
     // ---- combat ----------------------------------------------------------
     case 'mhit': tone(230, 76, 0.1, 'square', 0.13 * g, C, 0, pan); noise(0.08, 1250, 0.17 * g, C, 'lowpass', 0, 1, pan); break;
@@ -594,6 +647,59 @@ export function loopLevel(key: string, slotId: string, level: number, at?: { x: 
   } else v.stopAt = 0;
   return true;
 }
+
+// The cart has no delivered loop in the current bank. Keep one low-cost procedural voice per pulling cart;
+// this uses the same caller-owned key/lifecycle as delivered loops and is stopped by stopLoops/sweepLoops.
+interface CartSynthVoice {
+  noise: AudioBufferSourceNode; roll: OscillatorNode; creak: OscillatorNode; lfo: OscillatorNode;
+  gain: GainNode; stopAt: number; seen: number;
+}
+const cartVoices = new Map<string, CartSynthVoice>();
+function releaseCartVoice(key: string, fade = 0.4) {
+  if (!ctx) return;
+  const v = cartVoices.get(key); if (!v || v.stopAt) return;
+  const deadline = performance.now() + Math.max(0.08, fade * 5) * 1000;
+  v.stopAt = deadline;
+  v.gain.gain.setTargetAtTime(0, ctx.currentTime, Math.max(0.03, fade));
+  setTimeout(() => {
+    if (cartVoices.get(key) !== v || v.stopAt !== deadline || !ctx) return;
+    try { v.noise.stop(); v.roll.stop(); v.creak.stop(); v.lfo.stop(); } catch { /* already ended */ }
+    v.gain.disconnect(); cartVoices.delete(key);
+  }, Math.max(100, deadline - performance.now() + 80));
+}
+/** Procedural fallback for sustained slots that cannot be represented by a one-shot synth cue. */
+export function synthLoopLevel(key: string, cue: string, level: number, rate = 1, fade = 0.4): boolean {
+  if (cue !== 'cart') return false;
+  if (!ctx || !buses.world || !noiseBuf) return false;
+  const target = Math.max(0, Math.min(1, level));
+  let v = cartVoices.get(key);
+  if (target <= 0.0005) { releaseCartVoice(key, fade); return true; }
+  if (!v) {
+    const noise = ctx.createBufferSource(); noise.buffer = pinkBuf || noiseBuf; noise.loop = true;
+    const filter = ctx.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = 470; filter.Q.value = 0.6;
+    const roll = ctx.createOscillator(); roll.type = 'triangle'; roll.frequency.value = 52;
+    const axleGain = ctx.createGain(); axleGain.gain.value = 0.018;
+    const creak = ctx.createOscillator(); creak.type = 'sine'; creak.frequency.value = 265;
+    const creakGain = ctx.createGain(); creakGain.gain.value = 0.007;
+    const lfo = ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 2.15;
+    const lfoGain = ctx.createGain(); lfoGain.gain.value = 11;
+    lfo.connect(lfoGain).connect(creak.detune);
+    const mix = ctx.createGain(); mix.gain.value = 1;
+    const gain = ctx.createGain(); gain.gain.value = 0;
+    noise.connect(filter).connect(mix);
+    roll.connect(axleGain).connect(mix); creak.connect(creakGain).connect(mix);
+    mix.connect(gain).connect(buses.world);
+    noise.start(); roll.start(); creak.start(); lfo.start();
+    v = { noise, roll, creak, lfo, gain, stopAt: 0, seen: 0 }; cartVoices.set(key, v);
+  }
+  v.stopAt = 0; v.seen = performance.now();
+  const safeRate = Math.max(0.65, Math.min(1.6, rate));
+  v.noise.playbackRate.setTargetAtTime(safeRate, ctx.currentTime, 0.2);
+  v.roll.frequency.setTargetAtTime(52 * safeRate, ctx.currentTime, 0.2);
+  v.creak.frequency.setTargetAtTime(265 * safeRate, ctx.currentTime, 0.2);
+  v.gain.gain.setTargetAtTime(0.075 * target * SFX_SLOT['loop.cart'].vol, ctx.currentTime, Math.max(0.03, fade));
+  return true;
+}
 /** Fade out and free every loop whose key starts with `prefix` (all of them when omitted). */
 export function stopLoops(prefix = '') {
   if (!ctx) return;
@@ -603,6 +709,7 @@ export function stopLoops(prefix = '') {
     try { v.src.stop(ctx.currentTime + 1.2); } catch { /* already stopped */ }
     loops.delete(key);
   }
+  for (const key of cartVoices.keys()) if (key.startsWith(prefix)) releaseCartVoice(key, 0.3);
 }
 /** Fade out loops under `prefix` that nobody has refreshed for `maxAgeMs` (the thing they belonged to is gone or out of reach). */
 export function sweepLoops(prefix: string, maxAgeMs: number) {
@@ -614,6 +721,7 @@ export function sweepLoops(prefix: string, maxAgeMs: number) {
     try { v.src.stop(ctx.currentTime + 1.6); } catch { /* already stopped */ }
     loops.delete(key);
   }
+  for (const [key, v] of cartVoices) if (key.startsWith(prefix) && now - v.seen >= maxAgeMs) releaseCartVoice(key, 0.3);
 }
 /** Background layers by slot id -> level 0..1. A layer with a delivered file plays it and silences the synthesized
  *  layer of the same role; a layer without a file leaves the synthesized one (set by setEnvironment) alone. */
@@ -647,8 +755,10 @@ export function audition(id: string, pick?: number): 'file' | 'synth' | 'none' |
     return playOne({ slot: id }, null, false, pick);
   }
   const key = `audition:${id}`;
-  if (!loopLevel(key, id, 1, undefined, 1, 0.15)) return 'none';
-  setTimeout(() => { loopLevel(key, id, 0, undefined, 1, 0.3); setTimeout(() => stopLoops(key), 1500); }, 3000);
-  return 'file';
+  const file = loopLevel(key, id, 1, undefined, 1, 0.15);
+  const synth = !file && slot.synth ? synthLoopLevel(key, slot.synth, 1, 1, 0.15) : false;
+  if (!file && !synth) return 'none';
+  setTimeout(() => { loopLevel(key, id, 0, undefined, 1, 0.3); if (synth) synthLoopLevel(key, slot.synth!, 0, 1, 0.3); setTimeout(() => stopLoops(key), 1500); }, 3000);
+  return file ? 'file' : 'synth';
 }
 export type { SfxBus };

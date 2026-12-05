@@ -346,7 +346,7 @@ function buildIndustrialCompound(gs: GameState, ptx: number, pty: number) {
   }
   for (let dx = 0; dx < 4; dx++) {
     placeStruct(r, 'wall_stone', bx + dx, by);
-    if (dx === 2) placeStruct(r, 'door_iron', bx + dx, by + 3, { open: true });
+    if (dx === 2) placeStruct(r, 'door_iron', bx + dx, by + 3, { open: false });
     else placeStruct(r, 'wall_stone', bx + dx, by + 3);
   }
   for (let dy = 1; dy < 3; dy++) { placeStruct(r, 'wall_stone', bx, by + dy); placeStruct(r, 'wall_stone', bx + 3, by + dy); }
@@ -387,11 +387,14 @@ function buildIndustrialCompound(gs: GameState, ptx: number, pty: number) {
   refreshTerritoryLinks(r);
 
   // The workshop actions below use real dispatch costs, reservations and job IDs.
+  // Station setup uses a reachable service tile outside the east wall.
+  // Survival/offline scenarios finish with the player inside the cabin instead.
   r.player.x = (bx + 4) * TILE + 8; r.player.y = (by + 2) * TILE + 8;
   const ironJob = qaAction(gs, 'craft', { recipe: 'iron_ingot', eid: furnace.id }, r.clock.lastSimAt);
   const refineryJob = qaAction(gs, 'craft', { recipe: 'refinery_fuel_batch', eid: refinery.id }, r.clock.lastSimAt);
   const specimenSlot = C(r, 'inv').slots.findIndex(s => s?.key === 'wolf_fang');
   const researchJob = specimenSlot >= 0 ? qaAction(gs, 'research', { mode: 'specimen', eid: research.id, slot: specimenSlot, uid: C(r, 'inv').slots[specimenSlot]?.uid }, r.clock.lastSimAt) : null;
+  r.player.x = (bx + 2) * TILE + 8; r.player.y = (by + 2) * TILE + 8;
   return { bx, by, cab, chest, wb, furnace, refinery, research, garden, ironJob, refineryJob, researchJob };
 }
 
@@ -441,7 +444,10 @@ function provisionVehicles(gs: GameState, r: RunState, now: number) {
 }
 
 function fillAssetWarehouse(r: RunState, nearX: number, nearY: number) {
-  const keys = Object.keys(ITEMS).filter(k => !ITEMS[k].creatorCore && !ITEMS[k].core && ITEMS[k].cat !== 'cash');
+  // A blueprint is a recipe-specific paper, not a generic stack. `addItem` needs
+  // its recipe metadata or the fixture becomes an invalid save and offline replay
+  // refuses to start. Add one real, useful blueprint after the general catalogue.
+  const keys = Object.keys(ITEMS).filter(k => k !== 'blueprint' && !ITEMS[k].creatorCore && !ITEMS[k].core && ITEMS[k].cat !== 'cash');
   const boxes: Entity[] = [];
   for (let i = 0; i < 5; i++) { const spot = findOpenTile(r, nearX + 3 + i * 2, nearY + 5, 4); boxes.push(placeStruct(r, 'chest_large', spot.tx, spot.ty)); }
   let boxIndex = 0;
@@ -453,6 +459,7 @@ function fillAssetWarehouse(r: RunState, nearX: number, nearY: number) {
       left = addItem(r, box.c!, key, left);
     }
   }
+  if (boxes[0]?.c) addItem(r, boxes[0].c, 'blueprint', 1, { meta: 'fur_cloak' });
   return boxes;
 }
 

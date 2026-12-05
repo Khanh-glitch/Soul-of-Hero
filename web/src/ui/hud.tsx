@@ -95,10 +95,16 @@ export const displayZone = (name: string | undefined): string => !name ? '' : /^
 export function Vitals({ r, now, slim = false }: { r: RunState; now: number; slim?: boolean }) {
   const p = r.player;
   const hpGhost = useRef(1); const [ghost, setGhost] = useState(1);
+  const ghostRef = useRef(ghost);
   useEffect(() => {
     const f = p.hp / BAL.player.maxHp;
-    if (f < hpGhost.current) { setGhost(hpGhost.current); const t = setTimeout(() => { hpGhost.current = f; setGhost(f); }, 420); return () => clearTimeout(t); }
-    hpGhost.current = f; setGhost(f);
+    if (f < hpGhost.current) {
+      if (ghostRef.current !== hpGhost.current) { ghostRef.current = hpGhost.current; setGhost(hpGhost.current); }
+      const t = setTimeout(() => { hpGhost.current = f; if (ghostRef.current !== f) { ghostRef.current = f; setGhost(f); } }, 420);
+      return () => clearTimeout(t);
+    }
+    hpGhost.current = f;
+    if (ghostRef.current !== f) { ghostRef.current = f; setGhost(f); }
   }, [p.hp]);
   const zone = displayZone((getWorld().zoneNames || ZONES)[getWorld().zone[Math.floor(p.y / 16) * WW + Math.floor(p.x / 16)]]);
   const surf = SPEED_KEY[effTile(r, Math.floor(p.x / 16), Math.floor(p.y / 16))] || '';

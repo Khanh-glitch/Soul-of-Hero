@@ -241,8 +241,8 @@ describe('SFX shipped files', () => {
     for (const f of all) expect(origin[f.f], f.f).toBeTruthy();
     expect(Object.keys(origin).length).toBe(all.length);
   });
-  it('fills the first-priority slots that used to be silent, except where the library has nothing honest to offer', () => {
+  it('fills every first-priority slot with a delivered file or a documented synth fallback', () => {
     const silent = SFX_SLOTS.filter(s => s.prio === 1 && !shipped.slots[s.id] && !s.synth && !(s.borrow && (shipped.slots[s.borrow] || SFX_SLOT[s.borrow]?.synth))).map(s => s.id);
-    expect(silent).toEqual(['npc.talk']);                        // no neutral human murmur in the library
+    expect(silent).toEqual([]);
   });
 });

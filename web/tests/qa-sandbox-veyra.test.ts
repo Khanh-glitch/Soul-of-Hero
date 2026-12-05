@@ -4,11 +4,12 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildQaSandbox, QA_PRESETS, qaElderKey, qaElderRoster, resetQaSandboxFlags, triggerQaEvent, type QaPresetId } from '../src/game/qa-sandbox';
 import { TILE, T, WW, type GameState, type RunState } from '../src/game/core';
-import { blockedAt, claimAt, effTile, sourceAt } from '../src/game/engine';
+import { blockedAt, claimAt, effTile, isSheltered, sourceAt } from '../src/game/engine';
 import { ITEMS, PRIMORDIAL_ELDERS, STRUCTS } from '../src/game/catalog';
 import { isVeyra05Layout } from '../src/veyra05/scenes';
 import { setActiveLayout } from '../src/game/world';
 import { tick, type Input } from '../src/game/sim';
+import { validate } from '../src/game/persist';
 
 const NOW = 1_800_000_000_000;
 const NO_BUILD: number[] = [T.DEEP, T.SHALLOW, T.RIVER, T.CLIFF, T.PWALL, T.LAVA, T.FLOOR, T.ICE, T.ROAD, T.BRIDGE];
@@ -25,13 +26,14 @@ function scene(id: QaPresetId) {
 const qaEntities = (r: RunState) => Object.values(r.entities).filter(e => e.id.startsWith('qa'));
 const tileOf = (v: number) => Math.floor(v / TILE);
 
-/** Tiles the player can walk to (4-neighbour flood over the engine's block grid, 40 tiles out). */
+/** Tiles the player can reach by opening the cabin door, then walking (4-neighbour flood over the block grid). */
 function walkable(r: RunState): Set<number> {
   const sx = tileOf(r.player.x), sy = tileOf(r.player.y);
+  const doors = new Set(Object.values(r.entities).filter(e => e.kind === 'struct' && e.type?.startsWith('door')).map(e => tileOf(e.y) * WW + tileOf(e.x)));
   const seen = new Set<number>([sy * WW + sx]); const q = [sx, sy];
   for (let i = 0; i < q.length; i += 2) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const nx = q[i] + dx, ny = q[i + 1] + dy, k = ny * WW + nx;
-    if (seen.has(k) || Math.abs(nx - sx) > 40 || Math.abs(ny - sy) > 40 || blockedAt(r, nx, ny)) continue;
+    if (seen.has(k) || Math.abs(nx - sx) > 40 || Math.abs(ny - sy) > 40 || (!doors.has(k) && blockedAt(r, nx, ny))) continue;
     seen.add(k); q.push(nx, ny);
   }
   return seen;
@@ -53,6 +55,11 @@ describe('QA Lab scenes run on VEYRA', () => {
         expect(r.qaUsed).toBe(true);
         expect(blockedAt(r, tileOf(r.player.x), tileOf(r.player.y))).toBe(false);
       });
+
+      it('creates a state that passes the real save validator', () => {
+        const { gs } = scene(preset.id);
+        expect(validate(gs), `QA preset ${preset.id} must be serializable`).not.toBeNull();
+      }, 30_000);
 
       it('stages every structure on ground the placement rule accepts, one object per tile', () => {
         const { r } = scene(preset.id);
@@ -105,6 +112,13 @@ describe('QA Lab scenes run on VEYRA', () => {
     const { r } = scene('industry');
     const queued = qaEntities(r).filter(e => e.station && e.station.queue.length > 0).map(e => e.type).sort();
     expect(queued).toEqual(['furnace', 'refinery', 'research']);
+  });
+
+  it('places the survival test player inside the furnished home', () => {
+    for (const id of ['full_gear', 'industry', 'offline_return'] as const) {
+      const { r } = scene(id);
+      expect(isSheltered(r, r.player.x, r.player.y), id).toBe(true);
+    }
   });
 
   it('the Elder scene stages a Primordial of VEYRA, and the lab roster is the Primordial six', () => {

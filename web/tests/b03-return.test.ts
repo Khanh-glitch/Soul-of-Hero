@@ -19,6 +19,18 @@ function fill(o:ReturnType<typeof setup>,crop:'crop'|'herb'='crop'){const {g,r,m
 import {buildOfflineReturn,captureReturnSnapshot,settleWithReturn,trackedOfflineEventCount} from '../src/game/return-report';
 
 describe('B03-C typed return report (receipt-derived, no invented rewards)', () => {
+  it('coarsens world-only catch-up after death without changing the final run clock', () => {
+    const {g,r}=setup();
+    r.player.dead=true;r.player.hp=0;
+    r.humanWorld=undefined;
+    const end=T+24*3600000;let steps=0;
+    settle(g,end,true,true,()=>{steps++;});
+    expect(r.clock.lastSimAt).toBe(end);
+    expect(r.player.dead).toBe(true);
+    expect(r.player.hp).toBe(0);
+    expect(steps).toBeLessThan(288);
+  });
+
   it('filters unrelated world receipt volume and groups repeated station outputs with a physical location', () => {
     const o=setup(),{g,bench}=o;
     const before=captureReturnSnapshot(g);

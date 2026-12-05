@@ -18,7 +18,7 @@ import { activeFloor } from '../../veyra05/floors';
 import { humanWorldPosition, playerAtSea } from '../humanworld';
 import { isVeyra05Layout } from '../../veyra05/scenes';
 import { windowOrigin } from '../../veyra05/continuity';
-import { loopLevel, machineState, play, playAll, setBeds, setEnvironment, setMood, slotStatus, stopLoops, sweepLoops } from '../audio';
+import { loopLevel, machineState, play, playAll, setBeds, setEnvironment, setMood, slotStatus, stopLoops, sweepLoops, synthLoopLevel } from '../audio';
 import { creatureSlot, receiptHasRoute, receiptRoute, type ItemClass, type RouteCtx } from './route';
 
 // --- item and structure families (by name: the catalog has no "material" field) ---------------------------------
@@ -305,7 +305,11 @@ export function watchFast(r: RunState, w: WatchState): void {
   const top = BAL.motorbike.roadSpeed as number;
   loopLevel('bike.idle', 'loop.bike.idle', riding && speed < 10 ? 1 : 0, undefined, 1, 0.15);
   loopLevel('bike.run', 'loop.bike.run', riding && speed >= 10 ? Math.min(1, 0.55 + speed / top) : 0, undefined, 0.8 + Math.min(1, speed / top) * 0.7, 0.15);
-  loopLevel('cart', 'loop.cart', p.pulling && !riding && speed > 6 ? Math.min(1, 0.4 + speed / 90) : 0, undefined, 0.9 + Math.min(1, speed / 90) * 0.25, 0.12);
+  const cartLevel = p.pulling && !riding && speed > 6 ? Math.min(1, 0.4 + speed / 90) : 0;
+  const cartRate = 0.9 + Math.min(1, speed / 90) * 0.25;
+  const cartFile = loopLevel('cart', 'loop.cart', cartLevel, undefined, cartRate, 0.12);
+  // File samples own the loop when present/arriving; otherwise use the quiet procedural wheel and axle bed.
+  synthLoopLevel('cart', 'cart', cartFile ? 0 : cartLevel, cartRate, 0.12);
   const frail = !p.dead && p.hp < LOW.hp ? (LOW.hp - p.hp) / LOW.hp : 0;
   loopLevel('heartbeat', 'loop.heartbeat', frail > 0 ? 0.45 + frail * 0.55 : 0, undefined, 1 + frail * 0.35, 0.3);
   if (w.active !== p.active) { if (w.active >= 0 && w.runId === r.id) play('ui.hotbar'); w.active = p.active; }

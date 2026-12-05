@@ -96,7 +96,7 @@ export const FIELD_NOTES: FieldNoteDef[] = [
     category: 'shelter',
     title: 'Cold & Exposure',
     keyHint: '1–8 · C · B · I',
-    body: 'Warmth is falling. Select a Campfire pack on the Quickbar and left-click nearby ground; craft one in [C] > Deploy. Build Walls + Roof [B] or equip warm gear [I].',
+    body: "Warmth is falling. If you still need wood or stone, stand close and aim at a tree trunk or boulder before left-clicking to gather. If you don't have a Campfire, craft one in [C] > Deploy; select it on Quickbar 1–8, then left-click nearby ground. Build Walls + Roof [B] or equip warm gear [I].",
     priority: 86,
     when: ({ r, now }) => {
       const dtm = dayTime(r, now);
@@ -182,7 +182,7 @@ export const FIELD_NOTES: FieldNoteDef[] = [
     category: 'survival',
     title: 'First Landfall',
     keyHint: 'WASD · LMB · E',
-    body: 'No quests here — choose your own survival path. Move with WASD, swing LMB to gather timber/berries, E to interact or drink.',
+    body: 'No quests here — choose your own survival path. Move with WASD. Trees give Wood, boulders Stone and bushes Fiber; aim at the trunk or target and swing LMB with your Stone Axe. Press E to interact or drink.',
     priority: 40,
     when: ({ hrs, actions, r }) => hrs < 0.25 && !actions.has('harvested') && !r.receipts.some(rc => rc.kind === 'harvest' || rc.kind === 'craft.hand'),
     autoResolve: ({ actions, r }) => actions.has('harvested') || r.receipts.some(rc => rc.kind === 'harvest' || rc.kind === 'craft.hand'),
@@ -201,7 +201,7 @@ export const FIELD_REFERENCE_GROUPS: { title: string; items: [string, string][] 
 export const FIELD_NOTES_VI: Record<string, { title: string; body: string }> = {
   death_bag: { title: 'Lấy lại đồ đã rơi', body: 'Túi đồ lúc chết gần nhất được đánh dấu trên Field Chart [M]. Chuẩn bị thức ăn và dụng cụ trước khi quay lại lấy.' },
   overloaded_pack: { title: 'Balo quá nặng', body: 'Mang quá giới hạn sẽ đi chậm. Bỏ bớt đồ, cất vào Chest [B], hoặc kéo bằng Cart [F].' },
-  cold_night_shelter: { title: 'Lạnh và phơi sương', body: 'Thân nhiệt đang giảm. Chọn gói Campfire trên thanh nhanh rồi nhấp chuột trái vào đất gần bạn; chế tại [C] > Deploy. Dựng tường và mái [B] hoặc mặc đồ ấm [I].' },
+  cold_night_shelter: { title: 'Lạnh và phơi sương', body: 'Thân nhiệt đang giảm. Nếu còn thiếu gỗ hoặc đá, hãy đứng gần, ngắm vào thân cây hoặc tảng đá rồi nhấp chuột trái để thu hoạch. Nếu chưa có Campfire, hãy chế tại [C] > Deploy; chọn nó trên thanh nhanh 1–8 rồi nhấp chuột trái vào đất gần bạn. Dựng tường và mái [B] hoặc mặc đồ ấm [I].' },
   hunger_thirst: { title: 'Đói và khát', body: 'Chọn thức ăn hoặc bình nước trên thanh nhanh 1–8 rồi nhấp chuột trái để dùng, hoặc bấm E cạnh nước sông ngọt.' },
   worn_tool: { title: 'Dụng cụ hoặc vũ khí mòn', body: 'Một dụng cụ đang mang sắp hỏng hoặc đã hỏng. Chế cái mới [C] hoặc sửa tại Workbench [E] bằng vật liệu ghi sẵn.' },
   spirit_blink: { title: 'Điểm đến của Spirit Blink', body: 'Chiêu đặc trưng của Spirit Core cần điểm đáp đã đánh dấu: mở Field Chart [M], chọn nền trống an toàn, rồi giữ và thả E.' },
@@ -209,7 +209,7 @@ export const FIELD_NOTES_VI: Record<string, { title: string; body: string }> = {
   ragnarok_final: { title: 'Ragnarok · 72 giờ cuối', body: 'Các hầm niêm phong đã mở và các Elder thức dậy. Cất xu Ragnarok vào Escrow Chest hoặc tới Evacuation Beacon.' },
   base_and_cabinet: { title: 'Lãnh thổ và trạm', body: 'Bấm [E] vào trạm để nạp nhiên liệu hoặc xếp việc. Giữ Territory Cabinet luôn có vật liệu để tường không mục; V để sửa.' },
   pack_and_craft: { title: 'Balo, thanh nhanh và chế tạo', body: 'Mở bảng Nhân vật [I / C] để chế dụng cụ, xem chỉ số, hoặc kéo đồ lên thanh nhanh 1–8. Sắp xếp balo không đụng tới ô 1–8.' },
-  first_landfall: { title: 'Lần đầu đặt chân', body: 'Ở đây không có nhiệm vụ bắt buộc — tự chọn cách sinh tồn của bạn. Đi bằng WASD, vung chuột trái để lấy gỗ/quả, E để tương tác hoặc uống.' },
+  first_landfall: { title: 'Lần đầu đặt chân', body: 'Không có nhiệm vụ nào — bạn tự chọn cách sống sót. Đi bằng WASD. Cây cho Gỗ, tảng đá cho Đá, bụi cây cho Sợi; ngắm vào thân cây hoặc mục tiêu rồi vung Rìu đá bằng chuột trái. Nhấn E để tương tác hoặc uống nước.' },
 };
 export const FIELD_REFERENCE_VI: { title: string; items: string[] }[] = [
   { title: 'Di chuyển và hành động', items: ['Di chuyển', 'Vung dụng cụ / Tấn công / Dùng', 'Lăn né', 'Tương tác / Uống / Mở', 'Kéo Cart / Lên hoặc xuống xe'] },

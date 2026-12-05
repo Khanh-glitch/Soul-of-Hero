@@ -322,7 +322,7 @@ Active & Seen ( => Đang hiện & đã xem (
 Reactive survival notes — no quests or orders. Dismiss notes you know or restore them anytime. => Ghi chú hiện theo tình huống — không có nhiệm vụ hay mệnh lệnh. Bỏ qua ghi chú bạn đã biết, muốn hiện lại lúc nào cũng được.
 anytime to open or close Field Notes. => bất cứ lúc nào để mở hoặc đóng Ghi chú.
 appear naturally when relevant (night cold, worn gear, Cores, Ragnarok, etc.). => tự hiện ra khi cần (đêm lạnh, đồ mòn, Core, Ragnarok…).
-No quests here — choose your own survival path. Move with WASD, swing LMB to gather timber/berries, E to interact or drink. => Không có nhiệm vụ nào — bạn tự chọn cách sống sót. Đi bằng WASD, bấm chuột trái để chặt gỗ, hái quả, nhấn E để tương tác hoặc uống nước.
+No quests here — choose your own survival path. Move with WASD. Trees give Wood, boulders Stone and bushes Fiber; aim at the trunk or target and swing LMB with your Stone Axe. Press E to interact or drink. => Không có nhiệm vụ nào — bạn tự chọn cách sống sót. Đi bằng WASD. Cây cho Gỗ, tảng đá cho Đá, bụi cây cho Sợi; ngắm vào thân cây hoặc mục tiêu rồi vung Rìu đá bằng chuột trái. Nhấn E để tương tác hoặc uống nước.
 Open Survivor [I / C] to craft tools, inspect stats, or drag items onto Quickbar 1–8. Backpack sorts keep 1–8 safe. => Mở bảng Nhân vật [I / C] để chế công cụ, xem chỉ số, hoặc kéo đồ lên thanh nhanh 1–8. Xếp ba lô không đụng tới ô 1–8.
 Swing LMB at a tree, boulder or bush. Your Stone Axe works all three. => Bấm chuột trái vào cây, tảng đá hoặc bụi rậm. Stone Axe dùng được cho cả ba.
 E beside river water, or use food from Quickbar 1–8. => Nhấn E cạnh nước sông, hoặc dùng đồ ăn trên thanh nhanh 1–8.
@@ -1430,7 +1430,7 @@ Map => Bản đồ
 Basement {n} => Tầng hầm {1}
 # --- field notes and the key reference, same wording as the Notes panel
 Cold & Exposure => Lạnh và phơi sương
-Warmth is falling. Select a Campfire pack on the Quickbar and left-click nearby ground; craft one in [C] > Deploy. Build Walls + Roof [B] or equip warm gear [I]. => Thân nhiệt đang giảm. Chọn gói Campfire trên thanh nhanh rồi nhấp chuột trái vào đất gần bạn; chế tại [C] > Deploy. Dựng tường và mái [B] hoặc mặc đồ ấm [I].
+Warmth is falling. If you still need wood or stone, stand close and aim at a tree trunk or boulder before left-clicking to gather. If you don't have a Campfire, craft one in [C] > Deploy; select it on Quickbar 1–8, then left-click nearby ground. Build Walls + Roof [B] or equip warm gear [I]. => Thân nhiệt đang giảm. Nếu còn thiếu gỗ hoặc đá, hãy đứng gần, ngắm vào thân cây hoặc tảng đá rồi nhấp chuột trái để thu hoạch. Nếu chưa có Campfire, hãy chế tại [C] > Deploy; chọn nó trên thanh nhanh 1–8 rồi nhấp chuột trái vào đất gần bạn. Dựng tường và mái [B] hoặc mặc đồ ấm [I].
 Hunger & Thirst => Đói và khát
 Select food or a water flask on Quickbar 1–8 and left-click to consume, or press E beside fresh river water. => Chọn thức ăn hoặc bình nước trên thanh nhanh 1–8 rồi nhấp chuột trái để dùng, hoặc bấm E cạnh nước sông ngọt.
 Worn Tool or Weapon => Dụng cụ hoặc vũ khí mòn

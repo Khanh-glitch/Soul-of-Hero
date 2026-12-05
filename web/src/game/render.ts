@@ -19,6 +19,7 @@ import { drawArchitecturalBuilding } from '../veyra05/building-art';
 import { onVeyraWindowShift, windowOrigin } from '../veyra05/continuity';
 import * as life from '../veyra05/living/life';
 import { oakArt, pineArt, palmArt, willowArt, rockArt, bushArt, type TreeArt } from '../veyra05/living/flora';
+import { treeCanopyCoversPlayer } from './tree-visibility';
 import { effTile, sourceAt, darkness, weatherAt, isRagnarok, entsAt, buildReason, C, roofRoom, clearPhysicalLine, irSensorVisual,workLightPowered } from './engine';
 import { airdropView } from './airdrop';
 import { lootSpriteKey } from './loot-ecology';
@@ -328,7 +329,14 @@ export function draw(g: CanvasRenderingContext2D, gs: GameState, now: number, dt
     const s = sourceAt(r, tx, ty, now); if (!s) continue; if (life.undergroundHides(r, tx * 16 + 8, ty * 16 + 8)) continue; if (s.stock <= 0 && entsAt(r, tx, ty).length) continue; list.push({ y: ty * 16 + 14, f: () => drawSource(g, r, s, tx, ty, time, p) });
   }
   for (const e of ents) { if (e.x < cx - 40 || e.x > cx + viewW + 40 || e.y < cy - 20 || e.y > cy + viewH + 60) continue; if (e.kind === 'struct' && ['floor', 'roof'].includes(STRUCTS[e.type!].layer)) continue; if (e.type === 'garden' || e.type === 'spikes') continue; list.push({ y: e.y + (e.kind === 'drop' ? -2 : e.edge === 'n' ? 3 : 6), f: () => drawEntity(g, r, e, time, now) }); }
-  for(const q of r.natureTrees||[]){const x=q.tx*TILE,y=q.ty*TILE;if(!life.undergroundHides(r,x+8,y+8)&&x>=cx-32&&x<cx+viewW+32&&y>=cy-32&&y<cy+viewH+32)list.push({y:y+14,f:()=>{const ta=LIVING_TREES.oak[(q.tx+q.ty)%LIVING_TREES.oak.length];life.drawLivingTree(g,ta,x+8,y+16,q.tx*7+q.ty,1,false);}});}
+  for (const q of r.natureTrees || []) {
+    const x = q.tx * TILE, y = q.ty * TILE;
+    if (life.undergroundHides(r, x + 8, y + 8) || x < cx - 32 || x >= cx + viewW + 32 || y < cy - 32 || y >= cy + viewH + 32) continue;
+    list.push({ y: y + 14, f: () => {
+      const ta = LIVING_TREES.oak[(q.tx + q.ty) % LIVING_TREES.oak.length], baseX = x + 8, baseY = y + 16;
+      life.drawLivingTree(g, ta, baseX, baseY, q.tx * 7 + q.ty, treeCanopyCoversPlayer(p, baseX, baseY, ta.spr.width, ta.spr.height) ? 0.5 : 1, false);
+    } });
+  }
   for (const m of r.creatures) { if (((m as any).floor ?? 0) !== activeFloor(r)) continue; if (life.undergroundHides(r, m.x, m.y)) continue; if (m.x < cx - 40 || m.x > cx + viewW + 40 || m.y < cy - 40 || m.y > cy + viewH + 60) continue; list.push({ y: m.y + 4, f: () => drawCreature(g, r, m, time, now) }); }
   // Humans — projected from the authoritative HumanWorld ledger, drawn once per actor.
   if (r.humanWorld) {
@@ -425,9 +433,12 @@ function drawSource(g: CanvasRenderingContext2D, r: RunState, s: NonNullable<Ret
     const burning = !!(s.fire && s.fire > r.clock.simMs);
     const living = LIVING_TREES[art];
     const ox = X + 8 - 12 + jx + ((hash2(tx, ty, 9) * 3) | 0) - 1, oy = Y + 16 - 32;
-    const covers = p.x > ox - 2 && p.x < ox + 26 && p.y > Y - 26 && p.y < Y + 6;
-    if (living) { const ta = living[v % living.length]; shadow(g, X + 8, Y + 14, 5); life.drawLivingTree(g, ta, X + 8 + jx + ((hash2(tx, ty, 9) * 3) | 0) - 1, Y + 16, tx * 13 + ty * 7, covers ? 0.5 : 1, burning); }
-    else { const arr = A.src[art]; const spr = arr[v % arr.length]; shadow(g, X + 8, Y + 14, 8); if (covers) g.globalAlpha = 0.5; g.drawImage(spr, ox, oy); g.globalAlpha = 1; }
+    if (living) {
+      const ta = living[v % living.length], baseX = X + 8 + jx + ((hash2(tx, ty, 9) * 3) | 0) - 1, baseY = Y + 16;
+      shadow(g, X + 8, Y + 14, 5);
+      life.drawLivingTree(g, ta, baseX, baseY, tx * 13 + ty * 7, treeCanopyCoversPlayer(p, baseX, baseY, ta.spr.width, ta.spr.height) ? 0.5 : 1, burning);
+    }
+    else { const covers = p.x > ox - 2 && p.x < ox + 26 && p.y > Y - 26 && p.y < Y + 6; const arr = A.src[art]; const spr = arr[v % arr.length]; shadow(g, X + 8, Y + 14, 8); if (covers) g.globalAlpha = 0.5; g.drawImage(spr, ox, oy); g.globalAlpha = 1; }
     if (s.fire && s.fire > r.clock.simMs) { for (let i = 0; i < 3; i++) { const fx0 = ox + 6 + hash2(i, Math.floor(time / 90), tx) * 12, fy0 = oy + 6 + hash2(i, Math.floor(time / 90), ty) * 16; g.fillStyle = i % 2 ? '#ffb040' : '#ff6a1e'; g.fillRect(fx0 | 0, fy0 | 0, 2, 3); g.fillStyle = '#fff0a0'; g.fillRect(fx0 | 0, (fy0 | 0) + 1, 1, 1); } if (Math.random() < 0.3) add({ x: ox + 12, y: oy + 8, vx: (Math.random() - 0.5) * 10, vy: -20, col: '#5a4a4a', max: 1200, s: 2, g: -5 }); }
     return;
   }

@@ -2014,7 +2014,11 @@ export function settle(gs: GameState, now: number, silent = false, interruptTran
     const atSea = playerAtSea(r);
     const slotMs = BAL.weather.slotMinutes * 60000;
     const nextWeather = r.startedAt - r.qaOffset + (Math.floor((t - r.startedAt + r.qaOffset) / slotMs) + 1) * slotMs;
-    let dtMs = Math.min(60000, end - t, nextWeather - t, seasonBoundaryAt(r, t));
+    // Once the body is already dead there are no player vitals to integrate per minute.
+    // advanceWorld still owns and splits at every world boundary (weather, fire, territory,
+    // production, residents, etc.); keep the outer minute cap only while player state can change.
+    const deadBodyCanBatch = p.dead && !r.rest;
+    let dtMs = Math.min(deadBodyCanBatch ? end - t : 60000, end - t, nextWeather - t, seasonBoundaryAt(r, t));
     if (pending.length && frames < 2400) dtMs = Math.min(dtMs, 50);
     // R5-SIM2: bounded defense contact window — a ready, supplied turret that can legally see a target,
     // or any player arrow committed at logout (including a declared spell projectile still counting down),

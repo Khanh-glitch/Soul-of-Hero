@@ -285,7 +285,7 @@ s('swing.fist', 'fx', 2, 3, '80–180 ms', { borrow: 'swing.heavy', cd: 120, pit
   'Đấm tay không.', 'Vệt gió ngắn, nhẹ.');
 s('swing.torch', 'fx', 3, 3, '150–300 ms', { borrow: 'swing.heavy', cd: 120, kw: ['torch', 'flame', 'fire', 'whoosh'] },
   'Vung đuốc, đèn.', 'Lửa phần phật theo đà vung.');
-s('swing.bow.draw', 'fx', 2, 2, '250–450 ms', { cd: 200, vol: 0.6, kw: ['bow', 'draw', 'stretch', 'pull'] },
+s('swing.bow.draw', 'fx', 2, 2, '250–450 ms', { synth: 'bowDraw', cd: 200, vol: 0.6, kw: ['bow', 'draw', 'stretch', 'pull'] },
   'Kéo dây cung.', 'Dây và gỗ căng ra.');
 s('swing.bow.shot', 'fx', 1, 3, '120–250 ms', { synth: 'bowshot', cd: 100, kw: ['bow', 'arrow', 'release', 'shoot', 'twang'] },
   'Buông tên.', 'Dây bật, tên xé gió.');
@@ -354,7 +354,7 @@ export const CREATURE_FAMILIES: Record<string, { name: string; voice: string; te
 };
 s('cr.tell', 'fx', 1, 2, '100–250 ms', { synth: 'tell', cd: 120, vol: 0.7, kw: ['alert', 'warning', 'exclaim', 'notice'] },
   'Một sinh vật sắp ra đòn (dấu báo trên đầu), khi loài đó chưa có tiếng riêng.', 'Một tiếng báo ngắn, đanh, nghe là biết phải né.');
-s('cr.hurt', 'fx', 2, 3, '150–300 ms', { cd: 200, vol: 0.6, pitch: 0.1, kw: ['creature', 'hurt', 'yelp', 'squeal'] },
+s('cr.hurt', 'fx', 2, 3, '150–300 ms', { synth: 'creatureHurt', cd: 200, vol: 0.6, pitch: 0.1, kw: ['creature', 'hurt', 'yelp', 'squeal'] },
   'Sinh vật trúng đòn (một nửa số lần), khi loài đó chưa có tiếng riêng.', 'Tiếng kêu đau ngắn của thú.');
 s('cr.die', 'fx', 1, 3, '300–700 ms', { synth: 'mdeath', cd: 150, vol: 0.8, pitch: 0.08, kw: ['death', 'die', 'creature', 'monster'] },
   'Sinh vật chết, khi loài đó chưa có tiếng riêng.', 'Tiếng kêu tắt dần rồi thân đổ xuống.');
@@ -665,7 +665,7 @@ s('npc.threaten', 'receipt', 3, 2, '300–600 ms', { borrow: 'npc.talk', cd: 500
   'Đe dọa một người.', 'Quát ngắn, người kia giật mình.');
 s('npc.aid', 'receipt', 2, 1, '400–800 ms', { borrow: 'player.heal', cd: 500, kw: ['bandage', 'aid', 'help', 'heal'] },
   'Cứu chữa một người bị thương.', 'Quấn băng, người kia thở ra.');
-s('npc.down', 'receipt', 2, 2, '400–800 ms', { bus: 'combat', cd: 1000, spatial: true, kw: ['scream', 'fall', 'cry', 'help'] },
+s('npc.down', 'receipt', 2, 2, '400–800 ms', { synth: 'npcFall', bus: 'combat', cd: 1000, spatial: true, kw: ['scream', 'fall', 'cry', 'help'] },
   'Một người ở gần gục xuống hoặc chết.', 'Tiếng kêu ngắn rồi thân đổ.');
 
 // ---------------------------------------------------------------------------
@@ -686,7 +686,8 @@ const AMB: [string, 1 | 2 | 3, number, string, string, string, string[]][] = [
   ['rag', 1, 4, '2–5 s', 'Trong Ragnarok.', 'Đất nứt xa, tiếng sụp đổ vọng về.', ['rumble', 'quake', 'collapse', 'doom']],
 ];
 for (const [k, prio, n, len, when, sound, kw] of AMB) {
-  s(`amb.${k}`, 'watch', prio, n, len, { cd: 3000, vol: 0.5, pitch: 0.08, range: 520, kw }, when, sound);
+  const synth: Record<string, string> = { owl: 'owlCall', howl: 'distantHowl', frog: 'frogCall', gull: 'gullCall' };
+  s(`amb.${k}`, 'watch', prio, n, len, { synth: synth[k], cd: 3000, vol: 0.5, pitch: 0.08, range: 520, kw }, when, sound);
 }
 s('amb.rain.start', 'fx', 2, 1, '2–4 s', { cd: 20000, spatial: false, vol: 0.5, kw: ['rain', 'start', 'drops', 'begin'] },
   'Trời chuyển mưa.', 'Vài hạt mưa đầu rơi lộp độp, dày dần.');
@@ -737,7 +738,7 @@ const LOOP: [string, 1 | 2 | 3, string, string, string[], Opt][] = [
   ['wildfire', 2, 'Có cây hoặc cỏ đang cháy trong tầm nhìn.', 'Đám cháy lớn, gầm và nổ lách tách.', ['wildfire', 'blaze', 'burning'], { range: 600 }],
   ['bike.idle', 1, 'Đang ngồi trên xe máy, đứng yên.', 'Máy nổ không tải.', ['motorcycle', 'idle', 'engine'], { spatial: false }],
   ['bike.run', 1, 'Đang chạy xe máy; cao độ tăng theo tốc độ.', 'Máy kéo ga đều.', ['motorcycle', 'drive', 'engine', 'rev'], { spatial: false }],
-  ['cart', 2, 'Đang kéo xe và di chuyển.', 'Bánh gỗ lăn, trục kẽo kẹt.', ['cart', 'wheel', 'wagon', 'roll'], { spatial: false }],
+  ['cart', 2, 'Đang kéo xe và di chuyển.', 'Bánh gỗ lăn, trục kẽo kẹt.', ['cart', 'wheel', 'wagon', 'roll'], { synth: 'cart', spatial: false }],
   ['heartbeat', 1, 'Máu dưới 28; càng thấp càng lớn.', 'Nhịp tim trầm, đều.', ['heartbeat', 'heart', 'pulse'], { spatial: false, bus: 'ui' }],
   ['geiger', 2, 'Đứng trên đất độc hoặc phóng xạ đang trên 25.', 'Máy đo lách tách.', ['geiger', 'radiation', 'counter'], { spatial: false, bus: 'ui' }],
 ];

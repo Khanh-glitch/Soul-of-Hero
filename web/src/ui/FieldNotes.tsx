@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FIELD_NOTES, FIELD_REFERENCE_GROUPS, type FieldNoteDef, type FieldNoteStore } from '../game/field-notes';
+import { T } from '../game/i18n';
 import { Panel } from './common';
 import { Glyph } from './hud';
 
@@ -121,7 +122,10 @@ export function FieldNotesPanel({
             })}
             {unseenList.length > 0 && (
               <div className="lbl" style={{ fontSize: 8, color: 'var(--muted)', marginTop: 3 }}>
-                {unseenList.length} situational note{unseenList.length === 1 ? '' : 's'} appear naturally when relevant (night cold, worn gear, Cores, Ragnarok, etc.).
+                {T(
+                  `${unseenList.length} situational note${unseenList.length === 1 ? '' : 's'} appear naturally when relevant (night cold, worn gear, Cores, Ragnarok, etc.).`,
+                  `${unseenList.length} ghi chú tình huống tự hiện khi phù hợp (lạnh ban đêm, đồ mòn, Core, Ragnarok…).`,
+                )}
               </div>
             )}
           </div>

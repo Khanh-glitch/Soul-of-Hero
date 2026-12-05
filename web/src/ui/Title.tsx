@@ -203,7 +203,7 @@ export default function Title({
             <div className="lbl" style={{ fontSize: 10, color: 'var(--info)' }}>Secured Cash: <b>{pf.securedCash}</b> <span style={{ color: 'var(--muted)' }}>{`(+${shown.deposited} this run)`}</span></div>
             <div className="lbl" style={{ fontSize: 10, color: 'var(--brassLit)', marginTop: 2 }}>Elder Stones: <b>{shown.stones}/6</b>{shown.stones >= 6 ? ' ★ Crown of Six' : ''}</div>
             {memory.known + memory.places > 0 && <div className="lbl" data-island-memory style={{ fontSize: 10, color: '#c9b8ff', marginTop: 2 }}>{`Island Memory: ${memory.known} creatures · ${memory.places} places`}</div>}
-            <div className="lbl" style={{ fontSize: 10, color: 'var(--paper)', marginTop: 2 }}>Run Score: <b>{shown.score}</b> {shown.qa && <span className="chip" style={{ color: 'var(--warn)' }}>QA</span>} <span className="chip" style={{ color: 'var(--muted)' }} title="LOCAL/UNVERIFIED — browser-stored, not a global leaderboard">local score</span></div>
+            <div className="lbl" style={{ fontSize: 10, color: 'var(--paper)', marginTop: 2 }}>Run Score: <b>{shown.score}</b> {shown.qa && <span className="chip" style={{ color: 'var(--warn)' }}>QA</span>} <span className="chip" style={{ color: 'var(--muted)', whiteSpace: 'nowrap' }} title="LOCAL/UNVERIFIED — browser-stored, not a global leaderboard">local score</span></div>
           </div>
           <div className="console-col">
             <div className="console-h" style={{ color: 'var(--bad)', fontSize: 9 }}>Reset with the Island</div>
