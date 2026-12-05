@@ -74,6 +74,7 @@ import { directCues, standingIssues, ragnarokCinematic, eldersWakeCinematic, typ
 import { Waymark, WorldBeacon, DestinationBeacon, FlareLayer, CinematicLayer, IssueRail, findAnchor, type WaymarkMode } from './Waymark';
 import { destinationView, storeDestination } from '../game/map-atlas';
 import { JourneyLedger, useLang } from './Journey';
+import { T } from '../game/i18n';
 
 export default function Game({
   gs,
@@ -961,6 +962,14 @@ export default function Game({
   const hover = upgradeMode || repairMode || reclaim ? pickPlaced(r, mouse.current.x + Math.round(cam.x), mouse.current.y + Math.round(cam.y), editLayer, false) : undefined;
   const lockEdge=buildType==='door_powered'&&r?nearestEdge(mouse.current.x+Math.round(cam.x),mouse.current.y+Math.round(cam.y)):null,lockOn=lockEdge&&edgeAt(r!,lockEdge.tx,lockEdge.ty,lockEdge.side)?lockEdge:null;
   const placementReason=buildType?(lockOn?buildReason(gs,buildType,lockOn.tx,lockOn.ty,lockOn.side):buildReason(gs,buildType,hoverX,hoverY)):null;
+  const cabinetSite=buildType==='claim'?claimAt(r,hoverX,hoverY):null;
+  const cabinetForecast=cabinetSite?territoryForecast(r,cabinetSite):null;
+  const placementStatus=buildType?(placementReason?placeHint(placementReason):buildType==='claim'
+    ?T('Placement allowed','Có thể đặt',lang)
+    :cabinetForecast
+      ?`${T('Placement allowed','Có thể đặt',lang)} · ${T('cabinet coverage','vùng phủ Cabinet',lang)} ${cabinetForecast.funded?T('funded','đủ kinh phí',lang):T('unfunded','thiếu kinh phí',lang)}`
+      :T(`Placement allowed · unprotected, decays in ~${BAL.territory.unprotectedCollapseHours}h`,`Có thể đặt · chưa được bảo vệ, tự sụp sau khoảng ${BAL.territory.unprotectedCollapseHours} giờ`,lang)):null;
+  const placementStop=T('RMB/Esc stop','Chuột phải / Esc: hủy đặt',lang);
   const heldCash = countItem(r, 'inv', 'rcash'); const surf = SPEED_KEY[effTile(r, Math.floor(p.x / 16), Math.floor(p.y / 16))] || '';
   // ---------------- HUD ARBITRATION ----------------
   // One question per moment: what does the player need RIGHT NOW? Everything else steps back.
@@ -1092,7 +1101,7 @@ export default function Game({
       </div>}
 
       {/* build helper */}
-      {!buildMode && (buildType || reclaim || repairMode || upgradeMode) && <div className="panel absolute" style={{ left: '50%', marginLeft: -175, bottom: 38, width: 350, padding: '3px 6px', fontSize: 11, textAlign: 'center',lineHeight:1.1 }} onMouseDown={e => e.stopPropagation()}>{buildType ? <><b style={{color:'#ffd98a'}}>Place {STRUCTS[buildType].name}</b> · {(STRUCTS[buildType].item ? [[STRUCTS[buildType].item!,1] as [string,number]] : STRUCTS[buildType].cost).map(([k,q])=>`${ITEMS[k].name} ${countItem(r,'inv',k)}/${q}`).join(' · ')}<br/><span style={{color:placementReason?'#ff9a8a':'#9ae0a0'}}>{placementReason ? placeHint(placementReason) : (buildType==='claim'?'Placement allowed':claimAt(r,hoverX,hoverY)?`Placement allowed · cabinet coverage ${territoryForecast(r,claimAt(r,hoverX,hoverY)!).funded?'funded':'unfunded'}`:`Placement allowed · unprotected, decays in ~${BAL.territory.unprotectedCollapseHours}h`)} · RMB/Esc stop</span></> : <><b>{upgradeMode?'Upgrade':repairMode?'Repair':'Dismantle'}</b> · G layer: {editLayer} · RMB/Esc stop<br/>{hover ? <span>{STRUCTS[hover.type!].name} · HP {Math.ceil(hover.hp||0)}/{hover.maxHp} · {hover.owner && hover.owner!=='player'?'not owned':'owned'}{upgradeMode && STRUCTURE_UPGRADES[hover.type!] ? ` → ${STRUCTS[STRUCTURE_UPGRADES[hover.type!]].name}: ${STRUCTS[STRUCTURE_UPGRADES[hover.type!]].cost.map(([k,q])=>`${ITEMS[k].name} ${countItem(r,'inv',k)}/${q}`).join(', ')}` : ''}{repairMode ? ` · Repair: ${STRUCTS[hover.type!].cost.map(([k,q])=>`${ITEMS[k].name} ${countItem(r,'inv',k)}/${Math.max(1,Math.ceil(q/4))}`).join(', ')}` : ''}{reclaim ? ` · Refund: ${STRUCTS[hover.type!].item ? ITEMS[STRUCTS[hover.type!].item!].name : STRUCTS[hover.type!].cost.map(([k,q])=>`${ITEMS[k].name} ${Math.floor(q*BAL.economy.reclaimRefund)}`).join(', ')}` : ''}</span> : 'Point at a structure; click to act.'}</>}</div>}
+      {!buildMode && (buildType || reclaim || repairMode || upgradeMode) && <div className="panel absolute" style={{ left: '50%', marginLeft: -175, bottom: 38, width: 350, padding: '3px 6px', fontSize: 11, textAlign: 'center',lineHeight:1.1 }} onMouseDown={e => e.stopPropagation()}>{buildType ? <><b style={{color:'#ffd98a'}}>{T(`Place ${STRUCTS[buildType].name}`,`Đặt ${STRUCTS[buildType].name}`,lang)}</b> · {(STRUCTS[buildType].item ? [[STRUCTS[buildType].item!,1] as [string,number]] : STRUCTS[buildType].cost).map(([k,q])=>`${ITEMS[k].name} ${countItem(r,'inv',k)}/${q}`).join(' · ')}<br/><span style={{color:placementReason?'#ff9a8a':'#9ae0a0'}}>{placementStatus} · {placementStop}</span></> : <><b>{upgradeMode?'Upgrade':repairMode?'Repair':'Dismantle'}</b> · G layer: {editLayer} · {placementStop}<br/>{hover ? <span>{STRUCTS[hover.type!].name} · HP {Math.ceil(hover.hp||0)}/{hover.maxHp} · {hover.owner && hover.owner!=='player'?'not owned':'owned'}{upgradeMode && STRUCTURE_UPGRADES[hover.type!] ? ` → ${STRUCTS[STRUCTURE_UPGRADES[hover.type!]].name}: ${STRUCTS[STRUCTURE_UPGRADES[hover.type!]].cost.map(([k,q])=>`${ITEMS[k].name} ${countItem(r,'inv',k)}/${q}`).join(', ')}` : ''}{repairMode ? ` · Repair: ${STRUCTS[hover.type!].cost.map(([k,q])=>`${ITEMS[k].name} ${countItem(r,'inv',k)}/${Math.max(1,Math.ceil(q/4))}`).join(', ')}` : ''}{reclaim ? ` · Refund: ${STRUCTS[hover.type!].item ? ITEMS[STRUCTS[hover.type!].item!].name : STRUCTS[hover.type!].cost.map(([k,q])=>`${ITEMS[k].name} ${Math.floor(q*BAL.economy.reclaimRefund)}`).join(', ')}` : ''}</span> : 'Point at a structure; click to act.'}</>}</div>}
 
       {/* cargo + bottom-left event feed */}
       {(bike || cart) && !fullScreen && <div className="hud" style={{ left: 4, bottom: 32 }} onMouseDown={e => e.stopPropagation()}><RigStatus r={r} /></div>}
