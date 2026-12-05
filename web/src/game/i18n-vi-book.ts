@@ -1430,7 +1430,7 @@ Map => Bản đồ
 Basement {n} => Tầng hầm {1}
 # --- field notes and the key reference, same wording as the Notes panel
 Cold & Exposure => Lạnh và phơi sương
-Warmth is falling. If you still need wood or stone, stand close and aim at a tree trunk or boulder before left-clicking to gather. If you don't have a Campfire, craft one in [C] > Deploy; select it on Quickbar 1–8, then left-click nearby ground. Build Walls + Roof [B] or equip warm gear [I]. => Thân nhiệt đang giảm. Nếu còn thiếu gỗ hoặc đá, hãy đứng gần, ngắm vào thân cây hoặc tảng đá rồi nhấp chuột trái để thu hoạch. Nếu chưa có Campfire, hãy chế tại [C] > Deploy; chọn nó trên thanh nhanh 1–8 rồi nhấp chuột trái vào đất gần bạn. Dựng tường và mái [B] hoặc mặc đồ ấm [I].
+Warmth is falling. Trees give Wood; boulders give Stone. Get close, aim, left-click. Craft Campfire in [C] > Deploy, select on Quickbar 1–8, then left-click nearby ground. Save extra Wood for fuel: stand beside it, press [E], click Wood in your pack. Unlit Campfires give no warmth. Build Walls + Roof [B] or wear warm gear [I]. => Thân nhiệt đang giảm. Cây cho gỗ, đá cho đá: đứng gần, ngắm rồi nhấp chuột trái. Chế Campfire ở [C] > Deploy, chọn ô 1–8 rồi nhấp vào đất gần bạn. Chừa thêm gỗ làm nhiên liệu: đứng cạnh, nhấn [E], bấm vào gỗ trong túi. Campfire chưa cháy thì không sưởi ấm. Dựng tường và mái [B] hoặc mặc đồ ấm [I].
 Hunger & Thirst => Đói và khát
 Select food or a water flask on Quickbar 1–8 and left-click to consume, or press E beside fresh river water. => Chọn thức ăn hoặc bình nước trên thanh nhanh 1–8 rồi nhấp chuột trái để dùng, hoặc bấm E cạnh nước sông ngọt.
 Worn Tool or Weapon => Dụng cụ hoặc vũ khí mòn

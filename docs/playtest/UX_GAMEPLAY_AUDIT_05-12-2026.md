@@ -153,6 +153,15 @@
 - `NATURAL INPUT — death bag transfer`: ảnh recovery trong `evidence/acceptance-natural-deathbag-recovered.png`; routing trên map trong `evidence/acceptance-natural-deathbag-destination.png`.
 - `NATURAL INPUT — mốc tới Mossbrook Mill`: `outputs/audit-natural-near-mossbrook-mill.png` ghi lại chỉ báo 26 m ở hướng bên kia bờ sông; chưa xác định lối qua và không tuyên bố đã tới/khám phá điểm đến.
 
+## Follow-up playtest: Fresh Start snow Explorer
+
+- **Natural input, Day 1:** Từ Fresh Start QA ở tuyết, người chơi thu tổng cộng 5 Wood + 4 Stone, chế Campfire (5 Wood + 3 Stone), chọn quickbar, thấy preview đỏ ngoài tầm và đặt một click khi hợp lệ. Do công thức dùng hết 5 Wood, Campfire mới đặt không có nhiên liệu; panel báo 0 giây, thân nhiệt 19 và HUD cảnh báo lạnh. Ở 16:28, menu dự báo không có shelter, khát là giới hạn gần nhất và thời gian sống ước tính khoảng 10 giờ. Đây là trạng thái lấy từ input thật trong Day 1.
+- **Root cause và fix:** Ghi chú lạnh trước đó dạy chế/đặt nhưng không nhắc dành gỗ làm nhiên liệu hoặc cách nạp. Thêm một bước ngắn: chừa Wood, đứng cạnh, nhấn [E], bấm Wood trong túi; nêu rõ Campfire chưa cháy không sưởi. `FieldNoteCard` và sổ Field Notes cũng render thẳng English source, khiến phrasebook chỉ dịch rời rạc; chuyển sang dùng `FIELD_NOTES_VI` đầy đủ qua `T()` ở card lẫn journal. Rút ngắn câu để card không đè quickbar.
+- **Replay UI sau fix:** Trong QA Fresh Start Day 1, sau khi thân nhiệt giảm còn 56, card hiện đầy đủ tiếng Việt với các bước thu thập → chế → đặt → nạp; ở 51/100 ảnh xác nhận card gọn, không chạm quickbar. Unit test kiểm tra render cả tiếng Anh/Việt.
+- **Engine settlement +14 ngày:** Sau checkpoint Day 1 16:28, Worker chạy đủ 336 giờ trong **55 phút 54 giây**; progress ở mốc 99% đã dựng **1.074 world regions**. Nhật ký kết thúc “Bị Ragnarok nuốt chửng”, 0 tiền cất, 0/6 Elder Stones, 0 QA points; toàn bộ đồ của run QA bị mất. Đây là offline settlement trên engine thật, không phải 14 ngày input tay hoặc dự báo người chơi sống đủ 14 ngày.
+- **Bằng chứng:** `evidence/acceptance-explorer-run2-day1-cold.png` (ghi chú trước sửa), `evidence/acceptance-explorer-run2-day1-post-placement.png` (Campfire rỗng, nhiệt 19), `evidence/acceptance-explorer-run2-day1-cold-guidance-afterfix.png` (card Việt sau sửa, không che quickbar), `evidence/acceptance-explorer-run2-day1-field-notes-journal-afterfix.png` (sổ Field Notes Việt), `evidence/acceptance-explorer-run2-day14-result.png` (kết thúc Day 14).
+- **Regression sau sửa:** `tests/field-notes-guidance.test.ts` **6/6**; `npm run typecheck:tests` và `npm run build` đạt. Build giữ các cảnh báo đã biết về chunk lớn và import tĩnh/động trùng.
+
 ## Regression và việc còn lại trước production
 
 1. Hoàn tất một run 14 ngày có thao tác chủ động xuyên nhiều ngày (gatherer, builder, combat/explorer và economy/automation). Đã có nhiều nhánh chơi tay Day 1, một lượt chơi tay→settlement đến Day 14, cùng stress test 336h offline; các lượt này chưa thay thế run nhiều ngày có input chủ động và checkpoint hằng ngày.

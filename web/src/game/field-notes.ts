@@ -96,7 +96,7 @@ export const FIELD_NOTES: FieldNoteDef[] = [
     category: 'shelter',
     title: 'Cold & Exposure',
     keyHint: '1–8 · C · B · I',
-    body: "Warmth is falling. If you still need wood or stone, stand close and aim at a tree trunk or boulder before left-clicking to gather. If you don't have a Campfire, craft one in [C] > Deploy; select it on Quickbar 1–8, then left-click nearby ground. Build Walls + Roof [B] or equip warm gear [I].",
+    body: "Warmth is falling. Trees give Wood; boulders give Stone. Get close, aim, left-click. Craft Campfire in [C] > Deploy, select on Quickbar 1–8, then left-click nearby ground. Save extra Wood for fuel: stand beside it, press [E], click Wood in your pack. Unlit Campfires give no warmth. Build Walls + Roof [B] or wear warm gear [I].",
     priority: 86,
     when: ({ r, now }) => {
       const dtm = dayTime(r, now);
@@ -201,7 +201,7 @@ export const FIELD_REFERENCE_GROUPS: { title: string; items: [string, string][] 
 export const FIELD_NOTES_VI: Record<string, { title: string; body: string }> = {
   death_bag: { title: 'Lấy lại đồ đã rơi', body: 'Túi đồ lúc chết gần nhất được đánh dấu trên Field Chart [M]. Chuẩn bị thức ăn và dụng cụ trước khi quay lại lấy.' },
   overloaded_pack: { title: 'Balo quá nặng', body: 'Mang quá giới hạn sẽ đi chậm. Bỏ bớt đồ, cất vào Chest [B], hoặc kéo bằng Cart [F].' },
-  cold_night_shelter: { title: 'Lạnh và phơi sương', body: 'Thân nhiệt đang giảm. Nếu còn thiếu gỗ hoặc đá, hãy đứng gần, ngắm vào thân cây hoặc tảng đá rồi nhấp chuột trái để thu hoạch. Nếu chưa có Campfire, hãy chế tại [C] > Deploy; chọn nó trên thanh nhanh 1–8 rồi nhấp chuột trái vào đất gần bạn. Dựng tường và mái [B] hoặc mặc đồ ấm [I].' },
+  cold_night_shelter: { title: 'Lạnh và phơi sương', body: 'Thân nhiệt đang giảm. Cây cho gỗ, đá cho đá: đứng gần, ngắm rồi nhấp chuột trái. Chế Campfire ở [C] > Deploy, chọn ô 1–8 rồi nhấp vào đất gần bạn. Chừa thêm gỗ làm nhiên liệu: đứng cạnh, nhấn [E], bấm vào gỗ trong túi. Campfire chưa cháy thì không sưởi ấm. Dựng tường và mái [B] hoặc mặc đồ ấm [I].' },
   hunger_thirst: { title: 'Đói và khát', body: 'Chọn thức ăn hoặc bình nước trên thanh nhanh 1–8 rồi nhấp chuột trái để dùng, hoặc bấm E cạnh nước sông ngọt.' },
   worn_tool: { title: 'Dụng cụ hoặc vũ khí mòn', body: 'Một dụng cụ đang mang sắp hỏng hoặc đã hỏng. Chế cái mới [C] hoặc sửa tại Workbench [E] bằng vật liệu ghi sẵn.' },
   spirit_blink: { title: 'Điểm đến của Spirit Blink', body: 'Chiêu đặc trưng của Spirit Core cần điểm đáp đã đánh dấu: mở Field Chart [M], chọn nền trống an toàn, rồi giữ và thả E.' },

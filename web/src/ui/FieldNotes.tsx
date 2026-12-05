@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FIELD_NOTES, FIELD_REFERENCE_GROUPS, type FieldNoteDef, type FieldNoteStore } from '../game/field-notes';
+import { FIELD_NOTES, FIELD_NOTES_VI, FIELD_REFERENCE_GROUPS, type FieldNoteDef, type FieldNoteStore } from '../game/field-notes';
 import { T } from '../game/i18n';
 import { Panel } from './common';
 import { Glyph } from './hud';
@@ -11,6 +11,14 @@ const CAT_COLOR: Record<FieldNoteDef['category'], string> = {
   combat: 'var(--info)',
   expedition: '#d99bff',
 };
+
+function localizedNote(note: FieldNoteDef) {
+  const vi = FIELD_NOTES_VI[note.id];
+  return {
+    title: T(note.title, vi?.title ?? note.title),
+    body: T(note.body, vi?.body ?? note.body),
+  };
+}
 
 /** Compact interactive contextual guidance card docked cleanly on the right HUD rail. */
 export function FieldNoteCard({
@@ -26,6 +34,7 @@ export function FieldNoteCard({
   onMute: () => void;
   onAction?: () => void;
 }) {
+  const copy = localizedNote(note);
   return (
     <div
       className="plate field-note-card fadein"
@@ -35,12 +44,12 @@ export function FieldNoteCard({
     >
       <div className="field-note-card__head">
         <Glyph k="eye" c={CAT_COLOR[note.category]} s={7} />
-        <b style={{ color: CAT_COLOR[note.category] }}>{note.title}</b>
+        <b style={{ color: CAT_COLOR[note.category] }}>{copy.title}</b>
         <span className="key" style={{ marginLeft: 'auto', marginRight: 0 }}>{note.keyHint}</span>
       </div>
-      <div className="field-note-card__body">{note.body}</div>
+      <div className="field-note-card__body">{copy.body}</div>
       <div className="field-note-card__actions">
-        {onAction && <button className="btn sm gold" onClick={onAction} aria-label={`Open relevant action for ${note.title}`}>{note.keyHint.includes('M') ? 'Open Map' : 'Open Pack'}</button>}
+        {onAction && <button className="btn sm gold" onClick={onAction} aria-label={T(`Open relevant action for ${note.title}`, `Mở thao tác phù hợp: ${copy.title}`)}>{note.keyHint.includes('M') ? 'Open Map' : 'Open Pack'}</button>}
         <button className="btn sm" onClick={() => onDismiss(note.id)}>Got it</button>
         <button className="btn sm ghost" onClick={onOpenJournal} title="Open Field Notes Journal [N]">Notes [N]</button>
         <button className="btn sm ghost" onClick={onMute} title="Pause live contextual notes (always accessible in N)">Mute</button>
@@ -101,6 +110,7 @@ export function FieldNotesPanel({
               Reactive survival notes — no quests or orders. Dismiss notes you know or restore them anytime.
             </div>
             {triggeredList.map(n => {
+              const copy = localizedNote(n);
               const isDismissed = store.dismissed.includes(n.id);
               const isResolved = store.resolved.includes(n.id);
               const isNow = matchingIds.has(n.id);
@@ -109,14 +119,14 @@ export function FieldNotesPanel({
               return (
                 <div key={n.id} className="fn-row" style={{ borderLeftColor: CAT_COLOR[n.category], opacity: isDismissed ? 0.72 : 1 }}>
                   <div className="fn-row__head">
-                    <b style={{ color: CAT_COLOR[n.category] }}>{n.title}</b>
+                    <b style={{ color: CAT_COLOR[n.category] }}>{copy.title}</b>
                     <span className="key">{n.keyHint}</span>
                     <span className="chip" style={{ color: statusCol, marginLeft: 'auto' }}>{status}</span>
                     {isDismissed
                       ? <button className="btn sm ghost" onClick={() => onRestore(n.id)}>Show again</button>
                       : <button className="btn sm ghost" onClick={() => onDismiss(n.id)}>Dismiss</button>}
                   </div>
-                  <div className="fn-row__body">{n.body}</div>
+                  <div className="fn-row__body">{copy.body}</div>
                 </div>
               );
             })}
