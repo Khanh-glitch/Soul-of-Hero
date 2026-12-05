@@ -8,8 +8,8 @@
 // game/persist.ts; abandoning is game/title-actions.ts, driven by App.
 // ============================================================================
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { BAL, type GameState } from '../game/core';
-import { runHours } from '../game/engine';
+import { BAL, HOUR, type GameState } from '../game/core';
+import { runClockMs } from '../game/run-clock';
 import { serializeSnapshot } from '../game/persist';
 import { BACKUP_MAX_CHARS, backupFileName, backupProblemLine, makeBackup, readBackup, type ReadBackup } from '../game/backup';
 import { isTouchDevice } from '../visual/direction';
@@ -48,14 +48,14 @@ function ScrollBody({ children }: { children: ReactNode }) {
 }
 
 /** Whether the saved run has used up its days (it can only be opened to see how it ended). */
-export const runIsOver = (run: NonNullable<GameState['run']>, now: number) => runHours(run, now) >= BAL.run.maxRunHours;
+export const runIsOver = (run: NonNullable<GameState['run']>, now: number) => runClockMs(run, now) / HOUR >= BAL.run.maxRunHours;
 
 /** One state in two short lines: the run (or that there is none), then what the profile holds. */
 function SaveSummary({ gs, now }: { gs: GameState; now: number }) {
   const run = gs.run;
   return <div style={{ fontSize: 12, lineHeight: 1.25 }}>
     {run
-      ? <div><span>{heroName(run.character)}</span><span data-notr> · </span><span>{savedRunLine(runHours(run, now), now - run.clock.lastSimAt, DAYS)}</span></div>
+      ? <div><span>{heroName(run.character)}</span><span data-notr> · </span><span>{savedRunLine(runClockMs(run, now) / HOUR, now - run.clock.lastSimAt, DAYS)}</span></div>
       : <div>No run in progress.</div>}
     <div style={{ color: 'var(--muted)', fontSize: 11 }}>{`Secured Ragnarok cash: ${gs.profile.securedCash} · finished runs: ${gs.profile.history.length}`}</div>
   </div>;

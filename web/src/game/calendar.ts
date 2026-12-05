@@ -30,6 +30,8 @@
 // this module, never the other way round).
 import { BAL, HOUR, T, WW, WH, clamp, type RunState } from './core';
 import { getWorld } from './world';
+import { runClockMs } from './run-clock';
+export { runClockMs } from './run-clock';
 
 export const CALENDAR_VERSION = 'world_calendar_v1' as const;
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -43,9 +45,6 @@ export type Precipitation = 'none' | 'rain' | 'snow';
 /** The ONE run-clock formula. `at - startedAt + qaOffset`, clamped at 0 so a
  * client clock that is behind `startedAt` can never produce a negative season,
  * a negative phase or a "pre-run" reward. */
-export const runClockMs = (r: Pick<RunState, 'startedAt' | 'qaOffset'>, at: number) =>
-  Math.max(0, at - r.startedAt + r.qaOffset);
-
 /** Nominal season length in real hours (provisional implementation parameter). */
 export function phaseHours(): number { return BAL.calendar.phaseHours; }
 export function phaseMs(): number { return BAL.calendar.phaseHours * HOUR; }

@@ -1,28 +1,33 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { GameState } from './game/core';
-import { dispatch, markDirty, mkStack, startRun } from './game/engine';
-import { settleWithReturn, type OfflineReturnV1 } from './game/return-report';
+import type { OfflineReturnV1 } from './game/return-report';
 import type { ReturnMessage, ReturnRequest } from './game/offline-return-worker';
 import { load, restoreSnapshot, save, selectSnapshots, serializeSnapshot } from './game/persist';
 import { backupProblemLine, writeSide, type ReadBackup } from './game/backup';
 import { abandonSavedRun } from './game/title-actions';
-import { getArt } from './game/art';
-import { getActiveLayout, getWorld, setActiveLayout } from './game/world';
 import { U05_WORLD_LAYOUT_ID, isVeyra05Layout } from './veyra05/scenes';
-import { getWindowWorld } from './veyra05/window';
-import { syncFloor } from './veyra05/floors';
-import { holdRegionPrebuild, keptRegionsWanted, prebuildRegions, waitingRegionPacks, warmNewGameRegions } from './veyra05/region-prebuild';
-import Inspector from './veyra05/inspector/Inspector';
-import { resetRenderCaches, cam } from './game/render';
 import { setVolume, initAudio } from './game/audio';
 import { mkIntent } from './ui/common';
-import { ITEMS } from './game/catalog';
 import { QA_BUILD } from './game/build-flags';
-import { buildQaSandbox, resetQaSandboxFlags, type QaPresetId } from './game/qa-sandbox';
+import type { QaPresetId } from './game/qa-sandbox';
 import Title, { TitleShell } from './ui/Title';
 import { awayLabel, clockLabel } from './ui/pregame';
 import { afterPaint, behindVeil, hideVeil, settleVeil, showVeil, veilLine } from './ui/veil';
-import Game from './ui/Game';
+import { getLang, setLang } from './game/i18n';
+import { CREATURES, ITEMS, RECIPES, STRUCTS } from './game/catalog';
+import { startDomI18n, setI18nAudit, untranslated } from './ui/i18n-dom';
+
+const Game = lazy(() => import('./ui/Game'));
+const Inspector = lazy(() => import('./veyra05/inspector/Inspector'));
+
+if (import.meta.env.VITE_SOH_QA === '1') setI18nAudit(true);
+startDomI18n();
+// Internal QA build only: lets the browser harness list on-screen text the Vietnamese phrase book does not cover.
+if (import.meta.env.VITE_SOH_QA === '1') {
+  const names = new Set<string>();
+  for (const table of [ITEMS, STRUCTS, CREATURES, RECIPES]) for (const v of Object.values(table)) { const n = v?.name; if (typeof n === 'string') names.add(n); }
+  (window as any).__sohI18n = { setLang, getLang, audit: setI18nAudit, missing: () => [...untranslated.entries()].filter(([k]) => !names.has(k)), names: () => [...names] };
+}
 
 /** One line carried across the reload that follows a restore, shown once on the title. */
 const RESTORED_NOTE = 'soh.restored-note';
@@ -47,12 +52,9 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      getArt();
       const { gs, note } = await load();
       if (cancelled) return;
       if (!gs) { setLoadError(note || 'Save recovery is required.'); return; }
-      setActiveLayout(gs.run?.layoutId || U05_WORLD_LAYOUT_ID);
-      getWorld();
       gsRef.current = gs;
       let restored: string | null = null;
       try { restored = sessionStorage.getItem(RESTORED_NOTE); sessionStorage.removeItem(RESTORED_NOTE); } catch { /* no session storage */ }
@@ -70,16 +72,35 @@ export default function App() {
   const waiting=progress!==null;
   // The running clock on the waiting panel shows the work is alive while the bar stands still.
   useEffect(()=>{if(!waiting)return;const timer=setInterval(()=>setBeat(b=>b+1),1000);return()=>clearInterval(timer);},[waiting]);
-  const stopCatchUp=()=>{catchUp.current?.terminate();catchUp.current=null;holdRegionPrebuild(false);setProgress(null);};
-  useEffect(()=>()=>{catchUp.current?.terminate();catchUp.current=null;holdRegionPrebuild(false);},[]);
+  const stopCatchUp=()=>{const active=catchUp.current;active?.terminate();catchUp.current=null;if(active)void import('./veyra05/region-prebuild').then(m=>m.holdRegionPrebuild(false));setProgress(null);};
+  useEffect(()=>()=>{const active=catchUp.current;active?.terminate();catchUp.current=null;if(active)void import('./veyra05/region-prebuild').then(m=>m.holdRegionPrebuild(false));},[]);
   const savedGs = gsRef.current;
   // While the title is up, start compiling the regions residents stand on (those of the run behind Continue, or of a
   // new game), so the first minute of play does not pay for them (region-prebuild.ts; changes no game state).
   useEffect(() => {
     if (screen !== 'title') return;
-    const warm = () => { const r = gsRef.current?.run; if (r && !r.ended) prebuildRegions(r, Date.now()); else warmNewGameRegions(); };
-    warm(); const timer = setInterval(warm, 1000);
-    return () => clearInterval(timer);
+    let cancelled = false;
+    let timer: number | undefined;
+    let idle: number | undefined;
+    const start = () => {
+      void import('./veyra05/region-prebuild').then(prebuild => {
+        if (cancelled) return;
+        const warm = () => { const r = gsRef.current?.run; if (r && !r.ended) prebuild.prebuildRegions(r, Date.now()); else prebuild.warmNewGameRegions(); };
+        warm(); timer = window.setInterval(warm, 1000);
+      }).catch(error => console.warn('[soh] region warm-up unavailable; regions will compile on demand', error));
+    };
+    const requestIdle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+    const cancelIdle = (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
+    if (requestIdle) idle = requestIdle(start, { timeout: 1200 });
+    else idle = window.setTimeout(start, 0);
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) window.clearInterval(timer);
+      if (idle !== undefined) {
+        if (cancelIdle) cancelIdle(idle);
+        else window.clearTimeout(idle);
+      }
+    };
   }, [screen]);
   const gs = qaMode ? qaGsRef.current : (inspectionGs ?? savedGs);
   // Same look as the splash index.html shows while the code loads, so the three steps read as one screen.
@@ -98,36 +119,41 @@ export default function App() {
     <div className="boot__line">Raising the island…</div>
   </div>;
 
-  const enter = (targetGs: GameState, dirty = true) => {
+  const enter = async (targetGs: GameState, dirty = true) => {
+    const [engine, render, floors, windowWorld, world] = await Promise.all([
+      import('./game/engine'), import('./game/render'), import('./veyra05/floors'), import('./veyra05/window'), import('./game/world'),
+    ]);
     if (targetGs.run?.layoutId) {
-      setActiveLayout(targetGs.run.layoutId);
+      world.setActiveLayout(targetGs.run.layoutId);
       if (isVeyra05Layout(targetGs.run.layoutId)) {
-        const ww = getWindowWorld(targetGs.run.layoutId);
-        syncFloor(targetGs, ww, ww.floors, markDirty);
+        const ww = windowWorld.getWindowWorld(targetGs.run.layoutId);
+        floors.syncFloor(targetGs, ww, ww.floors, engine.markDirty);
       }
     }
-    if (dirty) markDirty();
-    resetRenderCaches();
-    cam.init = false;
+    if (dirty) engine.markDirty();
+    render.resetRenderCaches();
+    render.cam.init = false;
     setScreen('game');
   };
 
-  const leaveQa = () => {
-    resetQaSandboxFlags();
+  const leaveQa = async () => {
+    if (QA_BUILD) (await import('./game/qa-sandbox')).resetQaSandboxFlags();
     setQaMode(false);
     qaGsRef.current = null;
     setReport(null);
     setInitialBanner(null);
     const layout = qaReturnLayoutRef.current || gsRef.current?.run?.layoutId || U05_WORLD_LAYOUT_ID;
-    setActiveLayout(layout);
-    getWorld(layout);
+    const world = await import('./game/world');
+    world.setActiveLayout(layout);
     qaReturnLayoutRef.current = null;
     setScreen('title');
   };
 
-  const launchQa = (preset: QaPresetId, c: 'male' | 'female') => {
+  const launchQa = async (preset: QaPresetId, c: 'male' | 'female') => {
     initAudio();
-    if (!qaMode) qaReturnLayoutRef.current = getActiveLayout();
+    const { buildQaSandbox } = await import('./game/qa-sandbox');
+    const world = await import('./game/world');
+    if (!qaMode) qaReturnLayoutRef.current = world.getActiveLayout();
     setInspectionGs(null);
     const built = buildQaSandbox(preset, c, Date.now());
     qaGsRef.current = built.gs;
@@ -136,43 +162,40 @@ export default function App() {
     setQaHero(c);
     setReport(built.report);
     setInitialBanner(built.banner || null);
-    enter(built.gs, false);
+    await enter(built.gs, false);
   };
 
-  const openInspector = () => {
-    resetQaSandboxFlags();
+  const openInspector = async () => {
+    if (QA_BUILD) (await import('./game/qa-sandbox')).resetQaSandboxFlags();
     setQaMode(false);
     setScreen('inspector');
   };
 
-  const closeInspector = () => {
+  const closeInspector = async () => {
     setInspectionGs(null);
-    setActiveLayout(savedGs.run?.layoutId || U05_WORLD_LAYOUT_ID);
     if (savedGs.run && !savedGs.run.ended) {
-      const ww = isVeyra05Layout(savedGs.run.layoutId || '') ? getWindowWorld(savedGs.run.layoutId!) : null;
-      if (ww) syncFloor(savedGs, ww, ww.floors, markDirty);
-      markDirty(); resetRenderCaches(); cam.init = false;
-      setScreen('game');
+      await enter(savedGs);
     } else setScreen('title');
   };
 
-  const launchInspection = (layoutId: string, tx: number, ty: number, label: string) => {
+  const launchInspection = async (layoutId: string, tx: number, ty: number, label: string) => {
     if (!isVeyra05Layout(layoutId)) { setNote('Invalid creator location.'); return; }
-    resetQaSandboxFlags();
+    if (QA_BUILD) (await import('./game/qa-sandbox')).resetQaSandboxFlags();
+    const [engine, render, world] = await Promise.all([import('./game/engine'), import('./game/render'), import('./game/world')]);
     setQaMode(false);
     const qa = structuredClone(savedGs);
     qa.run = null;
     (qa as any).__ephemeralInspect = true;
-    setActiveLayout(layoutId);
-    const outcome = startRun(qa, 'female', Date.now(), null, 20261109, { tx, ty });
+    world.setActiveLayout(layoutId);
+    const outcome = engine.startRun(qa, 'female', Date.now(), null, 20261109, { tx, ty });
     if (!outcome.ok) {
       setNote('Inspection blocked at ' + label + ': ' + outcome.reason);
-      setActiveLayout(savedGs.run?.layoutId || U05_WORLD_LAYOUT_ID);
+      world.setActiveLayout(savedGs.run?.layoutId || U05_WORLD_LAYOUT_ID);
       return;
     }
     qa.run!.qaUsed = true;
     setInspectionGs(qa);
-    markDirty(); resetRenderCaches(); cam.init = false;
+    engine.markDirty(); render.resetRenderCaches(); render.cam.init = false;
     setScreen('game');
   };
 
@@ -192,25 +215,35 @@ export default function App() {
 
   /** Continue. First the time the player was away is worked out (behind the wait screen), then the game opens. */
   const resume = () => {
+    void resumeAsync().catch(error => {
+      hideVeil();
+      setNote(`Continue did not finish. Your previous save is unchanged. ${String(error)}`);
+    });
+  };
+  const resumeAsync = async () => {
     if (veilLine() !== null) return;   // a second press while the first is still opening the game
     initAudio();
-    resetQaSandboxFlags();
+    if (QA_BUILD) (await import('./game/qa-sandbox')).resetQaSandboxFlags();
     setQaMode(false);
     setInitialBanner(null);
     const now=Date.now();
-    const finish=(next:GameState,rep:ReturnType<typeof settleWithReturn>)=>{
+    const finish=async(next:GameState,rep:{lines:string[];report:OfflineReturnV1|null})=>{
       gsRef.current=next;save(next);
       if(!next.run){hideVeil();setSummary(next.profile.history[0]);return;}
-      setReport(rep.lines.length||(rep.report&&!rep.report.away.quiet)?rep:null);enter(next);
+      setReport(rep.lines.length||(rep.report&&!rep.report.away.quiet)?rep:null);await enter(next);
     };
     if(!savedGs.run || now-savedGs.run.clock.lastSimAt<120000 || typeof Worker==='undefined'){
-      behindVeil('Opening the island…',()=>finish(savedGs,settleWithReturn(savedGs,now)));return;
+      behindVeil('Opening the island…',async()=>{
+        const { settleWithReturn } = await import('./game/return-report');
+        await finish(savedGs, settleWithReturn(savedGs,now));
+      });return;
     }
     if(catchUp.current)return;
     const fail=(reason:string)=>{stopCatchUp();setNote(`Continue did not finish. Your previous save is unchanged. ${reason}`);};
     try {
-      const w=new Worker(new URL('./game/offline-return-worker.ts',import.meta.url),{type:'module'});catchUp.current=w;
       setProgress({fraction:0,regions:0,startedAt:Date.now(),awayMs:now-savedGs.run.clock.lastSimAt});
+      const prebuild = await import('./veyra05/region-prebuild');
+      const w=new Worker(new URL('./game/offline-return-worker.ts',import.meta.url),{type:'module'});catchUp.current=w;
       w.onerror=e=>{if(catchUp.current===w)fail(e.message);};
       w.onmessage=({data}:{data:ReturnMessage})=>{
         if(catchUp.current!==w)return;
@@ -219,18 +252,18 @@ export default function App() {
         // The result is in. Opening it holds the page for a few seconds (the world is put together and its
         // first frame drawn), so the cover goes up and is painted before that starts.
         showVeil('Opening the island…');
-        afterPaint(()=>{
+        afterPaint(async()=>{
           if(catchUp.current!==w){hideVeil();return;}   // the player went back to the title meanwhile
           try{const next=selectSnapshots([data.snapshot]).gs;if(!next)throw Error('Invalid return snapshot.');
-            stopCatchUp();finish(next,data.result);settleVeil();
+            stopCatchUp();await finish(next,data.result);settleVeil();
           }catch(e){hideVeil();fail(String(e));}
         });
       };
       // Regions the title screen has compiled ahead of need go along. They are copied: the pool keeps its own
       // for the game that starts afterwards. On a two-core machine the prebuild worker stands down meanwhile.
-      const packs=waitingRegionPacks();
-      const request:ReturnRequest={snapshot:serializeSnapshot(savedGs),now,packs,kept:keptRegionsWanted(savedGs.run,packs)};
-      holdRegionPrebuild(true);
+      const packs=prebuild.waitingRegionPacks();
+      const request:ReturnRequest={snapshot:serializeSnapshot(savedGs),now,packs,kept:prebuild.keptRegionsWanted(savedGs.run,packs)};
+      prebuild.holdRegionPrebuild(true);
       w.postMessage(request);
     }catch(e){fail(String(e));}
   };
@@ -274,7 +307,9 @@ export default function App() {
     </TitleShell>;
   }
   if (QA_BUILD && screen === 'inspector') {
-    return <Inspector gs={savedGs} initialMode="creator" onClose={closeInspector} onLaunchCreatorInspect={launchInspection} />;
+    return <Suspense fallback={<div className="boot" role="status"><div className="boot__name">SOUL OF HERO</div><div className="boot__line">Opening the creator…</div></div>}>
+      <Inspector gs={savedGs} initialMode="creator" onClose={closeInspector} onLaunchCreatorInspect={launchInspection} />
+    </Suspense>;
   }
 
   return screen === 'title'
@@ -287,14 +322,17 @@ export default function App() {
         onContinue={resume}
         onAbandon={abandon}
         onRestore={restore}
-        onStart={(c, region, layoutId) => { if (veilLine() !== null) return; initAudio(); behindVeil('Raising the island…', () => {
-          resetQaSandboxFlags();
+        onStart={(c, region, layoutId) => { if (veilLine() !== null) return; initAudio(); behindVeil('Raising the island…', async () => {
+          if (QA_BUILD) (await import('./game/qa-sandbox')).resetQaSandboxFlags();
+          const { dispatch, mkStack } = await import('./game/engine');
           setQaMode(false);
           setInitialBanner(null);
-          setActiveLayout(layoutId || U05_WORLD_LAYOUT_ID);
+          const world = await import('./game/world');
+          world.setActiveLayout(layoutId || U05_WORLD_LAYOUT_ID);
           const res = dispatch(savedGs, mkIntent('startRun', { character: c, region }), Date.now());
           if (res.ok) {
             if (import.meta.env.VITE_FX_TEST === '1' && savedGs.run) {
+              const { ITEMS } = await import('./game/catalog');
               const r = savedGs.run, inv = r.custody.inv;
               const keys = ['core_blast', 'core_meteor', 'core_dragon', 'core_elsa', 'core_earthmother', 'core_mjolnir', 'core_demon', 'core_fire', 'core_earth', 'core_storm', 'core_frost'];
               const initial = inv.slots.filter(Boolean);
@@ -307,12 +345,12 @@ export default function App() {
             save(savedGs);
             setReport(null);
             setNote(undefined);   // "Run abandoned…" and the like belong to the run before this one
-            enter(savedGs);
+            await enter(savedGs);
           } else { hideVeil(); setNote(res.reason); }
         }); }}
         onStartQa={QA_BUILD ? launchQa : undefined}
       />
-    : <Game
+    : <Suspense fallback={<div className="boot" role="status"><div className="boot__name" data-notr>SOUL OF HERO</div><div className="boot__bar"><i /></div><div className="boot__line">Opening the island…</div></div>}><Game
         gs={gs}
         report={inspectionGs ? null : report}
         initialBanner={initialBanner}
@@ -320,24 +358,24 @@ export default function App() {
         qaPreset={qaPreset}
         onSwitchQaPreset={qaMode ? (p) => launchQa(p, qaHero) : undefined}
         onInspect={QA_BUILD ? openInspector : undefined}
-        onExit={() => {
-          if (qaMode) { leaveQa(); return; }
+        onExit={async () => {
+          if (qaMode) { await leaveQa(); return; }
           if (inspectionGs) {
             setInspectionGs(null);
-            setActiveLayout(savedGs.run?.layoutId || U05_WORLD_LAYOUT_ID);
+            (await import('./game/world')).setActiveLayout(savedGs.run?.layoutId || U05_WORLD_LAYOUT_ID);
             setScreen('inspector');
           } else setScreen('title');
         }}
-        onRunEnd={() => {
-          if (qaMode) { setSummary(gs.profile.history[0] || null); leaveQa(); return; }
+        onRunEnd={async () => {
+          if (qaMode) { setSummary(gs.profile.history[0] || null); await leaveQa(); return; }
           if (inspectionGs) {
             setInspectionGs(null);
-            setActiveLayout(savedGs.run?.layoutId || U05_WORLD_LAYOUT_ID);
+            (await import('./game/world')).setActiveLayout(savedGs.run?.layoutId || U05_WORLD_LAYOUT_ID);
             setScreen('inspector');
           } else {
             setSummary(savedGs.profile.history[0] || null);
             setScreen('title');
           }
         }}
-      />;
+      /></Suspense>;
 }

@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { BAL, VIEW_W, VIEW_H, type GameState } from '../game/core';
-import { getArt } from '../game/art';
-import { getMapCanvas, resetRenderCaches } from '../game/render';
-import { setActiveLayout } from '../game/world';
+import { BAL, HOUR, VIEW_W, VIEW_H, type GameState } from '../game/core';
 import { U05_WORLD_LAYOUT_ID } from '../veyra05/scenes';
 import { ACHIEVEMENTS } from '../game/catalog';
 import { memoryBook } from '../game/island-memory';
@@ -10,7 +7,7 @@ import { initAudio, sfx, play, setBeds, onBankChange } from '../game/audio';
 import { QA_BUILD } from '../game/build-flags';
 import { QA_PRESETS, type QaPresetId } from '../game/qa-sandbox';
 import { computeStageView, isTouchDevice } from '../visual/direction';
-import { runHours } from '../game/engine';
+import { runClockMs } from '../game/run-clock';
 import { PresentationPanel, useVisualPrefs } from './hud';
 import { endingLabel, savedRunLine } from './pregame';
 import { AbandonPanel, HelpPanel, SavePanel, runIsOver, type GoodBackup } from './TitlePanels';
@@ -41,27 +38,39 @@ function useScale() {
  *  the processor on a backdrop while the time away is being worked out. */
 function Backdrop({ layout, w: W, h: H, still = false }: { layout: string; w: number; h: number; still?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { const c = ref.current!; const g = c.getContext('2d')!; g.imageSmoothingEnabled = false; const map = getMapCanvas(); let raf = 0;
+  useEffect(() => { const c = ref.current!; const g = c.getContext('2d')!; g.imageSmoothingEnabled = false; let map: HTMLCanvasElement | null = null; let raf = 0; let alive = true;
     const embers = Array.from({ length: 50 }, () => ({ x: Math.random() * W, y: Math.random() * H, v: 6 + Math.random() * 14 }));
     const paint = (t: number, dt: number) => { g.fillStyle = '#0a0f1e'; g.fillRect(0, 0, W, H);
-      const z = 4; const ox = -(Math.sin(t / 14000) * 0.5 + 0.5) * (200 * z - W), oy = -260 + Math.sin(t / 9000) * 60; g.globalAlpha = 0.55; g.drawImage(map, Math.round(ox), Math.round(oy), 200 * z, 200 * z); g.globalAlpha = 1;
+      if (map) { const z = 4; const ox = -(Math.sin(t / 14000) * 0.5 + 0.5) * (200 * z - W), oy = -260 + Math.sin(t / 9000) * 60; g.globalAlpha = 0.55; g.drawImage(map, Math.round(ox), Math.round(oy), 200 * z, 200 * z); g.globalAlpha = 1; }
       const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(10,8,24,0.85)'); gr.addColorStop(0.5, 'rgba(20,10,30,0.35)'); gr.addColorStop(1, 'rgba(40,10,10,0.9)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
       // Embers move by elapsed time, so they drift at the same speed on a 60 Hz and a 144 Hz screen.
       for (const e of embers) { e.y -= e.v * dt / 1000; e.x += Math.sin(t / 900 + e.v) * 12 * dt / 1000; if (e.y < -2) { e.y = H + 2; e.x = Math.random() * W; } g.fillStyle = e.v > 14 ? '#ffd070' : '#ff6a2a'; g.fillRect(Math.round(e.x), Math.round(e.y), 1, 1); } };
-    if (still || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) { paint(4000, 0); return; }
+    const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const loadMap = () => { void Promise.all([import('../game/render'), import('../game/world')]).then(([render, world]) => {
+      if (!alive) return;
+      world.setActiveLayout(layout || U05_WORLD_LAYOUT_ID);
+      render.resetRenderCaches();
+      map = render.getMapCanvas();
+      if (reduced || still) paint(4000, 0);
+    }).catch(error => console.warn('[soh] title island backdrop unavailable', error)); };
+    // Paint the usable menu first. The full world renderer can compile the island map in the background.
+    const mapTimer = window.setTimeout(loadMap, 1800);
+    if (still || reduced) { paint(4000, 0); return () => { alive = false; window.clearTimeout(mapTimer); }; }
     // About 30 pictures a second is plenty for a slow drift, and leaves the processor to the land being prepared
     // in the background (region-prebuild.ts).
     let last = 0;
     const loop = (t: number) => { raf = requestAnimationFrame(loop); if (last && t - last < 30) return; const dt = last ? Math.min(100, t - last) : 0; last = t; paint(t, dt); };
-    raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf); }, [layout, W, H, still]);
+    raf = requestAnimationFrame(loop); return () => { alive = false; window.clearTimeout(mapTimer); cancelAnimationFrame(raf); }; }, [layout, W, H, still]);
   return <canvas ref={ref} width={W} height={H} className="absolute inset-0" />;
 }
+type HeroFrames = ReturnType<typeof import('../game/art').getArt>['hero']['female'];
 function HeroPreview({ female, active }: { female: boolean; active: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { const c = ref.current!; const g = c.getContext('2d')!; g.imageSmoothingEnabled = false; const set = getArt().hero[female ? 'female' : 'male']; let raf = 0;
-    const loop = (t: number) => { raf = requestAnimationFrame(loop); g.clearRect(0, 0, 64, 96); const dir = Math.floor(t / 1600) % 4; const fr = active ? set['walk' + [0, 2, 3, 1][dir]][Math.floor(t / 140) % 4] : set['idle0'][Math.floor(t / 600) % 2];
+  useEffect(() => { const c = ref.current!; const g = c.getContext('2d')!; g.imageSmoothingEnabled = false; let set: HeroFrames | null = null; let raf = 0; let alive = true;
+    const loop = (t: number) => { raf = requestAnimationFrame(loop); if (!set) return; g.clearRect(0, 0, 64, 96); const dir = Math.floor(t / 1600) % 4; const fr = active ? set['walk' + [0, 2, 3, 1][dir]][Math.floor(t / 140) % 4] : set['idle0'][Math.floor(t / 600) % 2];
       g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(14, 84, 36, 6); g.drawImage(fr, 0, 0, 16, 24, 0, 0, 64, 96); };
-    raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf); }, [female, active]);
+    const load = window.setTimeout(() => { void import('../game/art').then(({ getArt }) => { if (alive) set = getArt().hero[female ? 'female' : 'male']; }).catch(error => console.warn('[soh] hero preview unavailable', error)); }, 0);
+    raf = requestAnimationFrame(loop); return () => { alive = false; window.clearTimeout(load); cancelAnimationFrame(raf); }; }, [female, active]);
   return <canvas ref={ref} width={64} height={96} style={{ width: 44, height: 66 }} />;
 }
 
@@ -125,7 +134,6 @@ export default function Title({
   const [viewed, setViewed] = useState<RunRecord | null>(null);
   const [, setMinute] = useState(0);
   const frame = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (!gs.run) { setActiveLayout(selectedLayout); resetRenderCaches(); } }, [gs.run, selectedLayout]);
   // The Continue button says which day it is and how long the player has been away; both move with the clock.
   useEffect(() => { const timer = setInterval(() => setMinute(m => m + 1), 30000); return () => clearInterval(timer); }, []);
   const pf = gs.profile; const run = gs.run;
@@ -145,7 +153,7 @@ export default function Title({
   const lang = useSyncExternalStore(subscribeLang, getLang, getLang);
   // Dates follow the language chosen in the game, not the browser's (a Vietnamese player reads day/month/year).
   const dateText = (at: number) => new Date(at).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-GB');
-  const openSelect = () => { click(); setActiveLayout(selectedLayout); resetRenderCaches(); setMode('select'); };
+  const openSelect = () => { click(); setMode('select'); };
   const begin = () => { confirm(); onStart(hero, region, selectedLayout); };
   const closeChronicle = () => { click(); if (summary) clearSummary(); else setViewed(null); };
   const achievementKeys = Object.keys(ACHIEVEMENTS);
@@ -228,7 +236,7 @@ export default function Title({
         {mode === 'menu' && <nav aria-label="Main menu" className="absolute flex flex-col items-center fadein" style={{ left: 0, right: 0, top: 112, gap: 5 }}>
           {run && <button data-primary className="btn gold title-play" onClick={() => { confirm(); onContinue(); }}>
             <span className="title-play__main">{`Continue — ${heroName(run.character)}`}</span>
-            <span className="title-play__sub">{savedRunLine(runHours(run, now), now - run.clock.lastSimAt, Math.round(BAL.run.maxRunHours / 24))}</span>
+            <span className="title-play__sub">{savedRunLine(runClockMs(run, now) / HOUR, now - run.clock.lastSimAt, Math.round(BAL.run.maxRunHours / 24))}</span>
           </button>}
           <button data-primary={run ? undefined : true} className={run ? 'btn' : 'btn gold'} style={{ fontSize: 15, width: 264, padding: run ? undefined : '7px 8px 8px' }} disabled={!!run} title={run ? 'Finish (evacuate/abandon) your current run first' : ''} onClick={openSelect}>New run</button>
           {run && (over

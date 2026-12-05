@@ -57,11 +57,11 @@ export function gameDrew(): void { hideVeil(); }
 
 /** Put the cover up with `line`, let it be painted, run `work`, and leave it up until the game has drawn.
  *  If `work` throws, the cover comes down at once and the error goes on. `work` may take the cover down itself. */
-export function behindVeil(line: string, work: () => void): void {
+export function behindVeil(line: string, work: () => void | Promise<void>): void {
   showVeil(line); const mine = token;
-  afterPaint(() => {
+  afterPaint(async () => {
     if (token !== mine) return;
-    try { work(); } catch (e) { hideVeil(); throw e; }
+    try { await work(); } catch (e) { hideVeil(); throw e; }
     if (token === mine) settleVeil();
   });
 }
