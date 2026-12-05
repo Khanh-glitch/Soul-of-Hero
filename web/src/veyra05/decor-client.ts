@@ -15,7 +15,7 @@ import { mk, type Sprite } from '../game/art';
 import { getWorld } from '../game/world';
 import { isVeyra05Layout } from './scenes';
 import { getWindowWorld } from './window';
-import { cellAtGlobal } from './chunks';
+import { cellAtGlobal, streamStats } from './chunks';
 import { decorKit } from './art-nature';
 import { activeFloor, isSolidVeyraProp, getSolidPropFootprint, type FloorLayer } from './floors';
 import { measureArt, type ArtRow } from './prop-collision';
@@ -410,6 +410,6 @@ function findWalkWaypoints(targetGlobalTx: number, targetGlobalTy: number): [num
   out.reverse();
   return out;
 }
-if (typeof window !== 'undefined') (window as any).__veyra05 = { setDecorEnabled, decorStats, findWalkWaypoints, streamStats: () => import('./chunks').then(m => m.streamStats()) };
+if (typeof window !== 'undefined') (window as any).__veyra05 = { setDecorEnabled, decorStats, findWalkWaypoints, streamStats: () => Promise.resolve(streamStats()) };
 if (import.meta.hot) comp.unregisterVfxClient('veyra05-decor');
 comp.registerVfxClient({ id: 'veyra05-decor', depthItems: g => items(g) });
