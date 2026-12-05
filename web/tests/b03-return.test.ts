@@ -111,7 +111,10 @@ describe('B03-C typed return report (receipt-derived, no invented rewards)', () 
     const dead=report!.sections.body.find(x=>x.tone==='bad'&&x.text.includes('died'));
     expect(dead).toBeTruthy();
     expect(dead!.where?.name).toMatch(/bag/);
-    expect(report!.next.some(x=>x.startsWith('Go to'))).toBe(true);
+    const bag=Object.values(r.entities).find(e=>e.kind==='bag'&&e.label==='Your bag')!;
+    const bagTx=Math.floor(bag.x/TILE),bagTy=Math.floor(bag.y/TILE);
+    expect(dead!.where).toMatchObject({tx:bagTx,ty:bagTy});
+    expect(report!.next).toContain(`Go to your bag ${bagTx},${bagTy}.`);
   });
 
   it('known-world rows contain only public or local facts; no enemy coordinates or hidden monster positions', () => {

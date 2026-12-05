@@ -137,7 +137,7 @@ export function captureReturnSnapshot(gs: GameState): Snap | null {
 function receiptRows(gs: GameState, receipts: { id: string; at: number; kind: string; detail: string }[], start: number, out: Record<ReturnSectionId, Omit<ReturnRow, "source">[]>) {
   const r = gs.run!; const seen = new Set<string>();
   const rel = (at: number) => { const m = Math.max(0, Math.round((at - start) / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
-  const structAt = (id: string) => { const e = r.entities[id]; return e ? { tx: e.tx ?? 0, ty: e.ty ?? 0, name: e.kind === 'bag' ? 'your bag' : nm(e.type) } : undefined; };
+  const structAt = (id: string) => { const e = r.entities[id]; return e ? { tx: e.tx ?? Math.floor(e.x / TILE), ty: e.ty ?? Math.floor(e.y / TILE), name: e.kind === 'bag' ? 'your bag' : nm(e.type) } : undefined; };
   const LOCATED = ['station.state', 'tender.state', 'tender.harvest', 'tender.plant', 'heat.out', 'territory.collapse', 'job.done'];
   // R3: a receipt that names an existing entity is shown only if that entity is a player-owned, non-POI structure.
   const hiddenSource = (x: { kind: string; detail: string }) => {
