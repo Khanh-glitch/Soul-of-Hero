@@ -1,5 +1,5 @@
 // The Vietnamese phrase book (src/game/i18n-vi*.ts) and the rules it must keep.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CREATURES, ITEMS, STRUCTS } from '../src/game/catalog';
@@ -15,9 +15,9 @@ describe('Vietnamese phrase book', () => {
   it('the generated book matches the phrase lists it is built from', () => {
     // scripts/make-vi-book.py concatenates i18n/vi/*.txt; an edit to the lists without a rebuild must fail here.
     const dir = join(__dirname, '..', 'i18n', 'vi');
-    const want = ['01-core', '02-panels', '03-stations', '04-more', '05-engine', '06-items', '07-panels'].flatMap(n => readFileSync(join(dir, n + '.txt'), 'utf8').split('\n').map(l => l.trim()).filter(Boolean));
-    const have = new Set(VI_BOOK.split('\n').map(l => l.trim()).filter(Boolean));
-    expect(want.filter(l => !have.has(l))).toEqual([]);
+    const want = readdirSync(dir).filter(n => n.endsWith('.txt')).sort().flatMap(n => readFileSync(join(dir, n), 'utf8').split('\n').map(l => l.trim()).filter(Boolean));
+    const have = VI_BOOK.split('\n').map(l => l.trim()).filter(Boolean);
+    expect(have).toEqual(want);
   });
 
   it('item, structure and creature names stay in English', () => {
@@ -38,6 +38,13 @@ describe('Vietnamese phrase book', () => {
     expect(translateVi('MUTE ALL')).toBe('TẮT HẾT TIẾNG');
     expect(translateVi('RESUME')).toBe('CHƠI TIẾP');
     expect(translateVi('Resume…')).toBe('Chơi tiếp…');
+  });
+
+  it('translates known sentences in dynamically composed dialogue', () => {
+    expect(translateVi('I can only tell you what I have personally seen.'))
+      .toBe('Tôi chỉ kể được những gì chính mắt tôi thấy.');
+    expect(translateVi('This is my community at Mossbrook Mill. I can only tell you what I have personally seen.'))
+      .toBe('Đây là làng của tôi ở Mossbrook Mill. Tôi chỉ kể được những gì chính mắt tôi thấy.');
   });
 
   it('fills templates and keeps names inside them in English', () => {

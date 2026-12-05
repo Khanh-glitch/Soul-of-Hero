@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ITEMS } from '../src/game/catalog';
-import { ITEM_ATLAS, ITEMS_WITHOUT_APPROVED_ICON, hasApprovedIcon } from '../src/game/item-atlas';
+import { ITEMS, STRUCTS, structureForPackItem } from '../src/game/catalog';
+import { ITEM_ATLAS, ITEMS_WITHOUT_APPROVED_ICON, hasApprovedIcon, itemVisualArtKey } from '../src/game/item-atlas';
 
 describe('157-item icon atlas', () => {
   it('has 157 distinct 32×32 cells inside the real PNG', () => {
@@ -20,5 +20,13 @@ describe('157-item icon atlas', () => {
     expect(Object.keys(ITEM_ATLAS.frames).filter(k => !ITEMS[k])).toEqual(['door_powered']);   // a structure icon, not a carried item
     expect([...ITEMS_WITHOUT_APPROVED_ICON]).toEqual(['brick', 'coal', 'damaged_drive', 'fasteners', 'field_repair_kit', 'fuel_briquette', 'herb_roast', 'iron_sword', 'keycard', 'lubricant', 'mechanical_parts', 'raw_salt', 'root_broth', 'salted_meat', 'salvaged_oil', 'scrap', 'seed', 'stone_bog', 'stone_frost', 'stone_grove', 'stone_magma', 'stone_rust', 'stone_tide', 'treated_canvas', 'vehicle_drive']);
     expect(mapped.length + ITEMS_WITHOUT_APPROVED_ICON.length).toBe(Object.keys(ITEMS).length);
+  });
+  it('uses the placement structure identity for every packed structure without approved item art', () => {
+    const packs = Object.keys(ITEMS).map(itemKey => ({ itemKey, structure: structureForPackItem(itemKey) })).filter(x => x.structure);
+    expect(packs.length).toBeGreaterThan(0);
+    for (const { itemKey, structure } of packs) {
+      expect(STRUCTS[structure!]?.item, itemKey).toBe(itemKey);
+      expect(itemVisualArtKey(itemKey), itemKey).toBe(hasApprovedIcon(itemKey) ? itemKey : `st:${structure}`);
+    }
   });
 });

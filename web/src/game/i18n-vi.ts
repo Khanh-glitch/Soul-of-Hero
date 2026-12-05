@@ -58,6 +58,19 @@ export function translateVi(core: string, depth = 0): string | null {
   const fold = folded.get(low);
   if (fold !== undefined) return isUpper(core) ? upperVi(fold) : /^[A-Z]/.test(core) ? capVi(fold) : fold;
   if (depth > 3) return null;
+  // Dynamic dialogue and status copy often concatenate complete sentences.
+  // Segment before templates: a broad `{}` capture must not swallow later sentences.
+  const sentenceParts = core.split(/(?<=[.!?])(\s+)/);
+  if (sentenceParts.length > 1) {
+    let any = false;
+    const out = sentenceParts.map((part, index) => {
+      if (index % 2 === 1) return part;
+      const t = translateVi(part.trim(), depth + 1);
+      if (t != null) any = true;
+      return t ?? part;
+    });
+    if (any) return out.join('');
+  }
   for (const t of templates) {
     if (t.head && !low.startsWith(t.head)) continue;
     const m = t.re.exec(core); if (!m) continue;

@@ -17,7 +17,7 @@ import { activeFloor, onActiveFloor } from '../veyra05/floors';
 import { GOLD } from '../veyra05/reader';
 import { FRAME_W, FRAME_H } from '../veyra05/frame';
 import {
-  atlasPlaces, atlasPlace, placesByDistance, placeNear, playerGlobalTile, readDestination, storeDestination, formatDistance,
+  atlasPlaces, atlasPlace, placesByDistance, placeNear, playerGlobalTile, readDestination, storeDestination, formatDistance, deathBagDestinationId,
   bearing, isWaypointId, waypointId, GROUP_COLOR, type AtlasPlace, type PlaceGroup,
 } from '../game/map-atlas';
 import {
@@ -891,20 +891,22 @@ export function ExpeditionMap({ api, onTeleportSelect, teleportTarget, qaSession
   const intel = expeditionNotes(r);
   const intelByPlace = useMemo(() => new Map(intel.map(n => [n.place, n])), [intel]);
   const death = deathBagView(r);
+  const deathBagDestId = isVeyra && death.status === 'present' ? deathBagDestinationId(death.bag.id) : null;
   const sites = w.places.filter(site => r.poiSeen.includes(site.id) && discoveredCell(r, site.tx, site.ty));
   // The atlas: every place a traveller can aim for, known from the first minute (secret strongboxes excepted).
   const places = atlasPlaces(r);
   const ranges = placesByDistance(r, places);
   const visitedCount = places.filter(pl => pl.visited).length;
   // The destination is a named place or a spot the player marked by hand.
-  const destPlace = destId ? (places.find(pl => pl.id === destId) ?? (isWaypointId(destId) ? atlasPlace(r, destId) : null)) : null;
+  const destPlace = destId ? (places.find(pl => pl.id === destId) ?? atlasPlace(r, destId)) : null;
   const liveDestId = destPlace?.id ?? null;
   const [pgx, pgy] = isVeyra ? playerGlobalTile(r) : [0, 0];
+  const [wox, woy] = isVeyra ? windowOrigin(r) : [0, 0];
   const rangeOf = (pl: AtlasPlace) => ranges.find(g => g.place === pl) ?? { place: pl, dist: Math.hypot(pl.gtx - pgx, pl.gty - pgy), bearing: bearing(pl.gtx - pgx, pl.gty - pgy) };
   const destRange = destPlace ? rangeOf(destPlace) : null;
   const selectedPlace = selectedPlaceId ? (places.find(pl => pl.id === selectedPlaceId) ?? (selectedPlaceId === liveDestId ? destPlace : null)) : null;
   const selectedRange = selectedPlace ? rangeOf(selectedPlace) : null;
-  const [wox, woy] = isVeyra ? windowOrigin(r) : [0, 0];
+  const deathBagIsDestination = !!deathBagDestId && liveDestId === deathBagDestId;
   const chooseDestination = (id: string | null) => {
     const set = storeDestination(r, qaSession, id);
     setDestId(set);
@@ -1628,10 +1630,21 @@ export function ExpeditionMap({ api, onTeleportSelect, teleportTarget, qaSession
               const btx = Math.floor(death.bag.x / TILE), bty = Math.floor(death.bag.y / TILE);
               const offWin = isVeyra && (btx < 0 || btx >= WW || bty < 0 || bty >= WH);
               return (
-                <button className="map-row map-row--bag" onClick={() => offWin ? flyTo({ gx: wox + btx, gy: woy + bty, s: Math.max(camRef.current.s, LIVE_FROM) }) : inspectTile(btx, bty, true)}>
-                  <b>✕ Your Death Bag{offWin ? ' (distant sector)' : ''}</b>
-                  <span>{offWin ? 'Continent view' : `${btx},${bty}`} · {death.stacks.length} stacks · {bearingLabel(btx - ptx, bty - pty)}</span>
-                </button>
+                <div className="map-row map-row--bag">
+                  <button className="map-row__main" onClick={() => offWin ? flyTo({ gx: wox + btx, gy: woy + bty, s: Math.max(camRef.current.s, LIVE_FROM) }) : inspectTile(btx, bty, true)}>
+                    <b>✕ Your Death Bag{offWin ? ' (distant sector)' : ''}</b>
+                    <span>{offWin ? 'Continent view' : `${btx},${bty}`} · {death.stacks.length} stacks · {bearingLabel(btx - ptx, bty - pty)}</span>
+                  </button>
+                  <button className={`btn sm map-row__dest ${deathBagIsDestination ? 'ghost' : 'gold'}`} data-testid="map-bag-dest-set"
+                    aria-label={deathBagIsDestination ? 'Clear destination' : 'Set destination'}
+                    onClick={() => {
+                      const next = deathBagIsDestination ? null : deathBagDestId;
+                      chooseDestination(next);
+                      setSelectedPlaceId(next);
+                    }}>
+                    {deathBagIsDestination ? 'Clear destination' : 'Set destination'}
+                  </button>
+                </div>
               );
             })()}
             {death.status === 'missing' && <div className="map-note">Last death bag is gone. No stock is promised.</div>}

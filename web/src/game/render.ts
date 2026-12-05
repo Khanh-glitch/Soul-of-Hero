@@ -38,7 +38,7 @@ import { drawG1bChest } from './g1b-art';
 import { g1bHidden } from './g1b';
 import * as vfxStage from './vfx/stage';
 import { getArt, pixelText, mk, type Sprite } from './art';
-import { atlasIconCell, structureIconCell } from './item-atlas';
+import { atlasIconCell, itemVisualArtKey, structureIconCell } from './item-atlas';
 import { HERO_FRAMES } from './hero-art';
 import { drawAdventurer, drawAdventurerEquipment } from './avatar-presentation';
 import { gradeWorld, bloomStrength, shakeScale, flashScale } from '../visual/direction';
@@ -492,7 +492,7 @@ function drawBuildGhosts(g: CanvasRenderingContext2D, ghosts: BuildGhost[]) {
 function drawEntity(g: CanvasRenderingContext2D, r: RunState, e: Entity, time: number, now: number) {
   const A = getArt(); const X = Math.round(e.x), Y = Math.round(e.y);
   switch (e.kind) {
-    case 'drop': { const s = C(r, e.c!)?.slots[0]; if (!s) return; const bob = Math.round(Math.sin(time / 250 + e.x) * 1.5); shadow(g, X, Y + 4, 4); const cell = atlasIconCell(s.key); const ic = cell ?? A.icon[s.key]; g.imageSmoothingEnabled = false; g.drawImage(ic, X - 6, Y - 9 + bob, 12, 12); g.imageSmoothingEnabled = true; if (s.key === 'rcash' || ITEMS[s.key].cat === 'core' || ITEMS[s.key].cat === 'stone') if (hash2(Math.floor(time / 120), X, Y) > 0.7) { g.fillStyle = '#ffffff'; g.fillRect(X - 5 + (hash2(X, Y, Math.floor(time / 120)) * 10 | 0), Y - 8 + bob, 1, 1); } return; }
+    case 'drop': { const s = C(r, e.c!)?.slots[0]; if (!s) return; const bob = Math.round(Math.sin(time / 250 + e.x) * 1.5); shadow(g, X, Y + 4, 4); const artKey = itemVisualArtKey(s.key); const cell = atlasIconCell(s.key); const ic = cell ?? (artKey.startsWith('st:') ? A.st[artKey.slice(3)] : A.icon[artKey]); if (!ic) return; g.imageSmoothingEnabled = false; g.drawImage(ic, X - 6, Y - 9 + bob, 12, 12); g.imageSmoothingEnabled = true; if (s.key === 'rcash' || ITEMS[s.key].cat === 'core' || ITEMS[s.key].cat === 'stone') if (hash2(Math.floor(time / 120), X, Y) > 0.7) { g.fillStyle = '#ffffff'; g.fillRect(X - 5 + (hash2(X, Y, Math.floor(time / 120)) * 10 | 0), Y - 8 + bob, 1, 1); } return; }
     case 'bag': { shadow(g, X, Y + 5, 5); g.drawImage(e.parcel ? A.st.parcel : A.st.bag, X - 8, Y - 10); const a = 0.5 + Math.sin(time / 300) * 0.3; g.fillStyle = `rgba(255,226,122,${a})`; g.fillRect(X, Y - 18 - Math.round(Math.sin(time / 300) * 2), 1, 4); g.fillRect(X - 1, Y - 15 - Math.round(Math.sin(time / 300) * 2), 3, 1); return; }
     case 'cart': { shadow(g, X, Y + 6, 11); g.drawImage(A.st.cart, X - 14, Y - 14); if (C(r, e.c!).slots.some(Boolean)) g.drawImage(A.st.cargo, X - 14, Y - 16); if (r.player.pulling === e.id) { g.fillStyle = '#c8a060'; const p = r.player; const n = 8; for (let i = 0; i <= n; i++) { const t = i / n; g.fillRect(Math.round(X + 12 + (p.x - X - 12) * t), Math.round(Y - 4 + (p.y - Y + 2) * t + Math.sin(t * Math.PI) * 2), 1, 1); } } return; }
     case 'vehicle': {

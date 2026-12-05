@@ -2425,6 +2425,9 @@ It is not worn. => Món này chưa mòn.
 {N} mended to {n}/{n}. => Đã sửa {1} lên {2}/{3}.
 # --- world chests disappear when looted (play test 2026-11-29)
 Once emptied the chest is gone. Something else may turn up here later. => Lấy hết thì rương biến mất. Sau này chỗ này có thể xuất hiện thứ khác.
+Your Death Bag => Túi đồ lúc chết của bạn
+Recovery bag => Túi đồ lúc chết
+Items dropped when you fell. Return ready for danger. => Đồ bạn đánh rơi khi gục. Hãy chuẩn bị trước khi quay lại giữa hiểm nguy.
 # --- thin walls on tile edges, three tiers, the build hammer, house templates (play test 2026-11-29, round 2)
 Aim at the edge of a tile. => Hãy trỏ vào cạnh của một ô.
 Lay a floor first: walls stand on the edge of a floor tile. => Hãy lát nền trước: tường đứng trên cạnh của ô nền.

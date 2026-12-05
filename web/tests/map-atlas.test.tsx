@@ -9,7 +9,7 @@ import { windowOrigin } from '../src/veyra05/continuity';
 import { translateVi } from '../src/game/i18n-vi';
 import {
   atlasPlaces, atlasPlace, placesByDistance, placeNear, placeName, formatDistance, bearing, PLACE_KINDS,
-  readDestination, storeDestination, destinationView, playerGlobalTile, ARRIVE_TILES, __resetDestinationMemory,
+  readDestination, storeDestination, destinationView, playerGlobalTile, ARRIVE_TILES, deathBagDestinationId, __resetDestinationMemory,
 } from '../src/game/map-atlas';
 import { ExpeditionMap, PlaceCard } from '../src/ui/ExpeditionMap';
 import { DestinationBeacon } from '../src/ui/Waymark';
@@ -83,12 +83,32 @@ describe('atlas: what the chart shows on a fresh run', () => {
     }
   });
 
+  it('offers a direct destination action beside the death bag without replacing its inspect action', () => {
+    const gs = buildQaSandbox('fresh', 'female', NOW + 300).gs;
+    const r = gs.run!;
+    setActiveLayout(r.layoutId!);
+    const bagId = 'b_test';
+    const containerId = 'c_test';
+    r.player.deathBag = { id: bagId, cause: 'test' };
+    r.custody[containerId] = { id: containerId, kind: 'bag', slots: [null] };
+    r.entities[bagId] = { id: bagId, kind: 'bag', label: 'Your bag', x: r.player.x, y: r.player.y, c: containerId } as any;
+    const destinationId = deathBagDestinationId(bagId)!;
+    expect(atlasPlace(r, destinationId)?.name).toBe('Your Death Bag');
+    expect(storeDestination(r, true, destinationId)).toBe(destinationId);
+    expect(destinationView(r, true)?.place.name).toBe('Your Death Bag');
+    const html = chart(gs);
+    expect(html).toContain('data-testid="map-dest-pill"');
+    expect(html).toContain('aria-label="Clear destination"');
+    expect(html).toContain('data-testid="map-bag-dest-set"');
+    expect(html).toContain('✕ Your Death Bag');
+  });
+
   it('every label and line has a Vietnamese entry', () => {
     for (const k of Object.values(PLACE_KINDS)) {
       expect(translateVi(k.label), k.label).toBeTruthy();
       expect(translateVi(k.blurb), k.blurb).toBeTruthy();
     }
-    for (const s of ['Set destination', 'Clear destination', 'Not visited yet', 'Visited', 'Nearest places', 'Places 3/75', 'Arrived: Hook Village']) expect(translateVi(s), s).toBeTruthy();
+    for (const s of ['Set destination', 'Clear destination', 'Your Death Bag', 'Recovery bag', 'Items dropped when you fell. Return ready for danger.', 'Not visited yet', 'Visited', 'Nearest places', 'Places 3/75', 'Arrived: Hook Village']) expect(translateVi(s), s).toBeTruthy();
     expect(translateVi('Arrived: Hook Village')).toBe('Đã tới: Hook Village');
   });
 

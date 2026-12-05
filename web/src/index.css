@@ -838,6 +838,9 @@ input::placeholder { color: #566872; }
 .map-row b { font-size: 9px; color: #ebd5ab; }
 .map-row span { font-size: 8px; color: #a7b7bb; }
 .map-row--bag b { color: #ff9f8e; }
+div.map-row--bag { flex-direction: row; align-items: center; gap: 3px; }
+.map-row--bag > .map-row__main { flex: 1; min-width: 0; border: 0; text-align: left; background: none; color: inherit; cursor: pointer; padding: 3px 2px; display: flex; flex-direction: column; gap: 1px; }
+.map-row--bag > .map-row__dest { flex: none; white-space: nowrap; }
 div.map-row--mark { flex-direction: row; align-items: center; padding: 0; }
 .map-row--mark > button:first-child { flex: 1; border: 0; text-align: left; background: none; color: inherit; cursor: pointer; padding: 3px 2px; display: flex; flex-direction: column; gap: 1px; }
 .map-remove { font: 9px var(--f-lbl); background: none; border: 1px solid #5b5550; color: #f3bd91; cursor: pointer; padding: 1px 4px; }

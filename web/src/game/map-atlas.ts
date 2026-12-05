@@ -92,8 +92,14 @@ export function atlasPlaces(r: RunState): AtlasPlace[] {
 // double-click in Valheim); here the mark is the destination itself, so there is exactly one at a time.
 const WAYPOINT_RE = /^at_(\d{1,4})_(\d{1,4})$/;
 const WAYPOINT_KIND: PlaceKind = { group: 'road', label: 'Your mark', blurb: 'A spot you marked on the chart. The arrow on screen leads to it.' };
+const DEATH_BAG_PREFIX = 'db_';
+const DEATH_BAG_KIND: PlaceKind = { group: 'road', label: 'Recovery bag', blurb: 'Items dropped when you fell. Return ready for danger.' };
 export const WAYPOINT_NAME = 'Marked spot';
 export const isWaypointId = (id: string | null | undefined): boolean => !!id && WAYPOINT_RE.test(id);
+/** A destination bound to the current death bag entity, so the HUD can identify the recovery target. */
+export function deathBagDestinationId(bagId: string | null | undefined): string | null {
+  return bagId ? `${DEATH_BAG_PREFIX}${bagId}` : null;
+}
 /** The destination id for a hand-marked spot on the continent frame, or null when the point lies off the frame. */
 export function waypointId(gtx: number, gty: number): string | null {
   const x = Math.round(gtx), y = Math.round(gty);
@@ -112,6 +118,21 @@ const POI_BY_ID = new Map<string, GoldPoi>(POIS.map(po => [po.id, po]));
 /** One place by id, under the same rules as atlasPlaces (called every HUD frame, so no list is built). */
 export function atlasPlace(r: RunState, id: string | null | undefined): AtlasPlace | null {
   if (!id || !r.layoutId || !isVeyra05Layout(r.layoutId)) return null;
+  if (id.startsWith(DEATH_BAG_PREFIX)) {
+    const bagId = id.slice(DEATH_BAG_PREFIX.length);
+    if (!bagId || r.player.deathBag?.id !== bagId) return null;
+    const active = r.entities[bagId];
+    const offscreen = r.veyraOffscreenEntities?.[bagId];
+    const bag = active ?? offscreen;
+    if (!bag || bag.kind !== 'bag' || bag.label !== 'Your bag' || bag.parcel || !bag.c) return null;
+    const [ox, oy] = windowOrigin(r);
+    return {
+      id, name: 'Your Death Bag', arche: 'death_bag', kind: DEATH_BAG_KIND,
+      gtx: active ? ox + active.x / TILE : bag.x / TILE,
+      gty: active ? oy + active.y / TILE : bag.y / TILE,
+      visited: false, custom: true,
+    };
+  }
   if (id.charCodeAt(0) === 97 && id.startsWith('at_')) return waypointPlace(id);
   const po = POI_BY_ID.get(id);
   if (!po) return null;
